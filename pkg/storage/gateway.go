@@ -292,15 +292,59 @@ func (g *StorageGateway) putToGCS(ctx context.Context, bucket, key string, data 
 
 // Azure Blob operations
 func (g *StorageGateway) getFromAzure(ctx context.Context, container, blob string) (io.ReadCloser, error) {
-	// Azure Blob implementation
-	// Note: Simplified - actual implementation would use azblob.Client
-	return nil, fmt.Errorf("Azure get not implemented yet")
+	if g.azureClient == nil {
+		return nil, fmt.Errorf("Azure client not initialized")
+	}
+
+	// Download the blob
+	response, err := g.azureClient.DownloadStream(ctx, container, blob, nil)
+	if err != nil {
+		return nil, fmt.Errorf("failed to download from Azure Blob: %w", err)
+	}
+
+	return response.Body, nil
 }
 
 func (g *StorageGateway) putToAzure(ctx context.Context, container, blob string, data io.Reader) error {
-	// Azure Blob implementation
-	// Note: Simplified - actual implementation would use azblob.Client
-	return fmt.Errorf("Azure put not implemented yet")
+	if g.azureClient == nil {
+		return fmt.Errorf("Azure client not initialized")
+	}
+
+	// Read all data into memory for upload
+	// Note: For large files, consider using BlockBlob with staged uploads
+	dataBytes, err := io.ReadAll(data)
+	if err != nil {
+		return fmt.Errorf("failed to read data: %w", err)
+	}
+
+	// Upload the blob
+	_, err = g.azureClient.UploadBuffer(ctx, container, blob, dataBytes, nil)
+	if err != nil {
+		return fmt.Errorf("failed to upload to Azure Blob: %w", err)
+	}
+
+	return nil
+}
+
+// existsInAzure checks if a blob exists in Azure storage
+func (g *StorageGateway) existsInAzure(ctx context.Context, container, blob string) (bool, error) {
+	if g.azureClient == nil {
+		return false, fmt.Errorf("Azure client not initialized")
+	}
+
+	// Get blob properties to check existence
+	_, err := g.azureClient.DownloadStream(ctx, container, blob, &azblob.DownloadStreamOptions{
+		Range: azblob.HTTPRange{Offset: 0, Count: 1}, // Only fetch first byte to check existence
+	})
+	if err != nil {
+		// Check if it's a "not found" error
+		if strings.Contains(err.Error(), "BlobNotFound") || strings.Contains(err.Error(), "404") {
+			return false, nil
+		}
+		return false, fmt.Errorf("failed to check Azure blob existence: %w", err)
+	}
+
+	return true, nil
 }
 
 // Close closes all cloud clients
@@ -342,8 +386,7 @@ func (g *StorageGateway) Exists(ctx context.Context, quantumURI string) (bool, e
 		}
 		return true, nil
 	case ProviderAzure:
-		// TODO: Implement Azure check
-		return false, fmt.Errorf("Azure exists not implemented")
+		return g.existsInAzure(ctx, backend.Bucket, key)
 	default:
 		return false, fmt.Errorf("unsupported provider: %s", backend.Provider)
 	}

@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
@@ -183,7 +185,13 @@ func (r *StorageProvisionerController) extractQuantumURIs(workload *kueuev1beta1
 			if volume.ConfigMap != nil {
 				// ConfigMap values would be checked separately
 			}
-			// PVC - check annotations on PVC (not implemented here)
+			// PVC - check annotations on PVC for quantum:// URIs
+			if volume.PersistentVolumeClaim != nil {
+				pvcURIs := r.extractURIsFromPVC(workload.Namespace, volume.PersistentVolumeClaim.ClaimName, quantumPattern)
+				for _, uri := range pvcURIs {
+					uris[uri] = true
+				}
+			}
 		}
 	}
 
@@ -194,6 +202,40 @@ func (r *StorageProvisionerController) extractQuantumURIs(workload *kueuev1beta1
 	}
 
 	return result
+}
+
+// extractURIsFromPVC extracts quantum:// URIs from PVC annotations
+func (r *StorageProvisionerController) extractURIsFromPVC(namespace, pvcName string, pattern *regexp.Regexp) []string {
+	ctx := context.Background()
+	var uris []string
+
+	// Get the PVC
+	pvc := &corev1.PersistentVolumeClaim{}
+	if err := r.Get(ctx, types.NamespacedName{Namespace: namespace, Name: pvcName}, pvc); err != nil {
+		// PVC not found or error - skip
+		return uris
+	}
+
+	// Check PVC annotations for quantum:// URIs
+	for _, value := range pvc.Annotations {
+		matches := pattern.FindAllString(value, -1)
+		uris = append(uris, matches...)
+	}
+
+	// Check labels as well (some users put URIs in labels)
+	for _, value := range pvc.Labels {
+		matches := pattern.FindAllString(value, -1)
+		uris = append(uris, matches...)
+	}
+
+	// Check the PVC spec for data source references
+	if pvc.Spec.DataSource != nil && pvc.Spec.DataSource.Name != "" {
+		// Check if data source name contains quantum URI
+		matches := pattern.FindAllString(pvc.Spec.DataSource.Name, -1)
+		uris = append(uris, matches...)
+	}
+
+	return uris
 }
 
 // provisionDataset ensures data is available in target cloud

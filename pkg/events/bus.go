@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"github.com/nats-io/nkeys"
 )
 
 // EventBus provides a high-level interface for event-driven communication.
@@ -135,8 +136,20 @@ func NewEventBus(ctx context.Context, config *EventBusConfig) (EventBus, error) 
 		opts = append(opts, nats.Token(config.Token))
 	} else if config.NKey != "" {
 		opts = append(opts, nats.Nkey(config.NKey, func(nonce []byte) ([]byte, error) {
-			// NKey signing would be implemented here
-			return nil, fmt.Errorf("NKey signing not implemented")
+			// Parse the NKey seed to create a key pair
+			kp, err := nkeys.FromSeed([]byte(config.NKey))
+			if err != nil {
+				// If it's not a seed, try parsing as a public key (read-only)
+				return nil, fmt.Errorf("failed to parse NKey seed: %w", err)
+			}
+			defer kp.Wipe()
+
+			// Sign the nonce
+			sig, err := kp.Sign(nonce)
+			if err != nil {
+				return nil, fmt.Errorf("failed to sign nonce: %w", err)
+			}
+			return sig, nil
 		}))
 	}
 

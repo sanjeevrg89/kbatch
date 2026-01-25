@@ -17,6 +17,7 @@ import (
 	"github.com/quantumhpc/quantum/pkg/translate"
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	kueuev1beta1 "sigs.k8s.io/kueue/apis/kueue/v1beta1"
 )
 
 var (
@@ -465,7 +466,39 @@ func (m *mockScheduler) RequeueJob(jobID string) error {
 }
 
 func (m *mockScheduler) GetJob(jobID string) (*scheduler.JobInfo, error) {
-	return nil, fmt.Errorf("not implemented")
+	if m.client == nil {
+		return nil, fmt.Errorf("kubernetes client not initialized")
+	}
+
+	ctx := context.Background()
+	namespace := "default"
+
+	// Try to get workload directly by name (jobID might be the workload name)
+	workload, err := m.client.GetWorkload(ctx, jobID, namespace)
+	if err == nil {
+		return workloadToJobInfo(workload), nil
+	}
+
+	// Search through all workloads for matching job ID label
+	workloads, err := m.client.ListWorkloads(ctx, namespace)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list workloads: %w", err)
+	}
+
+	for i := range workloads {
+		wl := &workloads[i]
+		// Check if jobID matches workload name or job-id label
+		if wl.Name == jobID {
+			return workloadToJobInfo(wl), nil
+		}
+		if wl.Labels != nil {
+			if labelJobID, ok := wl.Labels["quantum.io/job-id"]; ok && labelJobID == jobID {
+				return workloadToJobInfo(wl), nil
+			}
+		}
+	}
+
+	return nil, fmt.Errorf("job %s not found", jobID)
 }
 
 func (m *mockScheduler) ListJobs(filters scheduler.JobFilters) ([]*scheduler.JobInfo, error) {
@@ -574,6 +607,85 @@ func (m *mockScheduler) GetQOS(name string) (*scheduler.QOSTier, error) {
 
 func (m *mockScheduler) ListQOS() ([]*scheduler.QOSTier, error) {
 	return []*scheduler.QOSTier{}, nil
+}
+
+// workloadToJobInfo converts a Kueue Workload to scheduler.JobInfo
+func workloadToJobInfo(wl *kueuev1beta1.Workload) *scheduler.JobInfo {
+	info := &scheduler.JobInfo{
+		JobID:   wl.Name,
+		JobName: wl.Name,
+		State:   scheduler.JobStatePending,
+	}
+
+	// Extract metadata from labels/annotations
+	if wl.Labels != nil {
+		if user, ok := wl.Labels["quantum.io/user"]; ok {
+			info.User = user
+		}
+		if account, ok := wl.Labels["quantum.io/account"]; ok {
+			info.Account = account
+		}
+	}
+
+	if wl.Annotations != nil {
+		if partition, ok := wl.Annotations["quantum.io/partition"]; ok {
+			info.Partition = partition
+		}
+		if qos, ok := wl.Annotations["quantum.io/qos"]; ok {
+			info.QOS = qos
+		}
+	}
+
+	// Extract queue name
+	if wl.Spec.QueueName != "" {
+		info.Partition = string(wl.Spec.QueueName)
+	}
+
+	// Set timestamps
+	info.SubmitTime = wl.CreationTimestamp.Time
+
+	// Determine state from workload status
+	if wl.Status.Admission != nil {
+		info.State = scheduler.JobStateRunning
+		// Check if we have start time from admission
+		for _, cond := range wl.Status.Conditions {
+			if cond.Type == "Admitted" && cond.Status == "True" {
+				info.StartTime = cond.LastTransitionTime.Time
+			}
+		}
+	}
+
+	// Check conditions for more precise state
+	for _, cond := range wl.Status.Conditions {
+		switch cond.Type {
+		case "Finished":
+			if cond.Status == "True" {
+				if cond.Reason == "Succeeded" {
+					info.State = scheduler.JobStateCompleted
+				} else {
+					info.State = scheduler.JobStateFailed
+				}
+				info.EndTime = cond.LastTransitionTime.Time
+				info.Reason = cond.Message
+			}
+		case "Evicted":
+			if cond.Status == "True" {
+				info.State = scheduler.JobStatePreempted
+				info.Reason = cond.Message
+			}
+		case "QuotaReserved":
+			if cond.Status == "True" && info.State == scheduler.JobStatePending {
+				info.Reason = "Resources reserved"
+			}
+		}
+	}
+
+	// Extract priority
+	if wl.Spec.Priority != nil {
+		info.Priority = *wl.Spec.Priority
+	}
+
+	return info
 }
 
 // getJobTracker returns the global job tracker (initializes if needed)

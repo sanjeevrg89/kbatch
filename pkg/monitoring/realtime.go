@@ -1,6 +1,7 @@
 package monitoring
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -8,6 +9,10 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 )
 
 // RealtimeMonitor provides WebSocket-based real-time job monitoring
@@ -386,34 +391,129 @@ func (mc *MetricsCollector) Close() {
 
 // LogStreamer streams logs from running pods in real-time
 type LogStreamer struct {
-	monitor *RealtimeMonitor
-	
+	monitor   *RealtimeMonitor
+	k8sClient *kubernetes.Clientset
+	namespace string
+
 	ctx    context.Context
 	cancel context.CancelFunc
 }
 
-func NewLogStreamer(monitor *RealtimeMonitor) *LogStreamer {
+// LogStreamerConfig configures the log streamer
+type LogStreamerConfig struct {
+	Namespace string
+}
+
+func NewLogStreamer(monitor *RealtimeMonitor, config *LogStreamerConfig) (*LogStreamer, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	
-	ls := &LogStreamer{
-		monitor: monitor,
-		ctx:     ctx,
-		cancel:  cancel,
+
+	// Try to create in-cluster config first
+	k8sConfig, err := rest.InClusterConfig()
+	if err != nil {
+		// Fall back to local kubeconfig for development
+		cancel()
+		return nil, fmt.Errorf("failed to create kubernetes config: %w", err)
 	}
-	
-	return ls
+
+	clientset, err := kubernetes.NewForConfig(k8sConfig)
+	if err != nil {
+		cancel()
+		return nil, fmt.Errorf("failed to create kubernetes client: %w", err)
+	}
+
+	namespace := "default"
+	if config != nil && config.Namespace != "" {
+		namespace = config.Namespace
+	}
+
+	ls := &LogStreamer{
+		monitor:   monitor,
+		k8sClient: clientset,
+		namespace: namespace,
+		ctx:       ctx,
+		cancel:    cancel,
+	}
+
+	return ls, nil
 }
 
 func (ls *LogStreamer) StreamJobLogs(jobID string) error {
-	// TODO: Stream logs from Kubernetes pods
-	// Use kubectl logs -f equivalent via client-go
-	
-	// Example implementation:
-	// 1. Get all pods for job
-	// 2. Stream logs from each pod
-	// 3. Parse and publish to monitor
-	
-	return fmt.Errorf("not implemented")
+	// List pods for this job using label selector
+	labelSelector := fmt.Sprintf("quantum.io/job-id=%s", jobID)
+
+	pods, err := ls.k8sClient.CoreV1().Pods(ls.namespace).List(ls.ctx, metav1.ListOptions{
+		LabelSelector: labelSelector,
+	})
+	if err != nil {
+		return fmt.Errorf("failed to list pods for job %s: %w", jobID, err)
+	}
+
+	if len(pods.Items) == 0 {
+		return fmt.Errorf("no pods found for job %s", jobID)
+	}
+
+	// Stream logs from each pod in parallel
+	var wg sync.WaitGroup
+	errChan := make(chan error, len(pods.Items))
+
+	for _, pod := range pods.Items {
+		wg.Add(1)
+		go func(podName string) {
+			defer wg.Done()
+			if err := ls.streamPodLogs(jobID, podName); err != nil {
+				errChan <- fmt.Errorf("failed to stream logs from pod %s: %w", podName, err)
+			}
+		}(pod.Name)
+	}
+
+	// Wait for all goroutines to finish
+	go func() {
+		wg.Wait()
+		close(errChan)
+	}()
+
+	// Collect any errors
+	for err := range errChan {
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// streamPodLogs streams logs from a specific pod
+func (ls *LogStreamer) streamPodLogs(jobID, podName string) error {
+	req := ls.k8sClient.CoreV1().Pods(ls.namespace).GetLogs(podName, &corev1.PodLogOptions{
+		Follow:     true,
+		Timestamps: true,
+	})
+
+	stream, err := req.Stream(ls.ctx)
+	if err != nil {
+		return fmt.Errorf("failed to get log stream: %w", err)
+	}
+	defer stream.Close()
+
+	scanner := bufio.NewScanner(stream)
+	for scanner.Scan() {
+		select {
+		case <-ls.ctx.Done():
+			return nil
+		default:
+			line := scanner.Text()
+			// Publish log entry to monitor
+			ls.monitor.logs <- &LogEntry{
+				JobID:     jobID,
+				Timestamp: time.Now(),
+				Level:     "INFO",
+				Message:   line,
+				Source:    podName,
+			}
+		}
+	}
+
+	return scanner.Err()
 }
 
 func (ls *LogStreamer) Close() {
