@@ -1,5 +1,5 @@
 // Package cost provides cost estimation and savings calculation.
-// Inspired by Stack8s "90% cost savings" messaging - but with real calculations.
+// Delivers real cost comparisons across cloud providers with actionable savings recommendations.
 package cost
 
 import (

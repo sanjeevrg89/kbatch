@@ -1,5 +1,5 @@
 // Package marketplace provides a curated catalog of one-click deployable ML/HPC applications.
-// Inspired by Stack8s marketplace - but specialized for HPC/ML workloads.
+// Specialized for HPC/ML workloads with pre-configured best practices.
 package marketplace
 
 import (
