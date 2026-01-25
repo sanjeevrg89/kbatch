@@ -4,8 +4,10 @@ package meta
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -120,18 +122,48 @@ func (d *VolcanoDriver) GetStatus(ctx context.Context, jobID string) (*JobStatus
 	}, nil
 }
 
-// Cancel cancels a Volcano job
+// Cancel cancels a Volcano job by deleting the associated resources
 func (d *VolcanoDriver) Cancel(ctx context.Context, jobID string) error {
 	namespace, name, err := parseJobID(jobID)
 	if err != nil {
 		return err
 	}
 
-	// Delete the job
-	_ = namespace
-	_ = name
+	// Create unstructured object for the Volcano Job
+	// Volcano Jobs are typically batch.volcano.sh/v1alpha1 kind Job
+	volcanoJob := &unstructured.Unstructured{}
+	volcanoJob.SetAPIVersion("batch.volcano.sh/v1alpha1")
+	volcanoJob.SetKind("Job")
+	volcanoJob.SetName(name)
+	volcanoJob.SetNamespace(namespace)
 
-	return fmt.Errorf("volcano cancel not implemented")
+	// Try to delete the Volcano Job
+	if err := d.client.Delete(ctx, volcanoJob); err != nil {
+		// If Volcano Job not found, try as a regular K8s Job
+		if strings.Contains(err.Error(), "not found") {
+			regularJob := &unstructured.Unstructured{}
+			regularJob.SetAPIVersion("batch/v1")
+			regularJob.SetKind("Job")
+			regularJob.SetName(name)
+			regularJob.SetNamespace(namespace)
+			if err := d.client.Delete(ctx, regularJob); err != nil {
+				return fmt.Errorf("failed to cancel job %s: %w", jobID, err)
+			}
+		} else {
+			return fmt.Errorf("failed to cancel volcano job %s: %w", jobID, err)
+		}
+	}
+
+	// Also delete the associated PodGroup if it exists
+	podGroup := &unstructured.Unstructured{}
+	podGroup.SetAPIVersion("scheduling.volcano.sh/v1beta1")
+	podGroup.SetKind("PodGroup")
+	podGroup.SetName(name)
+	podGroup.SetNamespace(namespace)
+	// Ignore errors for PodGroup deletion as it may not exist
+	_ = d.client.Delete(ctx, podGroup)
+
+	return nil
 }
 
 // ListJobs lists Volcano jobs
