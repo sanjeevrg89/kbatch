@@ -3,7 +3,7 @@ package translate
 import (
 	"fmt"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"

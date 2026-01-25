@@ -26,7 +26,7 @@ import (
 
 const (
 	// TracerName is the name of the Quantum tracer
-	TracerName = "github.com/quantumhpc/quantum"
+	TracerName = "github.com/quantum/quantum"
 
 	// ServiceName is the default service name
 	ServiceName = "quantum"

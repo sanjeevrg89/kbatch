@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/events"
+	"github.com/quantum/quantum/pkg/events"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials"

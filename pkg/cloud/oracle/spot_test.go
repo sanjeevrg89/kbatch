@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/quantumhpc/quantum/pkg/cloud/unified"
+	"github.com/quantum/quantum/pkg/cloud/unified"
 )
 
 func TestOracleSpotProvider_Name(t *testing.T) {

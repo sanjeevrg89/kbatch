@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/agent"
-	"github.com/quantumhpc/quantum/pkg/router"
+	"github.com/quantum/quantum/pkg/agent"
+	"github.com/quantum/quantum/pkg/router"
 )
 
 // ClusterHandler handles cluster-related API requests

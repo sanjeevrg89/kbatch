@@ -4,8 +4,8 @@ package orchestration
 import (
 	"testing"
 
-	"github.com/quantumhpc/quantum/pkg/db"
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 func TestCloudSelection(t *testing.T) {

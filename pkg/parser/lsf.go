@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // LSF directive regex patterns

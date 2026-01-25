@@ -8,13 +8,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/jobs"
-	"github.com/quantumhpc/quantum/pkg/k8s"
-	"github.com/quantumhpc/quantum/pkg/parser"
-	"github.com/quantumhpc/quantum/pkg/scheduler"
-	"github.com/quantumhpc/quantum/pkg/scheduler/meta"
-	"github.com/quantumhpc/quantum/pkg/slurm"
-	"github.com/quantumhpc/quantum/pkg/translate"
+	"github.com/quantum/quantum/pkg/jobs"
+	"github.com/quantum/quantum/pkg/k8s"
+	"github.com/quantum/quantum/pkg/parser"
+	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/quantum/quantum/pkg/scheduler/meta"
+	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/translate"
 	"github.com/spf13/cobra"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	kueuev1beta1 "sigs.k8s.io/kueue/apis/kueue/v1beta1"
@@ -67,7 +67,7 @@ Documentation:
   • Migration:     docs/migrate-from-*.md
   • Deployment:    docs/deployment.md
 
-Support: https://github.com/quantumhpc/quantum/issues`,
+Support: https://github.com/quantum/quantum/issues`,
 	Version: version,
 }
 

@@ -8,10 +8,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/k8s"
-	"github.com/quantumhpc/quantum/pkg/parser"
-	"github.com/quantumhpc/quantum/pkg/scheduler"
-	"github.com/quantumhpc/quantum/pkg/translate"
+	"github.com/quantum/quantum/pkg/k8s"
+	"github.com/quantum/quantum/pkg/parser"
+	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/quantum/quantum/pkg/translate"
 )
 
 // Controller manages job lifecycle on a single cluster

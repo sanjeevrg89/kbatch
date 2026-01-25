@@ -3,7 +3,7 @@ package scheduler
 import (
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // SchedulingPolicy represents HPC scheduling semantics

@@ -5,8 +5,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/quantumhpc/quantum/pkg/db"
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // MockOracleClient implements OracleClient interface for testing

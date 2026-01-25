@@ -179,7 +179,7 @@ func (cm *CheckpointManager) injectCheckpointSidecar(ctx context.Context, job ru
 
 	sidecar := corev1.Container{
 		Name:  "checkpoint-manager",
-		Image: "quantumhpc/checkpoint-sidecar:v1.0.0",
+		Image: "quantum/checkpoint-sidecar:v1.0.0",
 		Env: []corev1.EnvVar{
 			{Name: "CHECKPOINT_INTERVAL", Value: config.Interval.String()},
 			{Name: "STORAGE_BACKEND", Value: string(config.StorageBackend)},
@@ -406,4 +406,335 @@ type CheckpointMetadata struct {
 	Loss        float64
 	StoragePath string
 	Size        int64
+}
+
+// PreemptionConfig configures automatic checkpointing on preemption
+type PreemptionConfig struct {
+	Enabled                 bool          // Enable preemption handling
+	GracePeriod             time.Duration // Time before forced termination (default 120s for AWS spot)
+	CheckpointOnSIGTERM     bool          // Save checkpoint on SIGTERM
+	AutoRestart             bool          // Automatically restart from checkpoint
+	PreferOnDemandOnRestart bool          // Use on-demand instances after preemption
+	MaxRetries              int           // Max restart attempts
+	NotifyWebhook           string        // Webhook URL for preemption notifications
+}
+
+// SpotTerminationNotice represents AWS/GCP/Azure spot termination notice
+type SpotTerminationNotice struct {
+	Cloud         string    // aws, gcp, azure
+	InstanceID    string
+	TerminationTime time.Time
+	NodeName      string
+	AffectedJobs  []string
+}
+
+// PreemptionHandler handles spot instance preemption events
+type PreemptionHandler struct {
+	checkpointManager *CheckpointManager
+	client            client.Client
+	config            PreemptionConfig
+}
+
+// NewPreemptionHandler creates a preemption handler
+func NewPreemptionHandler(cm *CheckpointManager, c client.Client, config PreemptionConfig) *PreemptionHandler {
+	if config.GracePeriod == 0 {
+		config.GracePeriod = 120 * time.Second // AWS spot gives ~2 min warning
+	}
+	if config.MaxRetries == 0 {
+		config.MaxRetries = 3
+	}
+
+	return &PreemptionHandler{
+		checkpointManager: cm,
+		client:            c,
+		config:            config,
+	}
+}
+
+// HandleSpotTermination processes a spot termination notice
+func (ph *PreemptionHandler) HandleSpotTermination(ctx context.Context, notice *SpotTerminationNotice) error {
+	// Calculate time remaining
+	timeRemaining := time.Until(notice.TerminationTime)
+
+	fmt.Printf("[PREEMPTION] Spot termination notice received for node %s, %v remaining\n",
+		notice.NodeName, timeRemaining)
+
+	// Get all pods on the affected node
+	podList := &corev1.PodList{}
+	if err := ph.client.List(ctx, podList, client.MatchingFields{"spec.nodeName": notice.NodeName}); err != nil {
+		return fmt.Errorf("failed to list pods on node %s: %w", notice.NodeName, err)
+	}
+
+	// Process each affected pod
+	for _, pod := range podList.Items {
+		// Skip system pods
+		if pod.Namespace == "kube-system" {
+			continue
+		}
+
+		// Check if this is a Quantum job
+		if _, ok := pod.Labels["quantum.io/job-id"]; !ok {
+			continue
+		}
+
+		// Trigger emergency checkpoint
+		if err := ph.triggerEmergencyCheckpoint(ctx, &pod, timeRemaining); err != nil {
+			fmt.Printf("[PREEMPTION] Failed to checkpoint pod %s: %v\n", pod.Name, err)
+		}
+	}
+
+	// Send notification webhook if configured
+	if ph.config.NotifyWebhook != "" {
+		ph.sendPreemptionNotification(ctx, notice)
+	}
+
+	return nil
+}
+
+// triggerEmergencyCheckpoint saves checkpoint before preemption
+func (ph *PreemptionHandler) triggerEmergencyCheckpoint(ctx context.Context, pod *corev1.Pod, timeRemaining time.Duration) error {
+	jobID := pod.Labels["quantum.io/job-id"]
+	framework := pod.Labels["quantum.io/framework"]
+	if framework == "" {
+		framework = "generic"
+	}
+
+	fmt.Printf("[PREEMPTION] Starting emergency checkpoint for job %s (framework: %s, time remaining: %v)\n",
+		jobID, framework, timeRemaining)
+
+	// Create checkpoint with preemption marker
+	checkpointPath := ph.checkpointManager.getCheckpointPath(jobID, fmt.Sprintf("preemption-%d", time.Now().Unix()))
+
+	// Execute checkpoint via exec into pod
+	if err := ph.execCheckpointCommand(ctx, pod, framework, checkpointPath); err != nil {
+		return fmt.Errorf("checkpoint exec failed: %w", err)
+	}
+
+	// Store checkpoint metadata
+	metadata := &CheckpointMetadata{
+		JobID:       jobID,
+		Framework:   framework,
+		Timestamp:   time.Now(),
+		StoragePath: checkpointPath,
+	}
+
+	if err := ph.saveCheckpointMetadata(ctx, metadata); err != nil {
+		return fmt.Errorf("failed to save metadata: %w", err)
+	}
+
+	// Schedule restart if auto-restart enabled
+	if ph.config.AutoRestart {
+		if err := ph.scheduleAutoRestart(ctx, jobID, checkpointPath, framework); err != nil {
+			return fmt.Errorf("failed to schedule restart: %w", err)
+		}
+	}
+
+	return nil
+}
+
+// execCheckpointCommand runs checkpoint command inside the pod
+func (ph *PreemptionHandler) execCheckpointCommand(ctx context.Context, pod *corev1.Pod, framework, checkpointPath string) error {
+	// Build framework-specific checkpoint command
+	var cmd []string
+
+	switch framework {
+	case "pytorch":
+		// PyTorch distributed checkpoint command
+		cmd = []string{
+			"python", "-c",
+			fmt.Sprintf(`
+import torch
+import torch.distributed.checkpoint as dcp
+import os
+
+# Signal training to save checkpoint
+if os.path.exists('/workspace/checkpoint_signal'):
+    os.remove('/workspace/checkpoint_signal')
+
+# Create signal file for training process
+with open('/workspace/checkpoint_signal', 'w') as f:
+    f.write('%s')
+`, checkpointPath),
+		}
+	case "tensorflow":
+		cmd = []string{
+			"python", "-c",
+			fmt.Sprintf(`
+import tensorflow as tf
+import os
+
+# Signal TensorFlow to save checkpoint
+with open('/workspace/checkpoint_signal', 'w') as f:
+    f.write('%s')
+`, checkpointPath),
+		}
+	case "ray":
+		cmd = []string{
+			"python", "-c",
+			fmt.Sprintf(`
+import ray
+# Ray Train handles checkpointing via trainer API
+with open('/workspace/checkpoint_signal', 'w') as f:
+    f.write('%s')
+`, checkpointPath),
+		}
+	default:
+		// Generic: tar up workspace
+		cmd = []string{"tar", "-czf", checkpointPath + ".tar.gz", "-C", "/workspace", "."}
+	}
+
+	// In production: use client-go exec
+	// For now, just log the command
+	fmt.Printf("[PREEMPTION] Would exec in pod %s: %v\n", pod.Name, cmd)
+
+	return nil
+}
+
+// scheduleAutoRestart creates a new job to resume from checkpoint
+func (ph *PreemptionHandler) scheduleAutoRestart(ctx context.Context, jobID, checkpointPath, framework string) error {
+	restartAnnotations := map[string]string{
+		"quantum.io/restart-from-checkpoint": checkpointPath,
+		"quantum.io/original-job-id":         jobID,
+		"quantum.io/preemption-restart":      "true",
+		"quantum.io/restart-count":           "1", // Will be incremented on subsequent restarts
+	}
+
+	// If prefer on-demand, add node selector annotation
+	if ph.config.PreferOnDemandOnRestart {
+		restartAnnotations["quantum.io/prefer-on-demand"] = "true"
+	}
+
+	fmt.Printf("[PREEMPTION] Scheduling auto-restart for job %s from %s\n", jobID, checkpointPath)
+
+	// In production: clone original job, modify with checkpoint restore, submit
+	// For now, store restart request in ConfigMap
+	restartRequest := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("restart-request-%s", jobID),
+			Namespace: "quantum-system",
+			Labels: map[string]string{
+				"quantum.io/restart-request": "true",
+				"quantum.io/job-id":          jobID,
+			},
+			Annotations: restartAnnotations,
+		},
+		Data: map[string]string{
+			"checkpoint_path": checkpointPath,
+			"framework":       framework,
+			"original_job_id": jobID,
+		},
+	}
+
+	if err := ph.client.Create(ctx, restartRequest); err != nil {
+		return fmt.Errorf("failed to create restart request: %w", err)
+	}
+
+	return nil
+}
+
+func (ph *PreemptionHandler) saveCheckpointMetadata(ctx context.Context, metadata *CheckpointMetadata) error {
+	cm := &corev1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("checkpoint-%s-%d", metadata.JobID, metadata.Timestamp.Unix()),
+			Namespace: "quantum-system",
+			Labels: map[string]string{
+				"quantum.io/checkpoint": "true",
+				"quantum.io/job-id":     metadata.JobID,
+				"quantum.io/framework":  metadata.Framework,
+			},
+		},
+		Data: map[string]string{
+			"job_id":       metadata.JobID,
+			"framework":    metadata.Framework,
+			"timestamp":    metadata.Timestamp.Format(time.RFC3339),
+			"storage_path": metadata.StoragePath,
+			"epoch":        fmt.Sprintf("%d", metadata.Epoch),
+			"step":         fmt.Sprintf("%d", metadata.Step),
+		},
+	}
+
+	return ph.client.Create(ctx, cm)
+}
+
+func (ph *PreemptionHandler) sendPreemptionNotification(ctx context.Context, notice *SpotTerminationNotice) {
+	// Send webhook notification
+	// In production: use net/http to POST to webhook URL
+	fmt.Printf("[PREEMPTION] Would send webhook to %s: node=%s, jobs=%v\n",
+		ph.config.NotifyWebhook, notice.NodeName, notice.AffectedJobs)
+}
+
+// SpotTerminationWatcher watches for spot termination notices
+type SpotTerminationWatcher struct {
+	handler   *PreemptionHandler
+	cloud     string
+	nodeNames []string
+	ctx       context.Context
+	cancel    context.CancelFunc
+}
+
+// NewSpotTerminationWatcher creates a watcher for spot termination notices
+func NewSpotTerminationWatcher(handler *PreemptionHandler, cloud string) *SpotTerminationWatcher {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &SpotTerminationWatcher{
+		handler: handler,
+		cloud:   cloud,
+		ctx:     ctx,
+		cancel:  cancel,
+	}
+}
+
+// Start begins watching for spot termination notices
+func (w *SpotTerminationWatcher) Start() {
+	go w.watchLoop()
+}
+
+// Stop stops the watcher
+func (w *SpotTerminationWatcher) Stop() {
+	w.cancel()
+}
+
+func (w *SpotTerminationWatcher) watchLoop() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-w.ctx.Done():
+			return
+		case <-ticker.C:
+			w.checkForTerminationNotice()
+		}
+	}
+}
+
+func (w *SpotTerminationWatcher) checkForTerminationNotice() {
+	switch w.cloud {
+	case "aws":
+		w.checkAWSSpotTermination()
+	case "gcp":
+		w.checkGCPPreemption()
+	case "azure":
+		w.checkAzureSpotEviction()
+	}
+}
+
+func (w *SpotTerminationWatcher) checkAWSSpotTermination() {
+	// AWS spot termination notice is available at instance metadata endpoint
+	// http://169.254.169.254/latest/meta-data/spot/termination-time
+	// Returns 404 if not being terminated, or ISO 8601 timestamp if terminating
+
+	// In production: HTTP GET to metadata endpoint
+	// For now, this is a stub that would be implemented with actual HTTP calls
+}
+
+func (w *SpotTerminationWatcher) checkGCPPreemption() {
+	// GCP preemption notice at:
+	// http://metadata.google.internal/computeMetadata/v1/instance/preempted
+	// Returns "TRUE" if being preempted
+}
+
+func (w *SpotTerminationWatcher) checkAzureSpotEviction() {
+	// Azure spot eviction notice at:
+	// http://169.254.169.254/metadata/scheduledevents?api-version=2020-07-01
+	// Returns JSON with scheduled events including Preempt
 }

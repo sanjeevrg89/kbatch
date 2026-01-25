@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/quantumhpc/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/db"
 )
 
 func main() {

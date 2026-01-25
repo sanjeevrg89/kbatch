@@ -9,11 +9,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/api"
-	"github.com/quantumhpc/quantum/pkg/db"
-	"github.com/quantumhpc/quantum/pkg/jobs"
-	"github.com/quantumhpc/quantum/pkg/k8s"
-	"github.com/quantumhpc/quantum/pkg/scheduler"
+	"github.com/quantum/quantum/pkg/api"
+	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/jobs"
+	"github.com/quantum/quantum/pkg/k8s"
+	"github.com/quantum/quantum/pkg/scheduler"
 	"golang.org/x/time/rate"
 )
 

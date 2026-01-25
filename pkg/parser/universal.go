@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // SchedulerType represents the HPC scheduler type
