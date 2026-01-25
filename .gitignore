@@ -54,3 +54,13 @@ terraform.tfvars
 # Kubernetes
 kubeconfig
 *.kubeconfig
+
+# Backup files
+*.backup
+*.old
+*.bak
+
+# Local test files
+test-*.yaml
+test-*.py
+test-*.sbatch
