@@ -5,7 +5,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/quantumhpc/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/db"
 )
 
 // MultiCloudStatusSyncController extends StatusSyncController for multi-cloud

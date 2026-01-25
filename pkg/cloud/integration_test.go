@@ -11,10 +11,10 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/quantumhpc/quantum/pkg/cloud/aws"
-	"github.com/quantumhpc/quantum/pkg/cloud/gcp"
-	"github.com/quantumhpc/quantum/pkg/cloud/lambda"
-	"github.com/quantumhpc/quantum/pkg/cloud/unified"
+	"github.com/quantum/quantum/pkg/cloud/aws"
+	"github.com/quantum/quantum/pkg/cloud/gcp"
+	"github.com/quantum/quantum/pkg/cloud/lambda"
+	"github.com/quantum/quantum/pkg/cloud/unified"
 )
 
 // TestIntegration_AWS tests real AWS Spot API calls

@@ -11,9 +11,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/quantumhpc/quantum/pkg/db"
-	"github.com/quantumhpc/quantum/pkg/scheduler"
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // PersistentJobTracker manages job state tracking with PostgreSQL persistence

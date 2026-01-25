@@ -18,9 +18,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/quantumhpc/quantum/pkg/cloud"
-	"github.com/quantumhpc/quantum/pkg/controllers"
-	"github.com/quantumhpc/quantum/pkg/storage"
+	"github.com/quantum/quantum/pkg/cloud"
+	"github.com/quantum/quantum/pkg/controllers"
+	"github.com/quantum/quantum/pkg/storage"
 )
 
 // AdmissionWebhook handles admission requests

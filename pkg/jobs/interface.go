@@ -4,7 +4,7 @@ package jobs
 import (
 	"context"
 
-	"github.com/quantumhpc/quantum/pkg/scheduler"
+	"github.com/quantum/quantum/pkg/scheduler"
 )
 
 // TrackerInterface defines the interface for job tracking

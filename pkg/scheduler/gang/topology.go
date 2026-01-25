@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"sort"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )

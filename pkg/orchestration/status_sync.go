@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/coreweave"
-	"github.com/quantumhpc/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/coreweave"
+	"github.com/quantum/quantum/pkg/db"
 	"github.com/sirupsen/logrus"
 )
 

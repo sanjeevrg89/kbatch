@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	kueuev1beta1 "sigs.k8s.io/kueue/apis/kueue/v1beta1"
 
-	"github.com/quantumhpc/quantum/pkg/cloud"
+	"github.com/quantum/quantum/pkg/cloud"
 )
 
 // AcceleratorMatcherController maps accelerator requirements to instance types

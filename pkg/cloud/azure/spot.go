@@ -14,7 +14,7 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azidentity"
 	"github.com/Azure/azure-sdk-for-go/sdk/resourcemanager/compute/armcompute/v6"
 
-	"github.com/quantumhpc/quantum/pkg/cloud/unified"
+	"github.com/quantum/quantum/pkg/cloud/unified"
 )
 
 // VMClientAPI defines the interface for Azure VM operations used by SpotProvider.

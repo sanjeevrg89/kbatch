@@ -12,7 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/quantumhpc/quantum/pkg/cloud/unified"
+	"github.com/quantum/quantum/pkg/cloud/unified"
 )
 
 // mockVMClient implements the VMClientAPI interface for testing

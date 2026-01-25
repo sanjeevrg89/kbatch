@@ -7,7 +7,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // CostOptimizer provides intelligent cost optimization for HPC workloads

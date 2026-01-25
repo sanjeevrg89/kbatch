@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/quantumhpc/quantum/pkg/cloud"
+	"github.com/quantum/quantum/pkg/cloud"
 )
 
 // AWSProvider implements cloud.ClusterProvider for AWS

@@ -3,7 +3,7 @@ package parser
 import (
 	"fmt"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // ParseHTCondor parses an HTCondor submit file (stub for future implementation)

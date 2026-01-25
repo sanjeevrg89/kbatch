@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/scheduler"
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // ============================================

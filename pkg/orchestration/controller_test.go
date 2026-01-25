@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/quantumhpc/quantum/pkg/db"
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/slurm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )

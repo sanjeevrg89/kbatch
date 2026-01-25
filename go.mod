@@ -1,4 +1,4 @@
-module github.com/quantumhpc/quantum
+module github.com/quantum/quantum
 
 go 1.25.0
 

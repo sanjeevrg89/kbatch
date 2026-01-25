@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 func TestSlurmToSparkJob_MultiNode(t *testing.T) {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/db"
 	"k8s.io/klog/v2"
 )
 

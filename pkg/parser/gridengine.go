@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // Grid Engine directive regex patterns

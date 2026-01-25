@@ -2,8 +2,8 @@
 package orchestration
 
 import (
-	"github.com/quantumhpc/quantum/pkg/db"
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 // CloudRoutingDecision represents the result of cloud selection logic

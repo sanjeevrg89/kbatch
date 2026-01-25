@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/quantumhpc/quantum/pkg/slurm"
+	"github.com/quantum/quantum/pkg/slurm"
 )
 
 func TestParseHTCondor(t *testing.T) {
