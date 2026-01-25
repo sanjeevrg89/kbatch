@@ -1,0 +1,173 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: costoptimizers.quantum.io
+spec:
+  group: quantum.io
+  names:
+    kind: CostOptimizer
+    listKind: CostOptimizerList
+    plural: costoptimizers
+    singular: costoptimizer
+    shortNames:
+      - co
+      - costopt
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - jobID
+                - enabled
+              properties:
+                jobID:
+                  type: string
+                  description: "Job ID to optimize"
+                enabled:
+                  type: boolean
+                  description: "Enable cost optimization"
+                  default: true
+                strategy:
+                  type: string
+                  description: "Optimization strategy"
+                  enum:
+                    - spot_with_fallback     # Use spot, fallback to on-demand
+                    - cheapest_cloud         # Always use cheapest cloud
+                    - balanced               # Balance cost and reliability
+                    - aggressive             # Maximize savings
+                  default: "balanced"
+                maxMigrations:
+                  type: integer
+                  description: "Maximum number of migrations allowed"
+                  default: 3
+                checkpointInterval:
+                  type: string
+                  description: "Checkpoint interval (e.g., 15m, 1h)"
+                  default: "15m"
+                spotBiddingPercentage:
+                  type: integer
+                  description: "Max spot price as % of on-demand"
+                  minimum: 50
+                  maximum: 100
+                  default: 70
+                costThreshold:
+                  type: number
+                  description: "Migrate if potential savings > threshold %"
+                  default: 20.0
+                cloudPreference:
+                  type: array
+                  description: "Cloud preference order"
+                  items:
+                    type: string
+                    enum:
+                      - aws
+                      - gcp
+                      - azure
+                  default: ["aws", "gcp", "azure"]
+                notifyOnMigration:
+                  type: boolean
+                  description: "Send notification on migration"
+                  default: true
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: "Current phase"
+                  enum:
+                    - Initializing
+                    - Monitoring
+                    - Checkpointing
+                    - Migrating
+                    - Ready
+                    - Failed
+                currentCloud:
+                  type: string
+                  description: "Current cloud provider"
+                currentInstanceType:
+                  type: string
+                  description: "Current instance type"
+                currentCostPerHour:
+                  type: number
+                  description: "Current cost per hour ($)"
+                totalSavings:
+                  type: number
+                  description: "Total cost savings ($)"
+                migrationCount:
+                  type: integer
+                  description: "Number of migrations performed"
+                  default: 0
+                lastCheckpointTime:
+                  type: string
+                  format: date-time
+                  description: "Last checkpoint timestamp"
+                lastMigrationTime:
+                  type: string
+                  format: date-time
+                  description: "Last migration timestamp"
+                spotInterruptionWarning:
+                  type: boolean
+                  description: "Spot interruption warning received"
+                  default: false
+                message:
+                  type: string
+                  description: "Human-readable status message"
+                migrationHistory:
+                  type: array
+                  description: "History of migrations"
+                  items:
+                    type: object
+                    properties:
+                      timestamp:
+                        type: string
+                        format: date-time
+                      fromCloud:
+                        type: string
+                      toCloud:
+                        type: string
+                      fromInstanceType:
+                        type: string
+                      toInstanceType:
+                        type: string
+                      fromCost:
+                        type: number
+                      toCost:
+                        type: number
+                      savings:
+                        type: number
+                      reason:
+                        type: string
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Job
+          type: string
+          jsonPath: .spec.jobID
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Cloud
+          type: string
+          jsonPath: .status.currentCloud
+        - name: Instance
+          type: string
+          jsonPath: .status.currentInstanceType
+        - name: Cost/Hr
+          type: number
+          jsonPath: .status.currentCostPerHour
+        - name: Savings
+          type: number
+          jsonPath: .status.totalSavings
+        - name: Migrations
+          type: integer
+          jsonPath: .status.migrationCount
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp

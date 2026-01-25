@@ -1,0 +1,384 @@
+syntax = "proto3";
+
+package quantum.agent.v1;
+
+option go_package = "github.com/quantumhpc/quantum/pkg/agent/proto;agentpb";
+
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+
+// ClusterAgentService is the gRPC service exposed by each cluster agent.
+// The control plane connects to agents to manage clusters.
+service ClusterAgentService {
+    // RegisterCluster registers this cluster with the control plane
+    rpc RegisterCluster(RegisterClusterRequest) returns (RegisterClusterResponse);
+
+    // Heartbeat sends periodic health updates
+    rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+    // SubmitJob submits a job to this cluster
+    rpc SubmitJob(SubmitJobRequest) returns (SubmitJobResponse);
+
+    // CancelJob cancels a running job
+    rpc CancelJob(CancelJobRequest) returns (CancelJobResponse);
+
+    // GetJobStatus gets the status of a job
+    rpc GetJobStatus(GetJobStatusRequest) returns (GetJobStatusResponse);
+
+    // StreamJobLogs streams logs from a job
+    rpc StreamJobLogs(StreamJobLogsRequest) returns (stream LogEntry);
+
+    // GetClusterCapacity gets current cluster capacity
+    rpc GetClusterCapacity(google.protobuf.Empty) returns (ClusterCapacity);
+
+    // StreamEvents streams cluster events to control plane
+    rpc StreamEvents(google.protobuf.Empty) returns (stream ClusterEvent);
+
+    // DrainNode marks a node for draining
+    rpc DrainNode(DrainNodeRequest) returns (DrainNodeResponse);
+
+    // CheckpointJob creates a checkpoint for a job
+    rpc CheckpointJob(CheckpointJobRequest) returns (CheckpointJobResponse);
+}
+
+// ControlPlaneService is the gRPC service exposed by the control plane.
+// Agents connect to this to receive commands and report status.
+service ControlPlaneService {
+    // Connect establishes a bidirectional stream for commands
+    rpc Connect(stream AgentMessage) returns (stream ControlPlaneMessage);
+
+    // ReportCapacity reports cluster capacity updates
+    rpc ReportCapacity(ClusterCapacity) returns (google.protobuf.Empty);
+
+    // ReportJobStatus reports job status changes
+    rpc ReportJobStatus(JobStatusUpdate) returns (google.protobuf.Empty);
+
+    // ReportEvent reports a cluster event
+    rpc ReportEvent(ClusterEvent) returns (google.protobuf.Empty);
+}
+
+// RegisterClusterRequest contains cluster registration information
+message RegisterClusterRequest {
+    string cluster_id = 1;
+    string cluster_name = 2;
+    string provider = 3;        // aws, gcp, azure, coreweave, nebius
+    string region = 4;
+    string zone = 5;
+    string kube_version = 6;
+    string backend = 7;         // slurm, kueue, volcano, native-k8s
+    repeated string gpu_types = 8;
+    map<string, string> labels = 9;
+    map<string, string> taints = 10;
+    ClusterCapability capabilities = 11;
+}
+
+// ClusterCapability describes what the cluster can do
+message ClusterCapability {
+    bool supports_gang_scheduling = 1;
+    bool supports_topology_aware = 2;
+    bool supports_checkpointing = 3;
+    bool supports_preemption = 4;
+    bool supports_spot = 5;
+    bool supports_mig = 6;
+    bool supports_time_slicing = 7;
+    bool supports_dra = 8;
+    int32 max_gpus_per_job = 9;
+    int32 max_nodes_per_job = 10;
+}
+
+message RegisterClusterResponse {
+    bool success = 1;
+    string message = 2;
+    string agent_token = 3;     // Token for future authentication
+    int32 heartbeat_interval_seconds = 4;
+}
+
+// HeartbeatRequest contains periodic health information
+message HeartbeatRequest {
+    string cluster_id = 1;
+    google.protobuf.Timestamp timestamp = 2;
+    ClusterHealth health = 3;
+    ClusterCapacity capacity = 4;
+}
+
+message HeartbeatResponse {
+    bool acknowledged = 1;
+    repeated PendingCommand commands = 2;  // Commands to execute
+}
+
+// PendingCommand is a command queued for the agent
+message PendingCommand {
+    string command_id = 1;
+    CommandType type = 2;
+    bytes payload = 3;
+    google.protobuf.Timestamp expires_at = 4;
+}
+
+enum CommandType {
+    COMMAND_UNKNOWN = 0;
+    COMMAND_SUBMIT_JOB = 1;
+    COMMAND_CANCEL_JOB = 2;
+    COMMAND_DRAIN_NODE = 3;
+    COMMAND_CHECKPOINT_JOB = 4;
+    COMMAND_UPDATE_CONFIG = 5;
+}
+
+// ClusterHealth describes cluster health status
+message ClusterHealth {
+    HealthStatus status = 1;
+    string message = 2;
+    repeated ComponentHealth components = 3;
+}
+
+enum HealthStatus {
+    HEALTH_UNKNOWN = 0;
+    HEALTH_HEALTHY = 1;
+    HEALTH_DEGRADED = 2;
+    HEALTH_UNHEALTHY = 3;
+}
+
+message ComponentHealth {
+    string name = 1;
+    HealthStatus status = 2;
+    string message = 3;
+}
+
+// ClusterCapacity describes cluster resource capacity
+message ClusterCapacity {
+    string cluster_id = 1;
+    int32 total_nodes = 2;
+    int32 available_nodes = 3;
+    int32 total_gpus = 4;
+    int32 available_gpus = 5;
+    int64 total_memory_bytes = 6;
+    int64 available_memory_bytes = 7;
+    int32 total_cpus = 8;
+    int32 available_cpus = 9;
+    repeated GPUTypeCapacity gpu_breakdown = 10;
+    QueueStats queue_stats = 11;
+    google.protobuf.Timestamp updated_at = 12;
+}
+
+message GPUTypeCapacity {
+    string gpu_type = 1;        // H100, A100, L4, T4, etc.
+    int32 total = 2;
+    int32 available = 3;
+    double hourly_cost = 4;     // Spot/on-demand cost
+}
+
+message QueueStats {
+    int32 pending_jobs = 1;
+    int32 running_jobs = 2;
+    int32 queued_jobs = 3;
+    google.protobuf.Duration average_wait_time = 4;
+    google.protobuf.Duration average_run_time = 5;
+}
+
+// SubmitJobRequest contains job submission details
+message SubmitJobRequest {
+    string job_id = 1;
+    string job_name = 2;
+    string user = 3;
+    string account = 4;
+    JobSpec spec = 5;
+    bytes k8s_manifest = 6;     // Serialized K8s resource
+    map<string, string> labels = 7;
+    map<string, string> annotations = 8;
+}
+
+message JobSpec {
+    int32 nodes = 1;
+    int32 gpus_per_node = 2;
+    int32 cpus_per_task = 3;
+    string memory = 4;
+    google.protobuf.Duration time_limit = 5;
+    string queue = 6;
+    int32 priority = 7;
+    string workload_type = 8;   // pytorch, tensorflow, ray, etc.
+    bool gang_scheduling = 9;
+    bool topology_aware = 10;
+    string gpu_type = 11;
+}
+
+message SubmitJobResponse {
+    bool success = 1;
+    string message = 2;
+    string cluster_job_id = 3;  // Internal ID assigned by cluster
+    google.protobuf.Timestamp submitted_at = 4;
+}
+
+// CancelJobRequest requests job cancellation
+message CancelJobRequest {
+    string job_id = 1;
+    string reason = 2;
+    bool force = 3;
+}
+
+message CancelJobResponse {
+    bool success = 1;
+    string message = 2;
+    google.protobuf.Timestamp cancelled_at = 3;
+}
+
+// GetJobStatusRequest requests job status
+message GetJobStatusRequest {
+    string job_id = 1;
+}
+
+message GetJobStatusResponse {
+    string job_id = 1;
+    JobStatus status = 2;
+    string state = 3;
+    string reason = 4;
+    google.protobuf.Timestamp submit_time = 5;
+    google.protobuf.Timestamp start_time = 6;
+    google.protobuf.Timestamp end_time = 7;
+    repeated string node_list = 8;
+    int32 exit_code = 9;
+    JobProgress progress = 10;
+}
+
+enum JobStatus {
+    JOB_STATUS_UNKNOWN = 0;
+    JOB_STATUS_PENDING = 1;
+    JOB_STATUS_QUEUED = 2;
+    JOB_STATUS_RUNNING = 3;
+    JOB_STATUS_COMPLETED = 4;
+    JOB_STATUS_FAILED = 5;
+    JOB_STATUS_CANCELLED = 6;
+    JOB_STATUS_PREEMPTED = 7;
+}
+
+message JobProgress {
+    double percent = 1;
+    int32 current_epoch = 2;
+    int32 total_epochs = 3;
+    int32 current_step = 4;
+    int32 total_steps = 5;
+    double loss = 6;
+    double gpu_utilization = 7;
+    string memory_usage = 8;
+}
+
+// StreamJobLogsRequest requests log streaming
+message StreamJobLogsRequest {
+    string job_id = 1;
+    bool follow = 2;
+    int32 tail_lines = 3;
+    string container = 4;       // Specific container or empty for all
+}
+
+message LogEntry {
+    google.protobuf.Timestamp timestamp = 1;
+    string pod = 2;
+    string container = 3;
+    string message = 4;
+    LogLevel level = 5;
+}
+
+enum LogLevel {
+    LOG_LEVEL_UNKNOWN = 0;
+    LOG_LEVEL_DEBUG = 1;
+    LOG_LEVEL_INFO = 2;
+    LOG_LEVEL_WARN = 3;
+    LOG_LEVEL_ERROR = 4;
+}
+
+// DrainNodeRequest requests node draining
+message DrainNodeRequest {
+    string node_name = 1;
+    bool graceful = 2;
+    google.protobuf.Duration grace_period = 3;
+    string reason = 4;
+}
+
+message DrainNodeResponse {
+    bool success = 1;
+    string message = 2;
+    repeated string affected_jobs = 3;
+}
+
+// CheckpointJobRequest requests job checkpointing
+message CheckpointJobRequest {
+    string job_id = 1;
+    string checkpoint_path = 2;
+    bool synchronous = 3;
+}
+
+message CheckpointJobResponse {
+    bool success = 1;
+    string message = 2;
+    string checkpoint_id = 3;
+    string checkpoint_path = 4;
+    int64 size_bytes = 5;
+    google.protobuf.Timestamp created_at = 6;
+}
+
+// ClusterEvent represents an event from the cluster
+message ClusterEvent {
+    string event_id = 1;
+    string cluster_id = 2;
+    EventType type = 3;
+    string subject = 4;         // Job ID, node name, etc.
+    google.protobuf.Timestamp timestamp = 5;
+    bytes payload = 6;
+    map<string, string> metadata = 7;
+}
+
+enum EventType {
+    EVENT_UNKNOWN = 0;
+    EVENT_JOB_SUBMITTED = 1;
+    EVENT_JOB_STARTED = 2;
+    EVENT_JOB_COMPLETED = 3;
+    EVENT_JOB_FAILED = 4;
+    EVENT_JOB_PREEMPTED = 5;
+    EVENT_NODE_ADDED = 6;
+    EVENT_NODE_REMOVED = 7;
+    EVENT_GPU_AVAILABLE = 8;
+    EVENT_CAPACITY_CHANGED = 9;
+    EVENT_SPOT_INTERRUPTION = 10;
+}
+
+// JobStatusUpdate reports job status changes
+message JobStatusUpdate {
+    string cluster_id = 1;
+    string job_id = 2;
+    JobStatus status = 3;
+    string state = 4;
+    string reason = 5;
+    google.protobuf.Timestamp timestamp = 6;
+    map<string, string> metadata = 7;
+}
+
+// AgentMessage is sent from agent to control plane
+message AgentMessage {
+    oneof message {
+        HeartbeatRequest heartbeat = 1;
+        JobStatusUpdate job_status = 2;
+        ClusterEvent event = 3;
+        ClusterCapacity capacity = 4;
+        CommandAck command_ack = 5;
+    }
+}
+
+message CommandAck {
+    string command_id = 1;
+    bool success = 2;
+    string message = 3;
+}
+
+// ControlPlaneMessage is sent from control plane to agent
+message ControlPlaneMessage {
+    oneof message {
+        SubmitJobRequest submit_job = 1;
+        CancelJobRequest cancel_job = 2;
+        DrainNodeRequest drain_node = 3;
+        CheckpointJobRequest checkpoint_job = 4;
+        ConfigUpdate config_update = 5;
+    }
+}
+
+message ConfigUpdate {
+    map<string, string> config = 1;
+}

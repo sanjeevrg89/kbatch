@@ -1,0 +1,40 @@
+# QuantumHPC Status Sync Dockerfile
+
+# Build stage
+FROM golang:1.21-alpine AS builder
+
+# Install build dependencies
+RUN apk add --no-cache git make
+
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Build the binary
+RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -ldflags="-w -s" -o quantum-status-sync ./cmd/status-sync
+
+# Final stage
+FROM gcr.io/distroless/static-debian11:nonroot
+
+WORKDIR /
+
+# Copy binary from builder
+COPY --from=builder /app/quantum-status-sync /quantum-status-sync
+
+# Use non-root user
+USER nonroot:nonroot
+
+# Expose metrics port
+EXPOSE 8082
+
+# Health check endpoint
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD ["/quantum-status-sync", "healthcheck"]
+
+# Run the binary
+ENTRYPOINT ["/quantum-status-sync"]

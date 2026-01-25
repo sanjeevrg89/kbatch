@@ -1,0 +1,283 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: costreports.quantum.io
+spec:
+  group: quantum.io
+  names:
+    kind: CostReport
+    listKind: CostReportList
+    plural: costreports
+    singular: costreport
+    shortNames:
+      - cr
+      - cost
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              properties:
+                # Report period
+                startTime:
+                  type: string
+                  format: date-time
+                endTime:
+                  type: string
+                  format: date-time
+
+                # Customer information
+                customerID:
+                  type: string
+                  description: "Customer identifier"
+
+                # Report granularity
+                granularity:
+                  type: string
+                  enum:
+                    - daily
+                    - weekly
+                    - monthly
+                  description: "Report granularity"
+
+              required:
+                - startTime
+                - endTime
+                - customerID
+
+            status:
+              type: object
+              properties:
+                # Report state
+                state:
+                  type: string
+                  enum:
+                    - Generating
+                    - Ready
+                    - Failed
+                  description: "Report generation state"
+
+                # Cost summary
+                summary:
+                  type: object
+                  properties:
+                    totalJobs:
+                      type: integer
+                      description: "Total number of jobs"
+                    successfulJobs:
+                      type: integer
+                      description: "Number of successful jobs"
+                    failedJobs:
+                      type: integer
+                      description: "Number of failed jobs"
+
+                    totalComputeHours:
+                      type: number
+                      format: double
+                      description: "Total compute hours"
+
+                    # Cost breakdown
+                    totalCostActual:
+                      type: number
+                      format: double
+                      description: "Total actual cloud cost"
+                    totalCostBilled:
+                      type: number
+                      format: double
+                      description: "Total billed to customer"
+                    totalMargin:
+                      type: number
+                      format: double
+                      description: "Total margin earned"
+
+                    # By component
+                    computeCostActual:
+                      type: number
+                      format: double
+                    storageCostActual:
+                      type: number
+                      format: double
+                    networkCostActual:
+                      type: number
+                      format: double
+
+                # By cloud provider
+                byCloud:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      cloud:
+                        type: string
+                      jobCount:
+                        type: integer
+                      computeHours:
+                        type: number
+                        format: double
+                      costActual:
+                        type: number
+                        format: double
+                      costBilled:
+                        type: number
+                        format: double
+
+                # By framework
+                byFramework:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      framework:
+                        type: string
+                      jobCount:
+                        type: integer
+                      computeHours:
+                        type: number
+                        format: double
+                      costActual:
+                        type: number
+                        format: double
+                      costBilled:
+                        type: number
+                        format: double
+
+                # By accelerator type
+                byAccelerator:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      acceleratorType:
+                        type: string
+                      instanceType:
+                        type: string
+                      jobCount:
+                        type: integer
+                      computeHours:
+                        type: number
+                        format: double
+                      costActual:
+                        type: number
+                        format: double
+                      costBilled:
+                        type: number
+                        format: double
+
+                # Top 10 most expensive jobs
+                topJobs:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      jobName:
+                        type: string
+                      framework:
+                        type: string
+                      cloud:
+                        type: string
+                      instanceType:
+                        type: string
+                      duration:
+                        type: string
+                      costActual:
+                        type: number
+                        format: double
+                      costBilled:
+                        type: number
+                        format: double
+                      startTime:
+                        type: string
+                        format: date-time
+                      endTime:
+                        type: string
+                        format: date-time
+
+                # Daily breakdown
+                dailyBreakdown:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      jobCount:
+                        type: integer
+                      computeHours:
+                        type: number
+                        format: double
+                      costActual:
+                        type: number
+                        format: double
+                      costBilled:
+                        type: number
+                        format: double
+
+                # Cost optimization recommendations
+                recommendations:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      type:
+                        type: string
+                        enum:
+                          - SpotInstances
+                          - RightSizing
+                          - RegionOptimization
+                          - SchedulingOptimization
+                          - StorageOptimization
+                      description:
+                        type: string
+                      estimatedSavings:
+                        type: number
+                        format: double
+                      priority:
+                        type: string
+                        enum:
+                          - High
+                          - Medium
+                          - Low
+
+                # Report generation metadata
+                generatedAt:
+                  type: string
+                  format: date-time
+                reportURL:
+                  type: string
+                  description: "URL to download detailed report (CSV/PDF)"
+
+      # Additional printer columns
+      additionalPrinterColumns:
+        - name: Customer
+          type: string
+          jsonPath: .spec.customerID
+        - name: Period
+          type: string
+          jsonPath: .spec.granularity
+        - name: Jobs
+          type: integer
+          jsonPath: .status.summary.totalJobs
+        - name: Cost
+          type: number
+          jsonPath: .status.summary.totalCostBilled
+        - name: Margin
+          type: number
+          jsonPath: .status.summary.totalMargin
+        - name: State
+          type: string
+          jsonPath: .status.state
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
+
+      # Subresources
+      subresources:
+        status: {}

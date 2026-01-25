@@ -1,0 +1,73 @@
+apiVersion: quantum.io/v1alpha1
+kind: DevMode
+metadata:
+  name: dev-pytorch-training
+  namespace: default
+spec:
+  # Job ID to enable dev mode for
+  jobID: pytorch-train-123
+
+  # Workload type (auto-detected from job)
+  workloadType: PyTorchJob
+
+  # Paths to watch and sync
+  watchPaths:
+    # Watch training code
+    - localPath: /Users/you/project/src
+      remotePath: /workspace/src
+
+    # Watch model definitions
+    - localPath: /Users/you/project/models
+      remotePath: /workspace/models
+
+    # Watch configuration files
+    - localPath: /Users/you/project/configs
+      remotePath: /workspace/configs
+
+  # Patterns to exclude from syncing
+  excludePatterns:
+    - "**/__pycache__"        # Python cache
+    - "**/*.pyc"              # Compiled Python
+    - "**/.git"               # Git directory
+    - "**/.DS_Store"          # macOS files
+    - "**/node_modules"       # Node modules
+    - "**/*.log"              # Log files
+    - "**/.vscode"            # VS Code settings
+    - "**/.idea"              # PyCharm settings
+    - "**/checkpoint-*"       # Training checkpoints
+    - "**/*.pth"              # PyTorch model files
+    - "**/*.ckpt"             # Lightning checkpoints
+
+  # Optional: Command to run after sync
+  # Useful for reloading Python modules or restarting processes
+  reloadCommand: "pkill -HUP python || true"
+
+  # Keep pod alive even after job completes
+  keepAlive: true
+
+  # How often to check for file changes
+  syncInterval: 1s
+
+---
+# Example Usage:
+#
+# 1. Submit your PyTorch training job:
+#    quantum submit pytorch_train.sbatch
+#    Output: Submitted batch job pytorch-train-123
+#
+# 2. Apply this DevMode configuration:
+#    kubectl apply -f devmode-pytorch-example.yaml
+#
+# 3. Make changes to your code locally:
+#    vim src/train.py
+#
+# 4. Changes automatically sync in ~2 seconds!
+#
+# 5. Monitor sync status:
+#    kubectl get devmode dev-pytorch-training -w
+#
+# 6. View detailed status:
+#    kubectl describe devmode dev-pytorch-training
+#
+# 7. When done, delete DevMode to stop watching:
+#    kubectl delete devmode dev-pytorch-training

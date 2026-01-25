@@ -1,0 +1,42 @@
+# GPU NodePool with EXACT instance type specification
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: gpu-exact-type
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: default
+      requirements:
+        # Exact instance type (from label table)
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values:
+            - g5.xlarge
+            - g5.2xlarge
+            - g4dn.xlarge
+
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values:
+            - on-demand
+
+        - key: kubernetes.io/arch
+          operator: In
+          values:
+            - amd64
+
+      taints:
+        - key: nvidia.com/gpu
+          effect: NoSchedule
+
+  limits:
+    cpu: "100"
+    memory: 200Gi
+
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 30m

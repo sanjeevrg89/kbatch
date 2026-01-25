@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quantumhpc
+  labels:
+    name: quantumhpc
+    environment: production

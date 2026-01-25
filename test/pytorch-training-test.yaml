@@ -1,0 +1,148 @@
+# PyTorch Distributed Training Test
+# Tests: Training Operator + GPU NodePool + Auto-scaling
+---
+apiVersion: kubeflow.org/v1
+kind: PyTorchJob
+metadata:
+  name: pytorch-dist-test
+  namespace: default
+  labels:
+    kueue.x-k8s.io/queue-name: training-queue
+spec:
+  pytorchReplicaSpecs:
+    Master:
+      replicas: 1
+      restartPolicy: OnFailure
+      template:
+        metadata:
+          labels:
+            app: pytorch-training
+        spec:
+          # Target GPU training nodepool
+          tolerations:
+          - key: nvidia.com/gpu
+            operator: Equal
+            value: "true"
+            effect: NoSchedule
+
+          nodeSelector:
+            workload-type: gpu
+
+          containers:
+          - name: pytorch
+            image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+            command:
+            - python
+            - -c
+            - |
+              import torch
+              import torch.nn as nn
+              import torch.optim as optim
+              import time
+
+              print("=" * 60)
+              print("PyTorch Distributed Training Test")
+              print("=" * 60)
+
+              # Check GPU availability
+              print(f"GPU Available: {torch.cuda.is_available()}")
+              if torch.cuda.is_available():
+                  print(f"GPU Count: {torch.cuda.device_count()}")
+                  print(f"GPU Name: {torch.cuda.get_device_name(0)}")
+                  print(f"CUDA Version: {torch.version.cuda}")
+
+              # Simple model
+              model = nn.Sequential(
+                  nn.Linear(784, 512),
+                  nn.ReLU(),
+                  nn.Linear(512, 256),
+                  nn.ReLU(),
+                  nn.Linear(256, 10)
+              )
+
+              if torch.cuda.is_available():
+                  model = model.cuda()
+                  print("Model moved to GPU")
+
+              # Dummy training loop
+              optimizer = optim.Adam(model.parameters())
+              criterion = nn.CrossEntropyLoss()
+
+              print("\nStarting training...")
+              for epoch in range(5):
+                  start = time.time()
+
+                  # Simulate batch
+                  x = torch.randn(32, 784)
+                  y = torch.randint(0, 10, (32,))
+
+                  if torch.cuda.is_available():
+                      x, y = x.cuda(), y.cuda()
+
+                  optimizer.zero_grad()
+                  output = model(x)
+                  loss = criterion(output, y)
+                  loss.backward()
+                  optimizer.step()
+
+                  print(f"Epoch {epoch+1}/5 - Loss: {loss.item():.4f} - Time: {time.time()-start:.2f}s")
+
+              print("\n" + "=" * 60)
+              print("✅ Training completed successfully!")
+              print("=" * 60)
+
+            resources:
+              requests:
+                cpu: "2"
+                memory: "4Gi"
+                nvidia.com/gpu: 1
+              limits:
+                cpu: "4"
+                memory: "8Gi"
+                nvidia.com/gpu: 1
+
+    Worker:
+      replicas: 2
+      restartPolicy: OnFailure
+      template:
+        metadata:
+          labels:
+            app: pytorch-training
+        spec:
+          tolerations:
+          - key: nvidia.com/gpu
+            operator: Equal
+            value: "true"
+            effect: NoSchedule
+
+          nodeSelector:
+            workload-type: gpu
+
+          containers:
+          - name: pytorch
+            image: pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime
+            command:
+            - python
+            - -c
+            - |
+              import torch
+              import time
+
+              print(f"Worker starting - GPU available: {torch.cuda.is_available()}")
+
+              # Simulate worker processing
+              for i in range(5):
+                  print(f"Worker processing batch {i+1}/5")
+                  time.sleep(2)
+
+              print("✅ Worker completed successfully!")
+
+            resources:
+              requests:
+                cpu: "2"
+                memory: "4Gi"
+                nvidia.com/gpu: 1
+              limits:
+                cpu: "4"
+                memory: "8Gi"
+                nvidia.com/gpu: 1

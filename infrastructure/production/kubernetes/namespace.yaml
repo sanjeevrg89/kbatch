@@ -1,0 +1,46 @@
+# QuantumHPC Production Namespaces
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quantum-system
+  labels:
+    name: quantum-system
+    quantum.io/component: system
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quantum-api
+  labels:
+    name: quantum-api
+    quantum.io/component: api
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quantum-jobs
+  labels:
+    name: quantum-jobs
+    quantum.io/component: jobs
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    name: monitoring
+    quantum.io/component: monitoring
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kueue-system
+  labels:
+    name: kueue-system
+    quantum.io/component: scheduler

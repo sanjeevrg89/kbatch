@@ -1,0 +1,94 @@
+# MultiKueue Manager - Runs on management cluster only
+# Federates all worker clusters and provides intelligent routing
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: multikueue-system
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta1
+kind: HelmRelease
+metadata:
+  name: kueue-multikueue
+  namespace: multikueue-system
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: kueue
+      version: 0.14.0
+      sourceRef:
+        kind: HelmRepository
+        name: kueue
+        namespace: flux-system
+  values:
+    controllerManager:
+      replicas: 3  # HA
+
+      multiKueue:
+        enabled: true
+        workerMode: false  # This is the manager
+
+      resources:
+        limits:
+          cpu: 1000m
+          memory: 2Gi
+        requests:
+          cpu: 500m
+          memory: 1Gi
+
+---
+# MultiKueueCluster definitions - Register worker clusters
+apiVersion: kueue.x-k8s.io/v1alpha1
+kind: MultiKueueCluster
+metadata:
+  name: aws-worker-1
+  namespace: multikueue-system
+spec:
+  kubeconfig:
+    locationName: aws-worker-1-kubeconfig
+    namespace: multikueue-system
+---
+apiVersion: kueue.x-k8s.io/v1alpha1
+kind: MultiKueueCluster
+metadata:
+  name: gcp-worker-1
+  namespace: multikueue-system
+spec:
+  kubeconfig:
+    locationName: gcp-worker-1-kubeconfig
+    namespace: multikueue-system
+---
+apiVersion: kueue.x-k8s.io/v1alpha1
+kind: MultiKueueCluster
+metadata:
+  name: azure-worker-1
+  namespace: multikueue-system
+spec:
+  kubeconfig:
+    locationName: azure-worker-1-kubeconfig
+    namespace: multikueue-system
+---
+# Secrets containing kubeconfigs for worker clusters
+# These will be created by deployment script
+apiVersion: v1
+kind: Secret
+metadata:
+  name: aws-worker-1-kubeconfig
+  namespace: multikueue-system
+type: Opaque
+# data:
+#   kubeconfig: <base64-encoded-kubeconfig>
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gcp-worker-1-kubeconfig
+  namespace: multikueue-system
+type: Opaque
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: azure-worker-1-kubeconfig
+  namespace: multikueue-system
+type: Opaque
