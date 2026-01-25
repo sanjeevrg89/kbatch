@@ -1,0 +1,677 @@
+openapi: 3.0.3
+info:
+  title: QuantumHPC API
+  version: 1.0.0
+  description: |
+    Production-grade REST API for submitting and managing HPC workloads on Kubernetes.
+
+    ## Features
+    - **Job Submission**: Submit HPC jobs with zero YAML required
+    - **Job Management**: List, monitor, and cancel jobs
+    - **Cloud Pricing**: Get real-time pricing across AWS, Azure, and GCP
+    - **Authentication**: JWT and API Key support
+    - **Rate Limiting**: Per-user and global rate limits
+    - **Metrics**: Prometheus metrics endpoint
+
+    ## Authentication
+    All API endpoints (except `/health` and `/metrics`) require authentication.
+
+    ### JWT Bearer Token
+    ```
+    Authorization: Bearer <jwt-token>
+    ```
+
+    ### API Key
+    ```
+    Authorization: APIKey <api-key>
+    ```
+
+  contact:
+    name: QuantumHPC Support
+    url: https://github.com/quantumhpc/quantum
+    email: support@quantumhpc.io
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0.html
+
+servers:
+  - url: http://localhost:8080
+    description: Local development server
+  - url: https://api.quantumhpc.io
+    description: Production server
+
+tags:
+  - name: Jobs
+    description: Job submission and management
+  - name: Pricing
+    description: Cloud pricing information
+  - name: Health
+    description: Health and metrics endpoints
+
+security:
+  - BearerAuth: []
+  - ApiKeyAuth: []
+
+paths:
+  /v1/jobs:
+    post:
+      tags:
+        - Jobs
+      summary: Submit a new job
+      description: |
+        Submit a batch job to the Kubernetes cluster. The script is parsed automatically
+        and translated to the appropriate Kubernetes resource (PyTorchJob, TFJob, etc.)
+      operationId: submitJob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobSubmitRequest'
+            examples:
+              pytorch_training:
+                summary: PyTorch Training Job
+                value:
+                  script: |
+                    #!/bin/bash
+                    #SBATCH --job-name=pytorch-train
+                    #SBATCH --nodes=2
+                    #SBATCH --gpus-per-node=8
+                    #SBATCH --time=24:00:00
+
+                    python train.py --epochs 100
+                  framework: pytorch
+              inference:
+                summary: vLLM Inference Server
+                value:
+                  script: |
+                    #!/bin/bash
+                    #SBATCH --job-name=llama-serve
+                    #SBATCH --gpus=4
+
+                    vllm serve meta-llama/Llama-2-70b-hf
+                  framework: vllm
+      responses:
+        '201':
+          description: Job submitted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobSubmitResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    get:
+      tags:
+        - Jobs
+      summary: List jobs
+      description: List jobs with optional filtering and pagination
+      operationId: listJobs
+      parameters:
+        - name: user
+          in: query
+          description: Filter by username
+          schema:
+            type: string
+        - name: account
+          in: query
+          description: Filter by account
+          schema:
+            type: string
+        - name: partition
+          in: query
+          description: Filter by partition/queue
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Filter by status (comma-separated)
+          schema:
+            type: string
+            example: "running,pending"
+        - name: limit
+          in: query
+          description: Maximum number of results
+          schema:
+            type: integer
+            default: 50
+            minimum: 1
+            maximum: 1000
+        - name: offset
+          in: query
+          description: Offset for pagination
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+      responses:
+        '200':
+          description: List of jobs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /v1/jobs/{jobId}:
+    get:
+      tags:
+        - Jobs
+      summary: Get job status
+      description: Get detailed status information for a specific job
+      operationId: getJob
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Job details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+    delete:
+      tags:
+        - Jobs
+      summary: Cancel a job
+      description: Cancel a running or pending job
+      operationId: cancelJob
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: Job cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobCancelResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/jobs/{jobId}/logs:
+    get:
+      tags:
+        - Jobs
+      summary: Get job logs
+      description: |
+        Get logs for a job. Use `follow=true` to stream logs via WebSocket.
+      operationId: getJobLogs
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+        - name: follow
+          in: query
+          description: Stream logs in real-time (WebSocket)
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: Job logs
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobLogsResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/clouds/pricing:
+    get:
+      tags:
+        - Pricing
+      summary: Get cloud pricing
+      description: |
+        Get real-time pricing for GPU instances across AWS, Azure, and GCP.
+        Returns sorted list with cheapest and recommended options.
+      operationId: getCloudPricing
+      parameters:
+        - name: gpus
+          in: query
+          description: Number of GPUs
+          schema:
+            type: integer
+            example: 8
+        - name: gpu_type
+          in: query
+          description: GPU type (e.g., "A100", "H100", "V100")
+          schema:
+            type: string
+            example: "A100"
+        - name: nodes
+          in: query
+          description: Number of nodes
+          schema:
+            type: integer
+            default: 1
+        - name: use_case
+          in: query
+          description: Use case (training, inference, hpc)
+          schema:
+            type: string
+            enum: [training, inference, hpc]
+      responses:
+        '200':
+          description: Pricing information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PricingResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /v1/health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check API server health and component status
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Server is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /v1/metrics:
+    get:
+      tags:
+        - Health
+      summary: Prometheus metrics
+      description: Prometheus metrics endpoint
+      operationId: getMetrics
+      security: []
+      responses:
+        '200':
+          description: Prometheus metrics
+          content:
+            text/plain:
+              schema:
+                type: string
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT bearer token authentication
+
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: |
+        API Key authentication. Use format: `APIKey <your-key>`
+
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      description: Job ID
+      schema:
+        type: string
+        example: "123456"
+
+  schemas:
+    JobSubmitRequest:
+      type: object
+      required:
+        - script
+      properties:
+        script:
+          type: string
+          description: Job script content (Slurm, LSF, PBS, or Grid Engine format)
+          example: |
+            #!/bin/bash
+            #SBATCH --job-name=my-job
+            #SBATCH --nodes=2
+            #SBATCH --gpus-per-node=8
+            python train.py
+        name:
+          type: string
+          description: Override job name
+        nodes:
+          type: integer
+          description: Override number of nodes
+          minimum: 1
+        gpus:
+          type: integer
+          description: Override GPUs per node
+          minimum: 0
+        gpu_type:
+          type: string
+          description: GPU type preference
+          example: "A100"
+        cpus_per_task:
+          type: integer
+          description: CPUs per task
+        memory:
+          type: string
+          description: Memory requirement
+          example: "64G"
+        time_limit:
+          type: string
+          description: Time limit
+          example: "24:00:00"
+        partition:
+          type: string
+          description: Partition/queue name
+        account:
+          type: string
+          description: Account/project name
+        framework:
+          type: string
+          description: Framework hint (will be auto-detected if not provided)
+          enum: [pytorch, tensorflow, ray, mpi, spark, dask, vllm, kserve]
+        cloud_provider:
+          type: string
+          description: Preferred cloud provider
+          enum: [aws, azure, gcp]
+        region:
+          type: string
+          description: Preferred region
+        spot_instances:
+          type: boolean
+          description: Use spot/preemptible instances
+
+    JobSubmitResponse:
+      type: object
+      properties:
+        job_id:
+          type: string
+          example: "123456"
+        job_name:
+          type: string
+          example: "pytorch-train"
+        status:
+          type: string
+          example: "submitted"
+        submit_time:
+          type: string
+          format: date-time
+        message:
+          type: string
+        status_url:
+          type: string
+          format: uri
+        logs_url:
+          type: string
+          format: uri
+        cancel_url:
+          type: string
+          format: uri
+
+    JobResponse:
+      type: object
+      properties:
+        job_id:
+          type: string
+        job_name:
+          type: string
+        user:
+          type: string
+        account:
+          type: string
+        partition:
+          type: string
+        qos:
+          type: string
+        state:
+          type: string
+          enum: [pending, running, completed, failed, cancelled, timeout]
+        reason:
+          type: string
+        submit_time:
+          type: string
+          format: date-time
+        start_time:
+          type: string
+          format: date-time
+        end_time:
+          type: string
+          format: date-time
+        time_limit:
+          type: string
+        elapsed_time:
+          type: string
+        nodes:
+          type: integer
+        cpus:
+          type: integer
+        gpus:
+          type: integer
+        memory_gb:
+          type: integer
+        workload_type:
+          type: string
+        node_list:
+          type: array
+          items:
+            type: string
+        exit_code:
+          type: integer
+        cloud_provider:
+          type: string
+        instance_type:
+          type: string
+        estimated_cost_usd:
+          type: number
+          format: float
+        namespace:
+          type: string
+        workload_name:
+          type: string
+
+    JobListResponse:
+      type: object
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/JobResponse'
+        total:
+          type: integer
+        offset:
+          type: integer
+        limit:
+          type: integer
+        has_more:
+          type: boolean
+
+    JobCancelResponse:
+      type: object
+      properties:
+        job_id:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+
+    JobLogsResponse:
+      type: object
+      properties:
+        job_id:
+          type: string
+        logs:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        follow:
+          type: boolean
+
+    LogEntry:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        source:
+          type: string
+          enum: [stdout, stderr]
+        line:
+          type: string
+
+    PricingResponse:
+      type: object
+      properties:
+        query:
+          $ref: '#/components/schemas/PricingRequest'
+        instances:
+          type: array
+          items:
+            $ref: '#/components/schemas/InstancePricing'
+        cheapest:
+          $ref: '#/components/schemas/InstancePricing'
+        recommended:
+          $ref: '#/components/schemas/InstancePricing'
+        timestamp:
+          type: string
+          format: date-time
+
+    PricingRequest:
+      type: object
+      properties:
+        gpus:
+          type: integer
+        gpu_type:
+          type: string
+        nodes:
+          type: integer
+        region:
+          type: string
+        use_case:
+          type: string
+
+    InstancePricing:
+      type: object
+      properties:
+        provider:
+          type: string
+          enum: [aws, azure, gcp]
+        instance_type:
+          type: string
+        display_name:
+          type: string
+        gpu_type:
+          type: string
+        gpu_count:
+          type: integer
+        gpu_memory_gb:
+          type: integer
+        vcpus:
+          type: integer
+        memory_gb:
+          type: integer
+        on_demand_price_usd:
+          type: number
+          format: float
+        spot_price_usd:
+          type: number
+          format: float
+        savings_percent:
+          type: number
+          format: float
+        best_for:
+          type: array
+          items:
+            type: string
+        region:
+          type: string
+
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, error]
+        version:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+
+    ErrorResponse:
+      type: object
+      description: RFC 7807 Problem Details
+      properties:
+        type:
+          type: string
+          format: uri
+          example: "https://quantumhpc.io/errors/validation-error"
+        title:
+          type: string
+          example: "Validation Error"
+        status:
+          type: integer
+          example: 400
+        detail:
+          type: string
+          example: "Script is required"
+        instance:
+          type: string
+          format: uri
+        errors:
+          type: object
+          additionalProperties:
+            type: string
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Not found
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    TooManyRequests:
+      description: Rate limit exceeded
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

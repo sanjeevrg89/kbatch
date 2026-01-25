@@ -1,0 +1,46 @@
+# GPU NodePool using instance-category (from label table)
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: gpu-category
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: default
+      requirements:
+        # Use instance-category as shown in label table
+        - key: eks.amazonaws.com/instance-category
+          operator: In
+          values:
+            - g  # GPU category
+
+        # GPU manufacturer for clarity
+        - key: eks.amazonaws.com/instance-gpu-manufacturer
+          operator: In
+          values:
+            - nvidia
+
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values:
+            - on-demand
+
+        - key: kubernetes.io/arch
+          operator: In
+          values:
+            - amd64
+
+      taints:
+        - key: nvidia.com/gpu
+          effect: NoSchedule
+
+  limits:
+    cpu: "100"
+    memory: 200Gi
+
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 30m

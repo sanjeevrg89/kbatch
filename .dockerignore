@@ -1,0 +1,45 @@
+# Git
+.git
+.gitignore
+
+# Documentation
+*.md
+docs/
+
+# Tests
+test/
+*_test.go
+
+# Build artifacts
+quantum
+quantum-api-server
+status-sync
+cloud-compare
+coreweave
+dist/
+
+# Infrastructure
+infrastructure/
+deploy/
+gitops/
+k8s/
+
+# CI/CD
+.github/
+
+# Examples
+examples/
+
+# IDE
+.vscode/
+.idea/
+
+# Environment
+.env
+*.tfvars
+terraform.tfstate*
+.terraform/
+
+# Temp files
+*.tmp
+*.log

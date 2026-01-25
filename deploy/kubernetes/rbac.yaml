@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quantum-controller
+  namespace: quantum-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: quantum-controller
+rules:
+# Core resources
+- apiGroups: [""]
+  resources: ["pods", "services", "configmaps", "secrets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: [""]
+  resources: ["nodes"]
+  verbs: ["get", "list", "watch"]
+# Batch resources
+- apiGroups: ["batch"]
+  resources: ["jobs"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# Apps resources
+- apiGroups: ["apps"]
+  resources: ["deployments", "statefulsets"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# Kubeflow Training Operator
+- apiGroups: ["kubeflow.org"]
+  resources: ["pytorchjobs", "tfjobs", "mpijobs", "mxjobs", "xgboostjobs", "paddlejobs"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["kubeflow.org"]
+  resources: ["pytorchjobs/status", "tfjobs/status", "mpijobs/status"]
+  verbs: ["get", "update", "patch"]
+# KubeRay
+- apiGroups: ["ray.io"]
+  resources: ["rayjobs", "rayclusters", "rayservices"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["ray.io"]
+  resources: ["rayjobs/status", "rayclusters/status"]
+  verbs: ["get", "update", "patch"]
+# Spark
+- apiGroups: ["sparkoperator.k8s.io"]
+  resources: ["sparkapplications", "scheduledsparkapplications"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# Dask
+- apiGroups: ["kubernetes.dask.org"]
+  resources: ["daskclusters", "daskjobs", "daskworkergroups"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+# Kueue
+- apiGroups: ["kueue.x-k8s.io"]
+  resources: ["queues", "clusterqueues", "workloads", "resourceflavors"]
+  verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+- apiGroups: ["kueue.x-k8s.io"]
+  resources: ["workloads/status"]
+  verbs: ["get", "update", "patch"]
+# Karpenter
+- apiGroups: ["karpenter.sh"]
+  resources: ["provisioners", "machines"]
+  verbs: ["get", "list", "watch"]
+# Events
+- apiGroups: [""]
+  resources: ["events"]
+  verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: quantum-controller
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: quantum-controller
+subjects:
+- kind: ServiceAccount
+  name: quantum-controller
+  namespace: quantum-system

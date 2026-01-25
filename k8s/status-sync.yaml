@@ -1,0 +1,182 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quantum-status-sync
+  namespace: default
+  labels:
+    app: quantum-status-sync
+    component: status-sync
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: quantum-status-sync
+  template:
+    metadata:
+      labels:
+        app: quantum-status-sync
+        component: status-sync
+    spec:
+      serviceAccountName: quantum-status-sync
+      containers:
+      - name: status-sync
+        image: gcr.io/PROJECT_ID/quantum-status-sync:latest
+        env:
+        - name: DB_HOST
+          value: "127.0.0.1"
+        - name: DB_PORT
+          value: "5432"
+        - name: DB_NAME
+          value: "quantum"
+        - name: DB_USER
+          value: "quantum"
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: quantum-db-credentials
+              key: password
+        - name: REDIS_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: quantum-config
+              key: redis_host
+        - name: REDIS_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: quantum-config
+              key: redis_port
+        - name: GCP_PROJECT_ID
+          valueFrom:
+            configMapKeyRef:
+              name: quantum-config
+              key: gcp_project_id
+        - name: COREWEAVE_KUBECONFIG_SECRET
+          value: "coreweave-kubeconfig"
+        - name: ORACLE_KUBECONFIG_SECRET
+          value: "oracle-kubeconfig"
+        - name: GCP_KUBECONFIG_SECRET
+          value: "gke-autopilot-kubeconfig"
+        - name: ENVIRONMENT
+          value: "production"
+        - name: LOG_LEVEL
+          value: "info"
+        - name: SYNC_INTERVAL_SECONDS
+          value: "10"
+        - name: WORKER_CONCURRENCY
+          value: "20"
+        resources:
+          requests:
+            cpu: "500m"
+            memory: "1Gi"
+          limits:
+            cpu: "1"
+            memory: "2Gi"
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8082
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8082
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+
+      # Cloud SQL Proxy sidecar
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.8.0
+        args:
+        - "--port=5432"
+        - "PROJECT_ID:REGION:INSTANCE_NAME"
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+
+      # Security context
+      securityContext:
+        runAsNonRoot: true
+        fsGroup: 1000
+
+      # Distribute pods across nodes
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - quantum-status-sync
+              topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quantum-status-sync
+  namespace: default
+  labels:
+    app: quantum-status-sync
+spec:
+  type: ClusterIP
+  selector:
+    app: quantum-status-sync
+  ports:
+  - port: 8082
+    targetPort: 8082
+    protocol: TCP
+    name: metrics
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: quantum-status-sync
+  namespace: default
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: quantum-status-sync
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: quantum-status-sync
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: quantum-status-sync
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80

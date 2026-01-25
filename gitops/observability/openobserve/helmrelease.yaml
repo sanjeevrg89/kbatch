@@ -1,0 +1,283 @@
+# OpenObserve - Unified Observability Platform
+# 140x faster than Elasticsearch, Petabyte scale
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: openobserve
+  labels:
+    app.kubernetes.io/name: openobserve
+---
+apiVersion: helm.toolkit.fluxcd.io/v2beta1
+kind: HelmRelease
+metadata:
+  name: openobserve
+  namespace: openobserve
+spec:
+  interval: 10m
+  chart:
+    spec:
+      chart: openobserve
+      version: 0.10.0
+      sourceRef:
+        kind: HelmRepository
+        name: openobserve
+        namespace: flux-system
+  values:
+    # High-performance configuration
+    replicaCount: 3  # HA
+
+    image:
+      repository: public.ecr.aws/zinclabs/openobserve
+      tag: v0.10.0
+
+    # Storage - Use S3/GCS/Azure Blob for cost efficiency
+    storage:
+      type: s3  # or gcs, azure
+      s3:
+        bucket: quantum-openobserve-logs
+        region: us-east-1
+        # IRSA for authentication
+        useIRSA: true
+
+    # Ingestion endpoints
+    ingestion:
+      # OpenTelemetry (OTLP)
+      otlp:
+        enabled: true
+        grpc:
+          port: 4317
+        http:
+          port: 4318
+
+      # Prometheus remote write
+      prometheusRemoteWrite:
+        enabled: true
+        port: 5080
+
+      # Fluentd/Fluent Bit
+      syslog:
+        enabled: true
+        port: 5514
+
+      # JSON logs
+      json:
+        enabled: true
+        port: 5080
+
+    # Query performance
+    query:
+      # Enable caching
+      cache:
+        enabled: true
+        size: 10Gi
+
+      # Parallel queries
+      parallelism: 10
+
+    # Resource limits
+    resources:
+      limits:
+        cpu: 4000m
+        memory: 16Gi
+      requests:
+        cpu: 2000m
+        memory: 8Gi
+
+    # Persistence for metadata
+    persistence:
+      enabled: true
+      size: 100Gi
+      storageClass: gp3
+
+    # Authentication
+    auth:
+      # OIDC integration
+      oidc:
+        enabled: true
+        issuer: https://auth.quantum.io
+        clientId: openobserve
+
+    # UI Configuration
+    ui:
+      enabled: true
+      ingress:
+        enabled: true
+        className: nginx
+        annotations:
+          cert-manager.io/cluster-issuer: letsencrypt-prod
+        hosts:
+          - host: observe.quantum.io
+            paths:
+              - path: /
+                pathType: Prefix
+        tls:
+          - secretName: observe-quantum-io-tls
+            hosts:
+              - observe.quantum.io
+
+    # Multi-cluster federation
+    # Automatically collects from all worker clusters
+    federation:
+      enabled: true
+      clusters:
+        - name: aws-worker-1
+          endpoint: https://aws-worker-1.quantum.io
+        - name: gcp-worker-1
+          endpoint: https://gcp-worker-1.quantum.io
+        - name: azure-worker-1
+          endpoint: https://azure-worker-1.quantum.io
+
+    # Alerting
+    alerting:
+      enabled: true
+      # Webhook to Slack, PagerDuty, etc.
+      webhooks:
+        - name: slack-alerts
+          url: https://hooks.slack.com/services/XXXXX
+        - name: pagerduty
+          url: https://events.pagerduty.com/v2/enqueue
+
+    # Data retention
+    retention:
+      logs: 90d      # 90 days of logs
+      metrics: 365d  # 1 year of metrics
+      traces: 30d    # 30 days of traces
+
+---
+apiVersion: source.toolkit.fluxcd.io/v1beta2
+kind: HelmRepository
+metadata:
+  name: openobserve
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: https://charts.openobserve.ai
+
+---
+# Fluent Bit DaemonSet for log collection
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: fluent-bit
+  namespace: openobserve
+spec:
+  selector:
+    matchLabels:
+      app: fluent-bit
+  template:
+    metadata:
+      labels:
+        app: fluent-bit
+    spec:
+      serviceAccountName: fluent-bit
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:2.2
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: varlog
+              mountPath: /var/log
+            - name: varlibdockercontainers
+              mountPath: /var/lib/docker/containers
+              readOnly: true
+            - name: fluent-bit-config
+              mountPath: /fluent-bit/etc/
+          env:
+            - name: OPENOBSERVE_ENDPOINT
+              value: "http://openobserve.openobserve.svc:5080"
+            - name: OPENOBSERVE_ORG
+              value: "default"
+            - name: OPENOBSERVE_STREAM
+              value: "kubernetes"
+      volumes:
+        - name: varlog
+          hostPath:
+            path: /var/log
+        - name: varlibdockercontainers
+          hostPath:
+            path: /var/lib/docker/containers
+        - name: fluent-bit-config
+          configMap:
+            name: fluent-bit-config
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: openobserve
+data:
+  fluent-bit.conf: |
+    [SERVICE]
+        Flush         5
+        Daemon        off
+        Log_Level     info
+
+    [INPUT]
+        Name              tail
+        Path              /var/log/containers/*.log
+        Parser            docker
+        Tag               kube.*
+        Refresh_Interval  5
+        Mem_Buf_Limit     50MB
+        Skip_Long_Lines   On
+
+    [FILTER]
+        Name                kubernetes
+        Match               kube.*
+        Kube_URL            https://kubernetes.default.svc:443
+        Kube_CA_File        /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        Kube_Token_File     /var/run/secrets/kubernetes.io/serviceaccount/token
+        Merge_Log           On
+        K8S-Logging.Parser  On
+        K8S-Logging.Exclude On
+
+    [OUTPUT]
+        Name              http
+        Match             *
+        Host              openobserve.openobserve.svc
+        Port              5080
+        URI               /api/default/kubernetes/_json
+        Format            json
+        Json_date_key     timestamp
+        Json_date_format  iso8601
+        HTTP_User         root@example.com
+        HTTP_Passwd       Complexpass#123
+        tls               Off
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fluent-bit
+  namespace: openobserve
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: fluent-bit
+rules:
+  - apiGroups: [""]
+    resources:
+      - namespaces
+      - pods
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: fluent-bit
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: fluent-bit
+subjects:
+  - kind: ServiceAccount
+    name: fluent-bit
+    namespace: openobserve

@@ -1,0 +1,127 @@
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: devmodes.quantum.io
+spec:
+  group: quantum.io
+  names:
+    kind: DevMode
+    listKind: DevModeList
+    plural: devmodes
+    singular: devmode
+    shortNames:
+      - dev
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required:
+                - jobID
+                - workloadType
+                - watchPaths
+              properties:
+                jobID:
+                  type: string
+                  description: "Job ID to enable dev mode for"
+                workloadType:
+                  type: string
+                  description: "Type of workload (PyTorchJob, TFJob, etc.)"
+                  enum:
+                    - PyTorchJob
+                    - TFJob
+                    - MPIJob
+                    - RayJob
+                    - SparkApplication
+                    - DaskJob
+                watchPaths:
+                  type: array
+                  description: "Local paths to watch for changes"
+                  items:
+                    type: object
+                    required:
+                      - localPath
+                      - remotePath
+                    properties:
+                      localPath:
+                        type: string
+                        description: "Local directory path"
+                      remotePath:
+                        type: string
+                        description: "Remote path in container"
+                excludePatterns:
+                  type: array
+                  description: "Patterns to exclude from syncing"
+                  items:
+                    type: string
+                  default:
+                    - "**/__pycache__"
+                    - "**/.git"
+                    - "**/*.pyc"
+                    - "**/.DS_Store"
+                    - "**/node_modules"
+                reloadCommand:
+                  type: string
+                  description: "Command to run after sync (optional)"
+                  default: ""
+                keepAlive:
+                  type: boolean
+                  description: "Keep pods alive even after job completion"
+                  default: true
+                syncInterval:
+                  type: string
+                  description: "Sync check interval"
+                  default: "1s"
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  description: "Current phase (Initializing, Watching, Syncing, Ready, Failed)"
+                  enum:
+                    - Initializing
+                    - Watching
+                    - Syncing
+                    - Ready
+                    - Failed
+                lastSyncTime:
+                  type: string
+                  format: date-time
+                  description: "Last successful sync timestamp"
+                syncCount:
+                  type: integer
+                  description: "Number of syncs performed"
+                  default: 0
+                message:
+                  type: string
+                  description: "Human-readable status message"
+                podName:
+                  type: string
+                  description: "Name of the pod being watched"
+                podPhase:
+                  type: string
+                  description: "Current pod phase"
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Job
+          type: string
+          jsonPath: .spec.jobID
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Syncs
+          type: integer
+          jsonPath: .status.syncCount
+        - name: Last Sync
+          type: date
+          jsonPath: .status.lastSyncTime
+        - name: Age
+          type: date
+          jsonPath: .metadata.creationTimestamp
