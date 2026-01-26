@@ -1,0 +1,138 @@
+# Quantum HPC Helm Chart Values
+# Production-ready defaults with HA enabled
+
+# ============================================================================
+# GLOBAL
+# ============================================================================
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+
+# ============================================================================
+# API SERVER
+# ============================================================================
+apiServer:
+  replicaCount: 3  # HA by default
+
+  image:
+    repository: quantum/api-server
+    tag: "1.0.0"
+    pullPolicy: IfNotPresent
+
+  service:
+    type: ClusterIP
+    port: 8080
+
+  ingress:
+    enabled: true
+    className: "nginx"
+    annotations:
+      nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    hosts:
+      - host: quantum.example.com
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: quantum-tls
+        hosts:
+          - quantum.example.com
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+
+  autoscaling:
+    enabled: true
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 70
+
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 2
+
+# ============================================================================
+# HIGH AVAILABILITY
+# ============================================================================
+ha:
+  enabled: true
+  etcd:
+    replicaCount: 3
+    persistence:
+      enabled: true
+      size: 8Gi
+
+# ============================================================================
+# DATABASE (PostgreSQL)
+# ============================================================================
+postgresql:
+  enabled: true
+  auth:
+    username: quantum
+    database: quantum
+  primary:
+    persistence:
+      enabled: true
+      size: 50Gi
+  readReplicas:
+    replicaCount: 2
+
+# ============================================================================
+# SECURITY
+# ============================================================================
+security:
+  rbac:
+    enabled: true
+  mtls:
+    enabled: false
+  vault:
+    enabled: false
+
+# ============================================================================
+# OBSERVABILITY
+# ============================================================================
+observability:
+  logging:
+    level: info
+    format: json
+  tracing:
+    enabled: true
+    endpoint: "jaeger-collector:4317"
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+
+# ============================================================================
+# RESILIENCE
+# ============================================================================
+resilience:
+  circuitBreaker:
+    enabled: true
+  dlq:
+    enabled: true
+  rateLimit:
+    enabled: true
+    requestsPerSecond: 1000
+
+# ============================================================================
+# QUOTAS
+# ============================================================================
+quotas:
+  enabled: true
+  defaults:
+    user:
+      gpus: 32
+      jobs: 100
+
+# ============================================================================
+# KUEUE
+# ============================================================================
+kueue:
+  enabled: true
+  defaultQueue: default-queue
