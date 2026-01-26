@@ -1,0 +1,32 @@
+apiVersion: v2
+name: quantum
+description: Quantum HPC - World-class HPC on Kubernetes with zero migration friction
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+keywords:
+  - hpc
+  - kubernetes
+  - gpu
+  - ml
+  - ai
+  - training
+  - inference
+  - slurm
+home: https://github.com/quantum/quantum
+sources:
+  - https://github.com/quantum/quantum
+maintainers:
+  - name: Quantum Team
+    email: team@quantum.dev
+annotations:
+  category: Infrastructure
+dependencies:
+  - name: etcd
+    version: "9.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: ha.enabled
+  - name: postgresql
+    version: "13.x.x"
+    repository: "https://charts.bitnami.com/bitnami"
+    condition: postgresql.enabled

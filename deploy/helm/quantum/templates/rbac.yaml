@@ -1,0 +1,101 @@
+{{- if .Values.rbac.create }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "quantum.fullname" . }}
+  labels:
+    {{- include "quantum.labels" . | nindent 4 }}
+rules:
+  # Core API resources
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "pods/status"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["services", "configmaps", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["get", "list", "watch", "create", "patch"]
+
+  # Apps API resources
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Batch API resources
+  - apiGroups: ["batch"]
+    resources: ["jobs", "cronjobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Kubeflow Training Operator CRDs
+  - apiGroups: ["kubeflow.org"]
+    resources: ["pytorchjobs", "tfjobs", "xgboostjobs", "mpijobs", "mxjobs", "paddlejobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["kubeflow.org"]
+    resources: ["pytorchjobs/status", "tfjobs/status", "xgboostjobs/status", "mpijobs/status"]
+    verbs: ["get", "update", "patch"]
+
+  # Ray Operator CRDs
+  - apiGroups: ["ray.io"]
+    resources: ["rayclusters", "rayjobs", "rayservices"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["ray.io"]
+    resources: ["rayclusters/status", "rayjobs/status", "rayservices/status"]
+    verbs: ["get", "update", "patch"]
+
+  # Spark Operator CRDs
+  - apiGroups: ["sparkoperator.k8s.io"]
+    resources: ["sparkapplications", "scheduledsparkapplications"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Dask Operator CRDs
+  - apiGroups: ["kubernetes.dask.org"]
+    resources: ["daskclusters", "daskjobs", "daskworkergroups", "daskautoscalers"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Kueue CRDs
+  - apiGroups: ["kueue.x-k8s.io"]
+    resources: ["workloads", "localqueues", "clusterqueues", "resourceflavors"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Volcano CRDs
+  - apiGroups: ["scheduling.volcano.sh"]
+    resources: ["podgroups", "queues"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["batch.volcano.sh"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # KServe CRDs
+  - apiGroups: ["serving.kserve.io"]
+    resources: ["inferenceservices"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Quantum CRDs
+  - apiGroups: ["quantum.io"]
+    resources: ["quantumjobs", "routingdecisions", "costreports"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+
+  # Node information for topology-aware scheduling
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "quantum.fullname" . }}
+  labels:
+    {{- include "quantum.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "quantum.fullname" . }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "quantum.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
