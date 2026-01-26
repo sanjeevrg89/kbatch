@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go)](https://go.dev/)
-[![Lines of Code](https://img.shields.io/badge/Lines-63K+-blue)](.)
+[![Lines of Code](https://img.shields.io/badge/Lines-68K+-blue)](.)
 
 ---
 
@@ -36,9 +36,9 @@ Quantum is the **only platform** that runs your existing Slurm scripts on Kubern
 +---------------------------------------------------------------+
 |                    QUANTUM CODEBASE                           |
 +---------------------------------------------------------------+
-|  Total Go Code:        63,386 lines                           |
-|  Go Files:             162 files                              |
-|  Packages:             55 packages                            |
+|  Total Go Code:        68,000+ lines                          |
+|  Go Files:             175+ files                             |
+|  Packages:             60+ packages                           |
 +---------------------------------------------------------------+
 
 +--------------------------------------+--------------------------+
@@ -47,10 +47,12 @@ Quantum is the **only platform** that runs your existing Slurm scripts on Kubern
 |  HPC Parsers (Slurm/LSF/PBS/GE)      |  4,065 lines             |
 |  Framework Translators (13)          |  4,733 lines             |
 |  Meta-Scheduler + ML Scheduler       |  9,060 lines             |
-|  Cloud Providers (8)                 |  10,010 lines            |
-|  Federation + Orchestration          |  2,903 lines             |
+|  Cloud Providers (12)                |  12,500 lines            |
+|  Dynamic Pricing Service             |  1,200 lines             |
+|  KEDA Autoscaling                    |  650 lines               |
+|  Unified Orchestrator                |  850 lines               |
+|  K8s Controllers                     |  2,500 lines             |
 |  Enterprise Features                 |  5,713 lines             |
-|  Marketplace + Sovereign             |  1,336 lines             |
 +--------------------------------------+--------------------------+
 ```
 
@@ -73,7 +75,7 @@ Grid Engine (#$)    --> Kubernetes
 256+ GPUs, NVLink   --> Slurm (SUNK/Slinky)
 Gang scheduling     --> Volcano
 Batch training      --> Kueue
-Inference           --> Native K8s (HPA+Karpenter)
+Inference           --> Native K8s (KEDA+HPA+Karpenter)
 ```
 
 ### 3. Native ML Framework Translators (13)
@@ -88,7 +90,8 @@ PyTorch, TensorFlow, JAX, MPI, Ray, Spark, Dask, vLLM, KServe, Horovod, DeepSpee
 |---------|-----------------|
 | "We have 10,000 Slurm scripts" | Run them unchanged on K8s |
 | "K8s can't do large training" | Routes to Slurm automatically |
-| "Which cloud is cheapest?" | Multi-cloud cost optimization |
+| "Which cloud is cheapest?" | Dynamic API-based pricing across 12 clouds |
+| "Inference costs too much" | KEDA scale-to-zero autoscaling |
 | "Compliance requirements" | GDPR/HIPAA/FedRAMP modes |
 | "GPU failures mid-training" | Checkpoint on preemption |
 
@@ -96,8 +99,10 @@ PyTorch, TensorFlow, JAX, MPI, Ray, Spark, Dask, vLLM, KServe, Horovod, DeepSpee
 
 ## Quick Start
 
+### CLI Installation
+
 ```bash
-# Install
+# Install CLI
 curl -sSL https://get.quantumhpc.dev/install.sh | bash
 
 # Submit your existing HPC script (zero changes required)
@@ -106,12 +111,41 @@ quantum submit train.sh
 # Quantum automatically:
 # 1. Detects workload type (PyTorch, MPI, Ray, etc.)
 # 2. Routes to optimal backend (Slurm, Kueue, Volcano, Native K8s)
-# 3. Selects cheapest cloud (AWS, GCP, Azure, CoreWeave, Lambda)
+# 3. Selects cheapest cloud (real-time API pricing)
 # 4. Handles failures, checkpointing, and scaling
 
 # Monitor
 quantum queue
 quantum logs <job-id>
+```
+
+### Production Deployment (Helm)
+
+```bash
+# Add Quantum Helm repo
+helm repo add quantum https://charts.quantumhpc.io
+
+# Install Quantum Control Plane
+helm install quantum quantum/quantum \
+  --namespace quantum-system \
+  --create-namespace \
+  --set database.password=<password>
+
+# Submit jobs via QuantumJob CRD
+kubectl apply -f - <<EOF
+apiVersion: quantum.io/v1alpha1
+kind: QuantumJob
+metadata:
+  name: my-training-job
+spec:
+  script: |
+    #!/bin/bash
+    #SBATCH --nodes=4
+    #SBATCH --gpus-per-node=8
+    torchrun --nproc_per_node=8 train.py
+  costOptimization: true
+  spotEnabled: true
+EOF
 ```
 
 ---
@@ -120,42 +154,44 @@ quantum logs <job-id>
 
 ```
 +---------------------------------------------------------------------+
-|                         USER SCRIPTS                                |
-|   sbatch train.sh  |  bsub job.sh  |  qsub sim.sh                  |
+|                         USER INTERFACE                              |
+|   CLI: quantum submit  |  API: POST /jobs  |  CRD: QuantumJob       |
 +---------------------------------------------------------------------+
                               |
                               v
 +---------------------------------------------------------------------+
-|                    QUANTUM PARSER LAYER                             |
-|   Slurm Parser  |  LSF Parser  |  PBS Parser  |  GridEngine Parser |
+|                    QUANTUM CONTROL PLANE                            |
+|                    (Deployed via Helm)                              |
++---------------------------------------------------------------------+
+|  API Server  |  QuantumJob Controller  |  Webhook  |  Status Sync  |
 +---------------------------------------------------------------------+
                               |
                               v
 +---------------------------------------------------------------------+
-|                    FRAMEWORK DETECTION                              |
-|   PyTorch | TensorFlow | JAX | MPI | Ray | Spark | Dask | vLLM    |
+|                    UNIFIED ORCHESTRATOR                             |
++---------------------------------------------------------------------+
+|  Meta-Scheduler  |  MultiKueue  |  Topology-Aware  |  GPU Sharing  |
+|  Elastic Train   |  Inference   |  Multi-Accel     |  Dynamic Price|
 +---------------------------------------------------------------------+
                               |
                               v
 +---------------------------------------------------------------------+
-|                    META-SCHEDULER                                   |
-|                                                                     |
-|   "256 GPUs + NVLink required"  --> Route to Slurm (SUNK)          |
-|   "32 GPUs + gang scheduling"   --> Route to Volcano               |
-|   "8 GPUs + batch training"     --> Route to Kueue                 |
-|   "Inference workload"          --> Route to Native K8s + HPA      |
+|                    SCHEDULING BACKENDS                              |
++---------------------------------------------------------------------+
+|  Slurm/SUNK     |  Volcano      |  Kueue         |  Native K8s    |
+|  (Large Train)  |  (Gang Sched) |  (Batch)       |  (Inference)   |
 +---------------------------------------------------------------------+
                               |
                               v
 +---------------------------------------------------------------------+
 |                    MULTI-CLOUD ROUTER                               |
-|   AWS | GCP | Azure | CoreWeave | Lambda Labs | Oracle | Crusoe    |
+|  AWS | GCP | Azure | CoreWeave | Lambda | RunPod | Vast.AI | More  |
 +---------------------------------------------------------------------+
                               |
                               v
 +---------------------------------------------------------------------+
-|                    EXECUTION                                        |
-|   Karpenter Autoscaling | GPU Nodes | Results to S3/GCS/Azure     |
+|                    EXECUTION + AUTOSCALING                          |
+|  Karpenter  |  KEDA (Scale-to-Zero)  |  HPA  |  GPU Nodes          |
 +---------------------------------------------------------------------+
 ```
 
@@ -163,48 +199,79 @@ quantum logs <job-id>
 
 ## Enterprise Features
 
-### Cost Optimization
-- Real-time pricing across 8 cloud providers
-- Spot instance management with automatic failover
-- Up to 70% cost savings with provider arbitrage
+### Dynamic Cloud Pricing (12 Providers)
+
+Real-time API-based pricing from:
+
+| Category | Providers |
+|----------|-----------|
+| **Hyperscalers** | AWS, GCP, Azure |
+| **GPU Specialists** | CoreWeave, Lambda Labs, RunPod, Vast.AI, Crusoe, Nebius |
+| **Serverless** | Modal, Baseten |
+| **Enterprise** | Oracle |
+
+- Real-time spot price tracking
+- Automatic cost-optimized routing
+- Up to 70% savings with provider arbitrage
+
+### KEDA Autoscaling (Inference)
+
+- **Scale-to-Zero**: No cost when idle
+- **Queue-based scaling**: Scale on request queue depth
+- **Latency triggers**: Scale when p99 latency exceeds threshold
+- **GPU utilization**: Scale based on DCGM metrics
+- **vLLM/Triton optimized**: KV cache, pending requests metrics
+
+### Elastic Training
+
+- PyTorch Elastic (torchelastic)
+- Spot-aware scaling with checkpointing
+- Automatic worker recovery
+- Min/Max worker bounds
+
+### Topology-Aware Scheduling
+
+- NVLink/NVSwitch optimization
+- Same-rack placement preference
+- 20-30% faster all-reduce operations
 
 ### Compliance & Sovereignty
+
 - **GDPR**: EU data residency enforcement
 - **HIPAA**: Healthcare compliance mode
 - **FedRAMP**: US Government cloud
 - **Air-gapped**: Disconnected deployments
 
-### Observability
-- GPU health monitoring (DCGM integration)
-- Training anomaly detection (NaN, gradient explosion)
-- Experiment tracking with HPO support
-- Cost tracking per team/project
-
-### ML Scheduler
-- Learns from historical job data
-- Predicts runtime, memory, success probability
-- Continuously improves routing decisions
-
-### Federation
-- Multi-cluster orchestration
-- Cross-cloud job routing
-- Automatic failover between clusters
-
 ---
 
-## App Marketplace
+## Multi-Cloud & Multi-Accelerator Support
 
-One-click deployment of 25+ ML/HPC applications:
+### Cloud Providers (12)
 
-| Category | Apps |
-|----------|------|
-| **Training** | PyTorch, JAX, Unsloth, Axolotl, torchtune |
-| **Inference** | vLLM, SGLang, TensorRT-LLM, LMDeploy, NIM, Triton |
-| **Notebooks** | JupyterLab GPU, VS Code Server |
-| **Data** | Ray, Spark, Dask |
-| **MLOps** | MLflow, Weights & Biases, Label Studio |
-| **Storage** | MinIO, NFS |
-| **Databases** | PostgreSQL+pgvector, Redis, Qdrant, ChromaDB |
+| Provider | Status | Best For |
+|----------|--------|----------|
+| **AWS** | Production | H100, Trainium2, Inferentia2 |
+| **GCP** | Production | H100, TPU v5p, TPU v5e |
+| **Azure** | Production | H100, MI300X |
+| **CoreWeave** | Production | H200, H100 (cheapest) |
+| **Lambda Labs** | Production | H100, A100 |
+| **RunPod** | Production | Consumer GPUs, flexibility |
+| **Vast.AI** | Production | Marketplace, spot-like |
+| **Crusoe** | Production | Sustainable compute |
+| **Nebius** | Production | EU region |
+| **Modal** | Production | Serverless inference |
+| **Baseten** | Production | Model deployment |
+| **Oracle** | Production | Enterprise, MI300X |
+
+### Supported Accelerators
+
+| Vendor | Accelerators |
+|--------|--------------|
+| **NVIDIA** | H200, H100, A100, L40S, L4, B200 (Blackwell) |
+| **AMD** | MI300X, MI300A, MI250X |
+| **Google** | TPU v5p, TPU v5e, TPU v4 |
+| **AWS** | Trainium2, Trainium1, Inferentia2 |
+| **Intel** | Gaudi3, Gaudi2 |
 
 ---
 
@@ -229,7 +296,7 @@ One-click deployment of 25+ ML/HPC applications:
 - Dask
 - MPI (OpenMPI, MPICH)
 
-### Inference (2026)
+### Inference (2026 Frameworks)
 - vLLM (PagedAttention)
 - SGLang (RadixAttention)
 - TensorRT-LLM (NVIDIA optimized)
@@ -239,40 +306,39 @@ One-click deployment of 25+ ML/HPC applications:
 
 ---
 
-## Multi-Cloud & Multi-Accelerator Support
+## Deployment Options
 
-| Provider | Status | Accelerators |
-|----------|--------|--------------|
-| **AWS** | Production | H100, A100, L4, Trainium2, Inferentia2, Gaudi2 |
-| **GCP** | Production | H100, A100, L4, TPU v5p, TPU v5e |
-| **Azure** | Production | H100, A100, MI300X, Gaudi2 |
-| **CoreWeave** | Production | H200, H100, A100, L40S |
-| **Lambda Labs** | Production | H100, A100 |
-| **Oracle** | Production | H100, A100, MI300X |
-| **Crusoe** | Production | H100, A100 |
-
-### Supported Accelerators
-
-| Vendor | Accelerators |
-|--------|--------------|
-| **NVIDIA** | H200, H100, A100, L40S, L4, B200 (Blackwell) |
-| **AMD** | MI300X, MI300A, MI250X |
-| **Google** | TPU v5p, TPU v5e, TPU v4 |
-| **AWS** | Trainium2, Trainium1, Inferentia2 |
-| **Intel** | Gaudi3, Gaudi2 |
-
----
-
-## Deploy Infrastructure
+### 1. CLI Only (Development)
 
 ```bash
-# AWS
+curl -sSL https://get.quantumhpc.dev/install.sh | bash
+quantum submit job.sh
+```
+
+### 2. Full Control Plane (Production)
+
+```bash
+# Deploy with Helm
+helm install quantum quantum/quantum -n quantum-system
+
+# Components deployed:
+# - API Server (REST + gRPC)
+# - QuantumJob Controller
+# - Admission Webhook
+# - Status Sync Service
+# - PostgreSQL (job tracking)
+```
+
+### 3. Infrastructure (Terraform)
+
+```bash
+# AWS EKS with GPU nodes
 cd infrastructure/aws && terraform apply
 
-# GCP
+# GCP GKE with GPU nodes
 cd infrastructure/gcp && terraform apply
 
-# Azure
+# Azure AKS with GPU nodes
 cd infrastructure/azure && terraform apply
 ```
 

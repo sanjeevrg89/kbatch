@@ -45,6 +45,7 @@ type JobSpec struct {
 	Exclusive   bool   // --exclusive (whole node allocation)
 	Requeue     bool   // --requeue
 	Constraint  string // --constraint (node features)
+	GRES        string // --gres (GPU resources, e.g., "gpu:h100:4")
 
 	// Original file path (for debugging)
 	SourceFile  string

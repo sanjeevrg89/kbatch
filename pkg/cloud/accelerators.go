@@ -776,3 +776,153 @@ func GetBestAcceleratorForCapability(cap AcceleratorCapability, vendor Accelerat
 	}
 	return AccelNVIDIA_A100 // Default
 }
+
+// =============================================================================
+// Cloud Pricing (2026 prices)
+// =============================================================================
+
+// CloudPricing maps accelerator types to per-hour prices across clouds
+var CloudPricing = map[AcceleratorType]map[string]float64{
+	// NVIDIA H100
+	AccelNVIDIA_H100_SXM: {
+		"coreweave":  3.85, // Best for H100
+		"lambda":     3.99,
+		"aws":        5.12,
+		"gcp":        5.07,
+		"azure":      5.15,
+		"oracle":     4.25,
+	},
+	AccelNVIDIA_H100: {
+		"coreweave":  3.60,
+		"lambda":     3.80,
+		"aws":        4.76,
+		"gcp":        4.68,
+		"azure":      4.80,
+		"oracle":     4.10,
+	},
+	AccelNVIDIA_H200: {
+		"coreweave": 4.25,
+		"lambda":    4.50,
+	},
+	// NVIDIA A100
+	AccelNVIDIA_A100_80: {
+		"coreweave":  2.21,
+		"lambda":     2.49,
+		"aws":        3.97,
+		"gcp":        3.67,
+		"azure":      3.80,
+	},
+	AccelNVIDIA_A100: {
+		"coreweave":  2.06,
+		"lambda":     2.29,
+		"aws":        3.67,
+		"gcp":        3.18,
+		"azure":      3.40,
+	},
+	// NVIDIA L40S/L4
+	AccelNVIDIA_L40S: {
+		"coreweave": 1.49,
+		"aws":       2.78,
+		"gcp":       2.68,
+		"azure":     2.85,
+	},
+	AccelNVIDIA_L4: {
+		"aws":   0.81,
+		"gcp":   0.73,
+		"azure": 0.79,
+	},
+	// AMD MI300X
+	AccelAMD_MI300X: {
+		"azure":  3.99,
+		"oracle": 4.15,
+	},
+	// AWS Trainium/Inferentia
+	AccelAWS_Trn2: {
+		"aws": 2.45,
+	},
+	AccelAWS_Trn1: {
+		"aws": 1.34,
+	},
+	AccelAWS_Inf2: {
+		"aws": 0.76,
+	},
+	// Google TPU
+	AccelGCP_TPUv5p: {
+		"gcp": 4.20,
+	},
+	AccelGCP_TPUv5e: {
+		"gcp": 1.20,
+	},
+	// Intel Gaudi
+	AccelIntel_Gaudi3: {
+		"aws":   2.15,
+		"azure": 2.25,
+	},
+	AccelIntel_Gaudi2: {
+		"aws":   1.58,
+		"azure": 1.65,
+	},
+}
+
+// FindCheapestCloud returns the cheapest cloud and hourly price for an accelerator
+func FindCheapestCloud(accelType AcceleratorType) (string, float64) {
+	prices, ok := CloudPricing[accelType]
+	if !ok || len(prices) == 0 {
+		return "aws", 0 // Default fallback
+	}
+
+	var cheapestCloud string
+	var cheapestPrice float64 = 999999.0
+
+	for cloud, price := range prices {
+		if price < cheapestPrice {
+			cheapestPrice = price
+			cheapestCloud = cloud
+		}
+	}
+
+	return cheapestCloud, cheapestPrice
+}
+
+// GetCloudPrice returns the price for an accelerator on a specific cloud
+func GetCloudPrice(accelType AcceleratorType, cloudProvider string) float64 {
+	prices, ok := CloudPricing[accelType]
+	if !ok {
+		return 0
+	}
+	return prices[cloudProvider]
+}
+
+// CompareCloudPrices returns all cloud prices for an accelerator, sorted by price
+func CompareCloudPrices(accelType AcceleratorType) []struct {
+	Cloud string
+	Price float64
+} {
+	prices, ok := CloudPricing[accelType]
+	if !ok {
+		return nil
+	}
+
+	result := make([]struct {
+		Cloud string
+		Price float64
+	}, 0, len(prices))
+
+	for cloud, price := range prices {
+		result = append(result, struct {
+			Cloud string
+			Price float64
+		}{cloud, price})
+	}
+
+	// Sort by price
+	for i := 0; i < len(result)-1; i++ {
+		for j := i + 1; j < len(result); j++ {
+			if result[j].Price < result[i].Price {
+				result[i], result[j] = result[j], result[i]
+			}
+		}
+	}
+
+	return result
+}
