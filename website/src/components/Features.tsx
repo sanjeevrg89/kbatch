@@ -1,54 +1,62 @@
 import {
+  CommandLineIcon,
   CpuChipIcon,
-  BoltIcon,
-  CurrencyDollarIcon,
   CloudIcon,
-  CodeBracketIcon,
-  ShieldCheckIcon,
-  ArrowPathIcon,
+  ArrowPathRoundedSquareIcon,
+  CubeTransparentIcon,
+  BoltIcon,
   ServerStackIcon,
+  ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 
 const features = [
   {
     name: 'Zero Migration',
-    description: 'Your existing Slurm, LSF, PBS scripts work unchanged. No YAML, no rewrites.',
-    icon: CodeBracketIcon,
+    description: 'Your existing Slurm, LSF, PBS, and Grid Engine scripts work unchanged. No YAML rewrites, no learning curve.',
+    icon: CommandLineIcon,
+    code: '# Works as-is\n#SBATCH --gpus=8\npython train.py',
   },
   {
-    name: 'Instant GPU Access',
-    description: 'H100, A100, L4 GPUs available in under 2 minutes. No capacity planning.',
-    icon: BoltIcon,
+    name: 'Auto-Detection',
+    description: 'Automatically detects PyTorch, TensorFlow, Ray, MPI, Spark, Dask workload types from your script.',
+    icon: CubeTransparentIcon,
+    code: '⚛️ Detected: torchrun\n→ PyTorchJob\n→ 4 workers',
   },
   {
-    name: '60% Cost Savings',
-    description: 'Spot instances, auto-scaling, and intelligent scheduling cut your GPU costs.',
-    icon: CurrencyDollarIcon,
-  },
-  {
-    name: 'Multi-Cloud',
-    description: 'Run on AWS, GCP, Azure, or CoreWeave. One interface, any cloud.',
+    name: 'Multi-Cloud Ready',
+    description: 'Production-ready Terraform for AWS EKS, Azure AKS, and GCP GKE with GPU node groups and autoscaling.',
     icon: CloudIcon,
+    code: 'cd infrastructure/aws\nterraform apply\n# Also: azure, gcp',
   },
   {
-    name: 'Auto-Scaling',
-    description: 'Scale from 1 to 1000+ GPUs automatically. Pay only for what you use.',
-    icon: ArrowPathIcon,
+    name: 'Smart Scheduling',
+    description: 'Kueue + Volcano meta-scheduler with gang scheduling, priority preemption, and automatic backend routing.',
+    icon: BoltIcon,
+    code: '🎯 Backend: Kueue/Volcano\n✓ Gang scheduling\n✓ Auto-routing',
   },
   {
-    name: 'Enterprise Security',
-    description: 'SOC2 compliant. VPC isolation, mTLS, audit logs, RBAC built-in.',
-    icon: ShieldCheckIcon,
+    name: 'Framework Translators',
+    description: 'Translates to PyTorchJob, TFJob, RayJob, MPIJob, SparkApplication, DaskJob - native Kubernetes operators.',
+    icon: ArrowPathRoundedSquareIcon,
+    code: 'Slurm → PyTorchJob\nLSF → MPIJob\nPBS → RayJob',
   },
   {
-    name: 'Gang Scheduling',
-    description: 'Kueue-powered scheduling for distributed training. Fair share, preemption.',
+    name: 'GPU Workloads',
+    description: 'Request NVIDIA GPUs (H100, A100, L4) through familiar HPC directives. Automatic resource mapping to Kubernetes.',
     icon: CpuChipIcon,
+    code: '#SBATCH --gpus=8\n→ nvidia.com/gpu: 8',
   },
   {
-    name: 'Managed Inference',
-    description: 'Deploy vLLM, TGI, Triton with autoscaling. 99.9% uptime SLA.',
+    name: 'Job Management',
+    description: 'Full CLI for job lifecycle: submit, queue, cancel, logs. Familiar workflow for HPC users.',
     icon: ServerStackIcon,
+    code: 'quantum submit job.sh\nquantum queue\nquantum logs 123',
+  },
+  {
+    name: 'Open Source',
+    description: 'Apache 2.0 licensed. Self-host on your own infrastructure. No vendor lock-in.',
+    icon: ShieldCheckIcon,
+    code: 'git clone quantum\nmake build\n./quantum submit',
   },
 ];
 
@@ -59,16 +67,16 @@ export default function Features() {
         {/* Section Header */}
         <div className="text-center mb-16">
           <h2 className="text-sm font-semibold text-accent uppercase tracking-wide mb-4">
-            Features
+            How It Works
           </h2>
           <p className="section-heading text-white mb-6">
-            Everything you need for
+            HPC Scripts → Kubernetes
             <br />
-            <span className="gradient-text">AI at scale</span>
+            <span className="gradient-text">In One Command</span>
           </p>
           <p className="section-subheading mx-auto">
-            From training to inference, Quantum handles the infrastructure
-            so you can focus on building AI.
+            Quantum translates your existing HPC scripts to Kubernetes-native resources,
+            then routes them to the optimal cloud and scheduler.
           </p>
         </div>
 
@@ -84,7 +92,10 @@ export default function Features() {
                 <feature.icon className="h-6 w-6 text-accent" />
               </div>
               <h3 className="text-lg font-semibold text-white mb-2">{feature.name}</h3>
-              <p className="text-sm text-white/60">{feature.description}</p>
+              <p className="text-sm text-white/60 mb-4">{feature.description}</p>
+              <pre className="text-xs font-mono text-accent/70 bg-dark-800 rounded-lg p-3 overflow-x-auto">
+                {feature.code}
+              </pre>
             </div>
           ))}
         </div>
