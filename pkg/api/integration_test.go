@@ -21,7 +21,7 @@ import (
 // ============================================
 
 func TestIntegration_CompleteJobLifecycle(t *testing.T) {
-	handler, mockK8s, _, mockTracker := setupTestHandler()
+	handler, mockK8s, mockScheduler, mockTracker := setupTestHandler()
 
 	// Setup server
 	config := DefaultServerConfig()
@@ -34,6 +34,11 @@ func TestIntegration_CompleteJobLifecycle(t *testing.T) {
 
 	// Test complete job lifecycle
 	t.Run("Submit job", func(t *testing.T) {
+		// Mock scheduler job submission
+		mockScheduler.On("SubmitJob", mock.Anything, mock.Anything).Return(&scheduler.JobInfo{
+			JobID: "workload-123",
+			State: scheduler.JobStatePending,
+		}, nil)
 		mockK8s.On("CreateResource", mock.Anything, mock.Anything).Return(nil)
 		mockTracker.On("TrackJob", mock.Anything, mock.Anything).Return("job-123", nil)
 
@@ -90,8 +95,13 @@ python train.py`,
 }
 
 func TestIntegration_MultipleJobSubmissions(t *testing.T) {
-	handler, mockK8s, _, mockTracker := setupTestHandler()
+	handler, mockK8s, mockScheduler, mockTracker := setupTestHandler()
 
+	// Mock scheduler job submission
+	mockScheduler.On("SubmitJob", mock.Anything, mock.Anything).Return(&scheduler.JobInfo{
+		JobID: "workload-123",
+		State: scheduler.JobStatePending,
+	}, nil)
 	// Mock K8s for all submissions
 	mockK8s.On("CreateResource", mock.Anything, mock.Anything).Return(nil)
 

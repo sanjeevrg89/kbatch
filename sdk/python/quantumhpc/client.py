@@ -142,7 +142,7 @@ class QuantumClient:
         Raises:
             QuantumAPIError: For various API errors
         """
-        url = f"{self.endpoint}/api/v1{path}"
+        url = f"{self.endpoint}/v1{path}"
 
         try:
             response = self.session.request(
@@ -415,7 +415,7 @@ class QuantumClient:
         """Stream logs in real-time."""
         params["follow"] = "true"
 
-        url = f"{self.endpoint}/api/v1/jobs/{job_id}/logs"
+        url = f"{self.endpoint}/v1/jobs/{job_id}/logs"
 
         with self.session.get(
             url,

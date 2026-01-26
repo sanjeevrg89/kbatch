@@ -18,6 +18,7 @@ import (
 	"github.com/quantum/quantum/pkg/parser"
 	"github.com/quantum/quantum/pkg/scheduler"
 	"github.com/quantum/quantum/pkg/translate"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -33,8 +34,10 @@ type DatabaseHealthChecker interface {
 // K8sClient interface defines the K8s operations used by the API handler
 type K8sClient interface {
 	CreateResource(ctx context.Context, obj runtime.Object) error
+	DeleteWorkload(ctx context.Context, name, namespace string) error
 	GetPodLogsSimple(ctx context.Context, namespace, podName string, follow bool) (string, error)
 	StreamPodLogs(ctx context.Context, namespace, podName string) (io.ReadCloser, error)
+	ListPods(ctx context.Context, namespace, labelSelector string) ([]corev1.Pod, error)
 }
 
 // APIHandler handles HTTP requests
@@ -73,6 +76,26 @@ func NewAPIHandlerWithDB(k8sClient *k8s.Client, scheduler scheduler.Scheduler, t
 
 // SubmitJob handles POST /v1/jobs
 func (h *APIHandler) SubmitJob(w http.ResponseWriter, r *http.Request) {
+	// Check required dependencies
+	if h.k8sClient == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Kubernetes client is not configured",
+		})
+		return
+	}
+	if h.tracker == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Job tracker is not configured",
+		})
+		return
+	}
+
 	start := time.Now()
 
 	var req JobSubmitRequest
@@ -154,18 +177,45 @@ func (h *APIHandler) SubmitJob(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = time.Since(translateStart) // translateDuration - reserved for detailed metrics
 
-	// Submit to Kubernetes
+	// Determine namespace (from request or default)
+	namespace := req.Namespace
+	if namespace == "" {
+		namespace = "default"
+	}
+
+	// Submit via scheduler if available (creates Kueue Workload for scheduling)
+	// Otherwise fall back to direct K8s resource creation
 	ctx := r.Context()
 	submitStart := time.Now()
-	if err := h.k8sClient.CreateResource(ctx, k8sResource); err != nil {
-		RecordAPIError("POST", "/v1/jobs", "submission_error")
-		respondError(w, ErrorResponse{
-			Type:   "https://quantumhpc.io/errors/submission-error",
-			Title:  "Job Submission Failed",
-			Status: http.StatusInternalServerError,
-			Detail: fmt.Sprintf("Failed to submit job: %v", err),
-		})
-		return
+	var workloadName string
+
+	if h.scheduler != nil {
+		// Use scheduler for proper Kueue integration
+		jobInfo, err := h.scheduler.SubmitJob(spec, nil)
+		if err != nil {
+			RecordAPIError("POST", "/v1/jobs", "scheduler_error")
+			respondError(w, ErrorResponse{
+				Type:   "https://quantumhpc.io/errors/submission-error",
+				Title:  "Job Submission Failed",
+				Status: http.StatusInternalServerError,
+				Detail: fmt.Sprintf("Failed to submit job via scheduler: %v", err),
+			})
+			return
+		}
+		workloadName = jobInfo.JobID
+	} else {
+		// Direct K8s resource creation (bypasses Kueue scheduling)
+		if err := h.k8sClient.CreateResource(ctx, k8sResource); err != nil {
+			RecordAPIError("POST", "/v1/jobs", "submission_error")
+			respondError(w, ErrorResponse{
+				Type:   "https://quantumhpc.io/errors/submission-error",
+				Title:  "Job Submission Failed",
+				Status: http.StatusInternalServerError,
+				Detail: fmt.Sprintf("Failed to submit job: %v", err),
+			})
+			return
+		}
+		workloadName = spec.Name
 	}
 	_ = time.Since(submitStart) // submitDuration - reserved for detailed metrics
 
@@ -184,8 +234,8 @@ func (h *APIHandler) SubmitJob(w http.ResponseWriter, r *http.Request) {
 		TimeLimit:        spec.TimeLimit,
 		WorkloadType:     result.WorkloadType,
 		KubernetesObject: k8sResource,
-		WorkloadName:     spec.Name,
-		Namespace:        "default",
+		WorkloadName:     workloadName,
+		Namespace:        namespace,
 		ScriptPath:       "",
 	}
 
@@ -218,6 +268,17 @@ func (h *APIHandler) SubmitJob(w http.ResponseWriter, r *http.Request) {
 
 // ListJobs handles GET /v1/jobs
 func (h *APIHandler) ListJobs(w http.ResponseWriter, r *http.Request) {
+	// Check required dependencies
+	if h.tracker == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Job tracker is not configured",
+		})
+		return
+	}
+
 	// Parse query parameters
 	query := r.URL.Query()
 	user := query.Get("user")
@@ -304,6 +365,17 @@ func (h *APIHandler) ListJobs(w http.ResponseWriter, r *http.Request) {
 
 // GetJob handles GET /v1/jobs/{id}
 func (h *APIHandler) GetJob(w http.ResponseWriter, r *http.Request, jobID string) {
+	// Check required dependencies
+	if h.tracker == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Job tracker is not configured",
+		})
+		return
+	}
+
 	// Sync with Kueue
 	_ = h.tracker.SyncWithKueue(r.Context())
 
@@ -324,6 +396,27 @@ func (h *APIHandler) GetJob(w http.ResponseWriter, r *http.Request, jobID string
 
 // CancelJob handles DELETE /v1/jobs/{id}
 func (h *APIHandler) CancelJob(w http.ResponseWriter, r *http.Request, jobID string) {
+	// Check required dependencies
+	if h.tracker == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Job tracker is not configured",
+		})
+		return
+	}
+	// Either scheduler or k8sClient is required for cancellation
+	if h.scheduler == nil && h.k8sClient == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Neither scheduler nor Kubernetes client is configured",
+		})
+		return
+	}
+
 	job, err := h.tracker.GetJob(jobID)
 	if err != nil {
 		respondError(w, ErrorResponse{
@@ -335,15 +428,29 @@ func (h *APIHandler) CancelJob(w http.ResponseWriter, r *http.Request, jobID str
 		return
 	}
 
-	// Cancel in scheduler
-	if err := h.scheduler.CancelJob(job.WorkloadName); err != nil {
-		respondError(w, ErrorResponse{
-			Type:   "https://quantumhpc.io/errors/cancel-error",
-			Title:  "Job Cancellation Failed",
-			Status: http.StatusInternalServerError,
-			Detail: fmt.Sprintf("Failed to cancel job: %v", err),
-		})
-		return
+	// Cancel via scheduler if available, otherwise delete directly via K8s
+	if h.scheduler != nil {
+		if err := h.scheduler.CancelJob(job.WorkloadName); err != nil {
+			respondError(w, ErrorResponse{
+				Type:   "https://quantumhpc.io/errors/cancel-error",
+				Title:  "Job Cancellation Failed",
+				Status: http.StatusInternalServerError,
+				Detail: fmt.Sprintf("Failed to cancel job: %v", err),
+			})
+			return
+		}
+	} else {
+		// Fall back to direct K8s deletion
+		ctx := r.Context()
+		if err := h.k8sClient.DeleteWorkload(ctx, job.WorkloadName, job.Namespace); err != nil {
+			respondError(w, ErrorResponse{
+				Type:   "https://quantumhpc.io/errors/cancel-error",
+				Title:  "Job Cancellation Failed",
+				Status: http.StatusInternalServerError,
+				Detail: fmt.Sprintf("Failed to delete job resource: %v", err),
+			})
+			return
+		}
 	}
 
 	// Update tracker
@@ -360,6 +467,26 @@ func (h *APIHandler) CancelJob(w http.ResponseWriter, r *http.Request, jobID str
 
 // GetJobLogs handles GET /v1/jobs/{id}/logs
 func (h *APIHandler) GetJobLogs(w http.ResponseWriter, r *http.Request, jobID string) {
+	// Check required dependencies
+	if h.tracker == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Job tracker is not configured",
+		})
+		return
+	}
+	if h.k8sClient == nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/service-unavailable",
+			Title:  "Service Unavailable",
+			Status: http.StatusServiceUnavailable,
+			Detail: "Kubernetes client is not configured",
+		})
+		return
+	}
+
 	ctx := r.Context()
 
 	job, err := h.tracker.GetJob(jobID)
@@ -373,15 +500,52 @@ func (h *APIHandler) GetJobLogs(w http.ResponseWriter, r *http.Request, jobID st
 		return
 	}
 
+	// Look up actual pod name using labels (WorkloadName is the CR name, not pod name)
+	labelSelector := fmt.Sprintf("job-name=%s", job.WorkloadName)
+	pods, err := h.k8sClient.ListPods(ctx, job.Namespace, labelSelector)
+	if err != nil {
+		// Try alternative label selectors used by different operators
+		labelSelector = fmt.Sprintf("training.kubeflow.org/job-name=%s", job.WorkloadName)
+		pods, err = h.k8sClient.ListPods(ctx, job.Namespace, labelSelector)
+	}
+	if err != nil || len(pods) == 0 {
+		// Try workload name directly as fallback
+		labelSelector = fmt.Sprintf("app=%s", job.WorkloadName)
+		pods, err = h.k8sClient.ListPods(ctx, job.Namespace, labelSelector)
+	}
+
+	if err != nil {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/logs-error",
+			Title:  "Failed to Find Pods",
+			Status: http.StatusInternalServerError,
+			Detail: fmt.Sprintf("Failed to find pods for job: %v", err),
+		})
+		return
+	}
+
+	if len(pods) == 0 {
+		respondError(w, ErrorResponse{
+			Type:   "https://quantumhpc.io/errors/not-found",
+			Title:  "No Pods Found",
+			Status: http.StatusNotFound,
+			Detail: fmt.Sprintf("No pods found for job %s", jobID),
+		})
+		return
+	}
+
+	// Use the first running or most recent pod
+	podName := selectPodForLogs(pods)
+
 	// Check if follow mode is requested
 	follow := r.URL.Query().Get("follow") == "true"
 
 	if follow {
 		// Stream logs via WebSocket
-		h.streamLogsWebSocket(w, r, job)
+		h.streamLogsWebSocketPod(w, r, job.Namespace, podName)
 	} else {
 		// Return logs as JSON
-		logs, err := h.k8sClient.GetPodLogsSimple(ctx, job.Namespace, job.WorkloadName, false)
+		logs, err := h.k8sClient.GetPodLogsSimple(ctx, job.Namespace, podName, false)
 		if err != nil {
 			respondError(w, ErrorResponse{
 				Type:   "https://quantumhpc.io/errors/logs-error",
@@ -405,8 +569,21 @@ func (h *APIHandler) GetJobLogs(w http.ResponseWriter, r *http.Request, jobID st
 	}
 }
 
-// streamLogsWebSocket streams logs via WebSocket
-func (h *APIHandler) streamLogsWebSocket(w http.ResponseWriter, r *http.Request, job *jobs.JobRecord) {
+// selectPodForLogs selects the best pod for log retrieval
+// Prefers Running pods, then most recent
+func selectPodForLogs(pods []corev1.Pod) string {
+	// First try to find a running pod
+	for _, pod := range pods {
+		if pod.Status.Phase == corev1.PodRunning {
+			return pod.Name
+		}
+	}
+	// Fall back to first pod
+	return pods[0].Name
+}
+
+// streamLogsWebSocketPod streams logs via WebSocket using actual pod name
+func (h *APIHandler) streamLogsWebSocketPod(w http.ResponseWriter, r *http.Request, namespace, podName string) {
 	upgrader := websocket.Upgrader{
 		CheckOrigin: func(r *http.Request) bool {
 			return true // TODO: Add proper origin checking
@@ -421,8 +598,8 @@ func (h *APIHandler) streamLogsWebSocket(w http.ResponseWriter, r *http.Request,
 
 	ctx := r.Context()
 
-	// Stream logs
-	logStream, err := h.k8sClient.StreamPodLogs(ctx, job.Namespace, job.WorkloadName)
+	// Stream logs using actual pod name
+	logStream, err := h.k8sClient.StreamPodLogs(ctx, namespace, podName)
 	if err != nil {
 		conn.WriteJSON(map[string]string{"error": err.Error()})
 		return

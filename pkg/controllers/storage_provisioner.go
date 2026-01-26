@@ -243,7 +243,7 @@ func (r *StorageProvisionerController) extractURIsFromPVC(namespace, pvcName str
 func (r *StorageProvisionerController) ProvisionDataset(ctx context.Context, quantumURI string, targetCloud storage.CloudProvider) error {
 	logger := log.FromContext(ctx)
 
-	// Get cloud-specific URI
+	// Get cloud-specific URI for logging
 	cloudURI, err := r.StorageGateway.GetCloudURI(quantumURI, targetCloud)
 	if err != nil {
 		return fmt.Errorf("failed to resolve quantum URI: %w", err)
@@ -253,8 +253,8 @@ func (r *StorageProvisionerController) ProvisionDataset(ctx context.Context, qua
 		"quantum", quantumURI,
 		"cloud", cloudURI)
 
-	// Check if data exists in target cloud
-	exists, err := r.StorageGateway.Exists(ctx, cloudURI)
+	// Check if data exists in target cloud using ExistsInCloud
+	exists, err := r.StorageGateway.ExistsInCloud(ctx, quantumURI, targetCloud)
 	if err != nil {
 		return fmt.Errorf("failed to check if data exists: %w", err)
 	}
@@ -270,14 +270,14 @@ func (r *StorageProvisionerController) ProvisionDataset(ctx context.Context, qua
 		"quantum", quantumURI,
 		"targetCloud", targetCloud)
 
-	// Get primary source (typically S3 in us-east-1)
+	// Get primary source URI for logging
 	primaryURI, err := r.StorageGateway.GetPrimaryURI(quantumURI)
 	if err != nil {
 		return fmt.Errorf("failed to get primary URI: %w", err)
 	}
 
-	// Check if primary exists
-	primaryExists, err := r.StorageGateway.Exists(ctx, primaryURI)
+	// Check if primary exists using the quantum URI (which resolves to primary backend)
+	primaryExists, err := r.StorageGateway.Exists(ctx, quantumURI)
 	if err != nil {
 		return fmt.Errorf("failed to check primary source: %w", err)
 	}

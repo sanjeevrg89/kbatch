@@ -19,6 +19,7 @@ type JobSubmitRequest struct {
 
 	// Job configuration (optional overrides)
 	Name        string `json:"name,omitempty"`
+	Namespace   string `json:"namespace,omitempty"` // K8s namespace (defaults to "default")
 	Nodes       int    `json:"nodes,omitempty"`
 	GPUs        int    `json:"gpus,omitempty"`
 	GPUType     string `json:"gpu_type,omitempty"`

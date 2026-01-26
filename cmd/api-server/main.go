@@ -63,7 +63,9 @@ var (
 	corsOrigins    = flag.String("cors-origins", getEnv("API_CORS_ORIGINS", "*"), "CORS allowed origins (comma-separated)")
 
 	// Kubernetes
-	kubeconfig     = flag.String("kubeconfig", getEnv("KUBECONFIG", ""), "Path to kubeconfig file")
+	kubeconfig          = flag.String("kubeconfig", getEnv("KUBECONFIG", ""), "Path to kubeconfig file")
+	requireK8s          = flag.Bool("require-k8s", getEnvBool("API_REQUIRE_K8S", false), "Require Kubernetes connection (fail if unavailable)")
+	requireScheduler    = flag.Bool("require-scheduler", getEnvBool("API_REQUIRE_SCHEDULER", false), "Require scheduler (fail if unavailable)")
 
 	// Database flags
 	dbHost         = flag.String("db-host", getEnv("DB_HOST", "localhost"), "PostgreSQL host")
@@ -110,8 +112,14 @@ func main() {
 
 	// Initialize Kubernetes client
 	log.Println("Connecting to Kubernetes cluster...")
-	k8sClient, err := k8s.NewClient()
+	if *kubeconfig != "" {
+		log.Printf("Using kubeconfig: %s", *kubeconfig)
+	}
+	k8sClient, err := k8s.NewClientWithKubeconfigPath(*kubeconfig)
 	if err != nil {
+		if *requireK8s {
+			log.Fatalf("FATAL: Failed to connect to Kubernetes (required): %v", err)
+		}
 		log.Printf("WARNING: Failed to connect to Kubernetes: %v", err)
 		log.Println("API server will start but job submission will fail")
 	} else {
@@ -128,6 +136,8 @@ func main() {
 			"default",
 		)
 		log.Println("Scheduler initialized")
+	} else if *requireScheduler {
+		log.Fatalf("FATAL: Scheduler requires Kubernetes connection but K8s is unavailable")
 	}
 
 	// Initialize database and job tracker
@@ -249,6 +259,9 @@ func main() {
 	// Create server
 	server := api.NewServer(serverConfig, handler)
 
+	// Validate dependencies and warn if degraded
+	validateDependencies(k8sClient, sched, tracker)
+
 	// Print configuration
 	printConfig(serverConfig)
 
@@ -324,6 +337,29 @@ func printConfig(config *api.ServerConfig) {
 
 	fmt.Println("\n✅ Server ready to accept connections")
 	fmt.Println()
+}
+
+func validateDependencies(k8sClient *k8s.Client, sched scheduler.Scheduler, tracker jobs.TrackerInterface) {
+	var warnings []string
+
+	if k8sClient == nil {
+		warnings = append(warnings, "Kubernetes client unavailable - job submission will fail")
+	}
+	if sched == nil {
+		warnings = append(warnings, "Scheduler unavailable - job cancellation will fail")
+	}
+	if tracker == nil {
+		warnings = append(warnings, "Job tracker unavailable - job listing will fail")
+	}
+
+	if len(warnings) > 0 {
+		fmt.Println("\n⚠️  DEGRADED MODE - The following components are unavailable:")
+		for _, w := range warnings {
+			fmt.Printf("   • %s\n", w)
+		}
+		fmt.Println("\n   Use --require-k8s and --require-scheduler flags to fail on missing dependencies")
+		fmt.Println()
+	}
 }
 
 func validateFlags() error {

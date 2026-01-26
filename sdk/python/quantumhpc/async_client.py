@@ -139,7 +139,7 @@ class AsyncQuantumClient:
         Raises:
             QuantumAPIError: For various API errors
         """
-        url = f"{self.endpoint}/api/v1{path}"
+        url = f"{self.endpoint}/v1{path}"
         session = await self._get_session()
 
         last_exception = None
@@ -434,7 +434,7 @@ class AsyncQuantumClient:
         """Stream logs in real-time (async)."""
         params["follow"] = "true"
 
-        url = f"{self.endpoint}/api/v1/jobs/{job_id}/logs"
+        url = f"{self.endpoint}/v1/jobs/{job_id}/logs"
         session = await self._get_session()
 
         async with session.get(url, params=params, timeout=None) as response:
