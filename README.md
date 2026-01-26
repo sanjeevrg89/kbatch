@@ -2,15 +2,22 @@
 
 **Your HPC scripts. Any cloud. Zero YAML.**
 
+**Deploy as CLI or Kubernetes Controller (Helm) - Your choice.**
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?logo=go)](https://go.dev/)
-[![Lines of Code](https://img.shields.io/badge/Lines-68K+-blue)](.)
+[![Lines of Code](https://img.shields.io/badge/Lines-71K+-blue)](.)
+[![Deployment](https://img.shields.io/badge/Deploy-CLI%20%7C%20Helm%20%7C%20CRD-green)](.)
+[![Cloud Providers](https://img.shields.io/badge/Clouds-12%20Providers-orange)](.)
+[![Accelerators](https://img.shields.io/badge/Accelerators-NVIDIA%20%7C%20AMD%20%7C%20TPU%20%7C%20Trainium-purple)](.
 
 ---
 
 ## The Quantum Moat
 
-Quantum is the **only platform** that runs your existing Slurm scripts on Kubernetes while automatically routing large training to Slurm and inference to K8s-native schedulers.
+Quantum is the **only platform** that runs your existing Slurm scripts on Kubernetes while automatically routing large training to Slurm (via SUNK/Slinky) and inference to K8s-native schedulers.
+
+**Quantum complements SUNK/Slinky** - it's the meta-scheduler that decides when to use them.
 
 ```
                     HPC Script Support
@@ -28,6 +35,17 @@ Quantum is the **only platform** that runs your existing Slurm scripts on Kubern
                     |      |         (Slurm + K8s)
 ```
 
+### What Makes Quantum Different
+
+| Capability | Run.ai | SkyPilot | Quantum |
+|------------|--------|----------|---------|
+| HPC Script Support | No (rewrite required) | No (YAML required) | **Yes (unchanged)** |
+| Meta-Scheduler | Single backend | Single backend | **5 backends** |
+| Slurm Integration | No | No | **Yes (via SUNK)** |
+| Dynamic Cloud Pricing | No | Limited | **12 providers (API)** |
+| KEDA Scale-to-Zero | No | No | **Yes** |
+| QuantumJob CRD | N/A | No | **Yes (Helm deploy)** |
+
 ---
 
 ## Code Metrics
@@ -36,9 +54,9 @@ Quantum is the **only platform** that runs your existing Slurm scripts on Kubern
 +---------------------------------------------------------------+
 |                    QUANTUM CODEBASE                           |
 +---------------------------------------------------------------+
-|  Total Go Code:        68,000+ lines                          |
-|  Go Files:             175+ files                             |
-|  Packages:             60+ packages                           |
+|  Total Go Code:        71,000+ lines                          |
+|  Go Files:             171 files                              |
+|  Packages:             49 packages                            |
 +---------------------------------------------------------------+
 
 +--------------------------------------+--------------------------+
@@ -46,12 +64,12 @@ Quantum is the **only platform** that runs your existing Slurm scripts on Kubern
 +--------------------------------------+--------------------------+
 |  HPC Parsers (Slurm/LSF/PBS/GE)      |  4,065 lines             |
 |  Framework Translators (13)          |  4,733 lines             |
-|  Meta-Scheduler + ML Scheduler       |  9,060 lines             |
+|  Meta-Scheduler (5 backends)         |  9,060 lines             |
 |  Cloud Providers (12)                |  12,500 lines            |
-|  Dynamic Pricing Service             |  1,200 lines             |
-|  KEDA Autoscaling                    |  650 lines               |
+|  Dynamic Pricing Service (API-based) |  1,200 lines             |
+|  KEDA Autoscaling (Scale-to-Zero)    |  650 lines               |
 |  Unified Orchestrator                |  850 lines               |
-|  K8s Controllers                     |  2,500 lines             |
+|  QuantumJob Controller + Webhook     |  2,500 lines             |
 |  Enterprise Features                 |  5,713 lines             |
 +--------------------------------------+--------------------------+
 ```
@@ -89,11 +107,13 @@ PyTorch, TensorFlow, JAX, MPI, Ray, Spark, Dask, vLLM, KServe, Horovod, DeepSpee
 | Problem | Quantum Solution |
 |---------|-----------------|
 | "We have 10,000 Slurm scripts" | Run them unchanged on K8s |
-| "K8s can't do large training" | Routes to Slurm automatically |
+| "K8s can't do large training" | Routes to Slurm (SUNK/Slinky) automatically |
 | "Which cloud is cheapest?" | Dynamic API-based pricing across 12 clouds |
 | "Inference costs too much" | KEDA scale-to-zero autoscaling |
 | "Compliance requirements" | GDPR/HIPAA/FedRAMP modes |
 | "GPU failures mid-training" | Checkpoint on preemption |
+| "We need K8s-native deployment" | QuantumJob CRD + Helm chart |
+| "Multi-accelerator support" | NVIDIA, AMD, TPU, Trainium, Gaudi |
 
 ---
 
@@ -308,34 +328,93 @@ Real-time API-based pricing from:
 
 ## Deployment Options
 
-### 1. CLI Only (Development)
+Quantum offers **two deployment models** - use the CLI for quick starts, or deploy as a full Kubernetes controller for production.
+
+### Option 1: CLI (Development & Quick Start)
 
 ```bash
+# Install Quantum CLI
 curl -sSL https://get.quantumhpc.dev/install.sh | bash
-quantum submit job.sh
+
+# Submit your existing HPC scripts directly
+quantum submit train.sh      # Slurm script
+quantum submit job.bsub      # LSF script
+quantum submit job.pbs       # PBS script
+
+# Monitor jobs
+quantum queue
+quantum logs <job-id>
+quantum cancel <job-id>
 ```
 
-### 2. Full Control Plane (Production)
+### Option 2: Kubernetes Controller (Production - Helm)
+
+Deploy Quantum as a **full Kubernetes-native control plane** with QuantumJob CRD:
 
 ```bash
-# Deploy with Helm
-helm install quantum quantum/quantum -n quantum-system
+# Add Quantum Helm repo
+helm repo add quantum https://charts.quantumhpc.io
+helm repo update
+
+# Install Quantum Control Plane
+helm install quantum quantum/quantum \
+  --namespace quantum-system \
+  --create-namespace \
+  --set database.password=<password> \
+  --set controller.replicas=3
 
 # Components deployed:
-# - API Server (REST + gRPC)
-# - QuantumJob Controller
-# - Admission Webhook
-# - Status Sync Service
-# - PostgreSQL (job tracking)
+# ├── API Server (REST + gRPC)
+# ├── QuantumJob Controller (reconciles QuantumJob CRDs)
+# ├── Admission Webhook (validation + mutation)
+# ├── Status Sync Service (multi-cluster status)
+# └── PostgreSQL (job tracking + audit log)
 ```
 
-### 3. Infrastructure (Terraform)
+**Submit jobs via QuantumJob CRD:**
+
+```yaml
+apiVersion: quantum.io/v1alpha1
+kind: QuantumJob
+metadata:
+  name: llama-finetune
+  namespace: ml-team
+spec:
+  script: |
+    #!/bin/bash
+    #SBATCH --nodes=4
+    #SBATCH --gpus-per-node=8
+    #SBATCH --time=24:00:00
+    torchrun --nproc_per_node=8 finetune.py --model llama-70b
+
+  # Cost optimization
+  costOptimization: true
+  spotEnabled: true
+  maxBudget: "1000.00"
+
+  # Scheduling preferences
+  preferredBackend: auto          # auto | slurm | kueue | volcano | native-k8s
+  preferredCloud: cheapest        # cheapest | aws | gcp | coreweave | etc.
+
+  # Accelerator preferences
+  acceleratorType: nvidia-h100    # or: amd-mi300x, google-tpu-v5p, aws-trainium2
+  acceleratorCount: 32
+
+  # Reliability
+  checkpointEnabled: true
+  checkpointInterval: 30m
+  elasticEnabled: true
+  minWorkers: 2
+  maxWorkers: 8
+```
+
+### Option 3: Infrastructure (Terraform)
 
 ```bash
-# AWS EKS with GPU nodes
+# AWS EKS with GPU nodes + Karpenter
 cd infrastructure/aws && terraform apply
 
-# GCP GKE with GPU nodes
+# GCP GKE with GPU nodes + Autopilot
 cd infrastructure/gcp && terraform apply
 
 # Azure AKS with GPU nodes
@@ -370,3 +449,19 @@ MIT License - see [LICENSE](LICENSE) for details.
 ---
 
 **Quantum** - The only platform that speaks HPC and Kubernetes.
+
+---
+
+## Summary
+
+| What | Details |
+|------|---------|
+| **Code** | 71,000+ lines of Go |
+| **Deployment** | CLI or Helm (QuantumJob CRD) |
+| **HPC Parsers** | Slurm, LSF, PBS, Grid Engine |
+| **ML Frameworks** | 13 (PyTorch, TensorFlow, JAX, Ray, vLLM, etc.) |
+| **Meta-Scheduler** | 5 backends (Slurm, Kueue, Volcano, Native K8s, Armada) |
+| **Cloud Providers** | 12 with dynamic API pricing |
+| **Accelerators** | NVIDIA, AMD, Google TPU, AWS Trainium, Intel Gaudi |
+| **Autoscaling** | KEDA (scale-to-zero) + HPA + Karpenter |
+| **Enterprise** | GDPR, HIPAA, FedRAMP, checkpointing, elastic training |
