@@ -1,5 +1,10 @@
 // Slurm backend driver for meta-scheduler
 // Supports: Native Slurm, SUNK (Slurm on Kubernetes), Slinky
+// Connection modes:
+// - RELAY (recommended): Agent-based, outbound connection, minimal egress
+// - REST: Direct to slurmrestd API
+// - SSH: Legacy SSH-based connection
+// - LOCAL: For testing or co-located deployments
 package meta
 
 import (
@@ -12,10 +17,14 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/quantum/quantum/pkg/relay"
+	"github.com/quantum/quantum/pkg/relay/server"
 )
 
 // SlurmDriver implements BackendDriver for Slurm
 // Works with:
+// - Quantum Agent (relay mode - RECOMMENDED)
 // - Native Slurm clusters (via slurmctld REST API or CLI)
 // - SUNK (CoreWeave's Slurm on Kubernetes)
 // - Slinky (SchedMD's Slurm-K8s integration)
@@ -23,18 +32,24 @@ type SlurmDriver struct {
 	// Connection mode
 	mode SlurmConnectionMode
 
-	// REST API connection (for SUNK/Slinky)
+	// RELAY connection (RECOMMENDED - world-class architecture)
+	// Agent connects OUTBOUND, no inbound firewall rules needed
+	// Jobs submitted locally on Slurm cluster, minimal egress
+	relayServer *server.RelayServer
+
+	// REST API connection (for SUNK/Slinky - legacy)
 	apiEndpoint string
 	apiToken    string
 	httpClient  *http.Client
 
-	// SSH connection (for native Slurm)
+	// SSH connection (for native Slurm - legacy, not recommended)
 	sshHost    string
 	sshUser    string
 	sshKeyPath string
 
 	// Cluster info
 	clusterName string
+	clusterID   string
 	partition   string
 
 	// Resilience settings
@@ -48,22 +63,47 @@ type SlurmDriver struct {
 type SlurmConnectionMode string
 
 const (
-	// SlurmModeREST uses Slurm REST API (preferred for SUNK/Slinky)
+	// SlurmModeRelay uses Quantum Agent relay (RECOMMENDED)
+	// - Agent connects OUTBOUND (no inbound firewall rules on Slurm cluster)
+	// - Jobs submitted locally via sbatch (zero network latency)
+	// - Only metadata flows over wire (minimal egress cost)
+	// - Automatic reconnection and caching
+	SlurmModeRelay SlurmConnectionMode = "relay"
+
+	// SlurmModeREST uses Slurm REST API (legacy, for SUNK/Slinky)
+	// - Requires inbound firewall rules
+	// - Full scripts sent over network
+	// - Higher egress costs
 	SlurmModeREST SlurmConnectionMode = "rest"
-	// SlurmModeSSH uses SSH to run sbatch/squeue commands
+
+	// SlurmModeSSH uses SSH to run sbatch/squeue commands (legacy, not recommended)
+	// - Security concerns
+	// - Connection management overhead
+	// - Not scalable
 	SlurmModeSSH SlurmConnectionMode = "ssh"
+
 	// SlurmModeLocal runs commands locally (for testing or co-located)
 	SlurmModeLocal SlurmConnectionMode = "local"
 )
 
 // SlurmConfig configures the Slurm driver
 type SlurmConfig struct {
-	Mode        SlurmConnectionMode
-	APIEndpoint string // For REST mode
+	Mode SlurmConnectionMode
+
+	// For Relay mode (RECOMMENDED)
+	RelayServer *server.RelayServer // Shared relay server instance
+	ClusterID   string              // Target cluster ID (agent must be connected)
+
+	// For REST mode (legacy)
+	APIEndpoint string
 	APIToken    string
-	SSHHost     string // For SSH mode
-	SSHUser     string
-	SSHKeyPath  string
+
+	// For SSH mode (legacy, not recommended)
+	SSHHost    string
+	SSHUser    string
+	SSHKeyPath string
+
+	// Common
 	ClusterName string
 	Partition   string
 
@@ -77,6 +117,11 @@ type SlurmConfig struct {
 
 // NewSlurmDriver creates a new Slurm backend driver
 func NewSlurmDriver(config *SlurmConfig) *SlurmDriver {
+	// Default to relay mode (world-class architecture)
+	if config.Mode == "" {
+		config.Mode = SlurmModeRelay
+	}
+
 	// Apply defaults
 	retryAttempts := config.RetryAttempts
 	if retryAttempts <= 0 {
@@ -105,6 +150,8 @@ func NewSlurmDriver(config *SlurmConfig) *SlurmDriver {
 
 	return &SlurmDriver{
 		mode:            config.Mode,
+		relayServer:     config.RelayServer,
+		clusterID:       config.ClusterID,
 		apiEndpoint:     config.APIEndpoint,
 		apiToken:        config.APIToken,
 		sshHost:         config.SSHHost,
@@ -206,6 +253,8 @@ func (d *SlurmDriver) Capabilities() *BackendCapabilities {
 // Health checks Slurm's health
 func (d *SlurmDriver) Health(ctx context.Context) (*BackendHealth, error) {
 	switch d.mode {
+	case SlurmModeRelay:
+		return d.healthRelay(ctx)
 	case SlurmModeREST:
 		return d.healthREST(ctx)
 	case SlurmModeSSH:
@@ -215,6 +264,39 @@ func (d *SlurmDriver) Health(ctx context.Context) (*BackendHealth, error) {
 	default:
 		return nil, fmt.Errorf("unknown Slurm connection mode: %s", d.mode)
 	}
+}
+
+// healthRelay checks health via Quantum Agent relay
+func (d *SlurmDriver) healthRelay(ctx context.Context) (*BackendHealth, error) {
+	if d.relayServer == nil {
+		return &BackendHealth{
+			Backend: BackendSlurm,
+			Cluster: d.clusterName,
+			Healthy: false,
+		}, fmt.Errorf("relay server not configured")
+	}
+
+	// Get agent for this cluster
+	agent := d.relayServer.GetAgent(d.clusterID)
+	if agent == nil {
+		return &BackendHealth{
+			Backend: BackendSlurm,
+			Cluster: d.clusterName,
+			Healthy: false,
+		}, fmt.Errorf("no agent connected for cluster %s", d.clusterID)
+	}
+
+	// Check agent state
+	healthy := agent.State == relay.AgentStateHealthy || agent.State == relay.AgentStateDegraded
+
+	return &BackendHealth{
+		Backend:       BackendSlurm,
+		Cluster:       d.clusterName,
+		Healthy:       healthy,
+		QueueDepth:    agent.ActiveJobs + agent.PendingJobs,
+		PendingJobs:   agent.PendingJobs,
+		LastHeartbeat: agent.LastHeartbeat,
+	}, nil
 }
 
 // healthREST checks health via REST API
@@ -349,6 +431,8 @@ func (d *SlurmDriver) Submit(ctx context.Context, workload interface{}, config m
 
 	err := d.withRetry(ctx, "slurm submit", func() error {
 		switch d.mode {
+		case SlurmModeRelay:
+			jobID, submitErr = d.submitRelay(ctx, script, config)
 		case SlurmModeREST:
 			jobID, submitErr = d.submitREST(ctx, script)
 		case SlurmModeSSH:
@@ -365,6 +449,56 @@ func (d *SlurmDriver) Submit(ctx context.Context, workload interface{}, config m
 		return "", err
 	}
 	return jobID, nil
+}
+
+// submitRelay submits via Quantum Agent relay (RECOMMENDED)
+// - Agent connects OUTBOUND (no inbound firewall rules)
+// - Job submitted locally on Slurm cluster via sbatch
+// - Only metadata flows over wire (minimal egress)
+func (d *SlurmDriver) submitRelay(ctx context.Context, script string, config map[string]interface{}) (string, error) {
+	if d.relayServer == nil {
+		return "", fmt.Errorf("relay server not configured")
+	}
+
+	// Generate quantum job ID
+	quantumJobID := fmt.Sprintf("qj-%d", time.Now().UnixNano())
+
+	// Build submit request
+	req := &relay.SubmitJobRequest{
+		QuantumJobID:  quantumJobID,
+		ScriptContent: script,
+		Environment:   make(map[string]string),
+		Overrides:     &relay.SlurmOverrides{},
+	}
+
+	// Apply config overrides
+	if partition, ok := config["partition"].(string); ok {
+		req.Overrides.Partition = partition
+	}
+	if account, ok := config["account"].(string); ok {
+		req.Overrides.Account = account
+	}
+	if qos, ok := config["qos"].(string); ok {
+		req.Overrides.QOS = qos
+	}
+	if userID, ok := config["user_id"].(string); ok {
+		req.UserID = userID
+	}
+	if namespace, ok := config["namespace"].(string); ok {
+		req.Namespace = namespace
+	}
+
+	// Submit via relay server
+	result, err := d.relayServer.SubmitJob(ctx, d.clusterID, req)
+	if err != nil {
+		return "", err
+	}
+
+	if !result.Success {
+		return "", fmt.Errorf("submit failed: %s (code: %s)", result.ErrorMessage, result.ErrorCode)
+	}
+
+	return fmt.Sprintf("slurm/%s", result.SlurmJobID), nil
 }
 
 // submitREST submits via REST API
