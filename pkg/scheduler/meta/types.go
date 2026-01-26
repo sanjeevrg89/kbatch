@@ -212,6 +212,7 @@ type MetaScheduler interface {
 type JobStatus struct {
 	JobID           string
 	Name            string
+	Namespace       string
 	Backend         SchedulerBackend
 	Cluster         string
 	Status          string
@@ -220,6 +221,20 @@ type JobStatus struct {
 	GPUsAllocated   int
 	NodesAllocated  int
 	Message         string
+
+	// Volcano/K8s specific fields
+	Queue             string
+	Labels            map[string]string
+	CreatedAt         time.Time
+	StartedAt         time.Time
+	CompletedAt       time.Time
+	TotalReplicas     int32
+	RunningReplicas   int32
+	SucceededReplicas int32
+	FailedReplicas    int32
+	PendingReplicas   int32
+	MinAvailable      int32
+	GPUCount          int
 }
 
 // JobFilter for listing jobs
@@ -228,6 +243,9 @@ type JobFilter struct {
 	Cluster    *string
 	Status     *string
 	UserID     *string
+	User       string
+	Namespace  string
+	Queue      string
 	ProjectID  *string
 	Since      *time.Time
 }

@@ -1,84 +1,35 @@
-import { Link } from 'react-router-dom';
-import { ArrowRightIcon, CheckIcon } from '@heroicons/react/24/outline';
+import { CheckIcon } from '@heroicons/react/24/outline';
 
-const products = [
-  {
-    name: 'Training',
-    description: 'Distributed training for LLMs and foundation models',
-    features: [
-      'PyTorch, JAX, TensorFlow support',
-      'Multi-node distributed training',
-      'Automatic checkpointing',
-      'NVLink & InfiniBand',
-      'DeepSpeed, FSDP, Megatron',
-    ],
-    cta: 'Start training',
-    href: '/training',
-    highlight: false,
-  },
-  {
-    name: 'Inference',
-    description: 'Deploy models with industry-leading performance',
-    features: [
-      'vLLM, TGI, Triton support',
-      'Autoscaling to demand',
-      '99.9% uptime SLA',
-      'KV cache optimization',
-      'Batch inference & real-time',
-    ],
-    cta: 'Deploy now',
-    href: '/inference',
-    highlight: true,
-  },
-  {
-    name: 'Fine-tuning',
-    description: 'Customize models with your data',
-    features: [
-      'LoRA, QLoRA, full fine-tuning',
-      'Managed datasets',
-      'Evaluation pipelines',
-      'Model versioning',
-      'One-click deployment',
-    ],
-    cta: 'Fine-tune models',
-    href: '/finetune',
-    highlight: false,
-  },
+const hpcSchedulers = [
+  { name: 'Slurm', directive: '#SBATCH', status: 'Full support' },
+  { name: 'IBM LSF', directive: '#BSUB', status: 'Full support' },
+  { name: 'PBS/Torque', directive: '#PBS', status: 'Full support' },
+  { name: 'Grid Engine', directive: '#$', status: 'Full support' },
 ];
 
-const gpus = [
-  {
-    name: 'NVIDIA H100',
-    memory: '80GB HBM3',
-    interconnect: 'NVLink 900GB/s',
-    price: '$2.49/hr',
-    available: true,
-    badge: 'Popular',
-  },
-  {
-    name: 'NVIDIA A100',
-    memory: '80GB HBM2e',
-    interconnect: 'NVLink 600GB/s',
-    price: '$1.89/hr',
-    available: true,
-    badge: null,
-  },
-  {
-    name: 'NVIDIA L4',
-    memory: '24GB GDDR6',
-    interconnect: 'PCIe 4.0',
-    price: '$0.49/hr',
-    available: true,
-    badge: 'Best value',
-  },
-  {
-    name: 'NVIDIA H200',
-    memory: '141GB HBM3e',
-    interconnect: 'NVLink 900GB/s',
-    price: '$3.99/hr',
-    available: false,
-    badge: 'Coming soon',
-  },
+const frameworks = [
+  { name: 'PyTorch', type: 'Training', output: 'PyTorchJob' },
+  { name: 'TensorFlow', type: 'Training', output: 'TFJob' },
+  { name: 'JAX', type: 'Training', output: 'PyTorchJob' },
+  { name: 'Ray', type: 'Distributed', output: 'RayJob' },
+  { name: 'MPI', type: 'HPC', output: 'MPIJob' },
+  { name: 'Spark', type: 'Analytics', output: 'SparkApplication' },
+  { name: 'Dask', type: 'Analytics', output: 'DaskJob' },
+  { name: 'Horovod', type: 'Training', output: 'MPIJob' },
+  { name: 'DeepSpeed', type: 'Training', output: 'PyTorchJob' },
+  { name: 'vLLM', type: 'Inference', output: 'Deployment' },
+  { name: 'KServe', type: 'Inference', output: 'InferenceService' },
+  { name: 'XGBoost', type: 'ML', output: 'XGBoostJob' },
+  { name: 'Triton', type: 'Inference', output: 'Deployment' },
+];
+
+const cloudProviders = [
+  { name: 'AWS', gpus: 'H100, A100, L4', region: 'Global', highlight: true, status: 'Terraform Ready' },
+  { name: 'Azure', gpus: 'H100, A100, MI300X', region: 'Global', highlight: true, status: 'Terraform Ready' },
+  { name: 'GCP', gpus: 'H100, A100, TPU v5', region: 'Global', highlight: true, status: 'Terraform Ready' },
+  { name: 'CoreWeave', gpus: 'H200, H100, A100', region: 'US', highlight: false, status: 'Cost Routing' },
+  { name: 'Lambda', gpus: 'H100, A100', region: 'US', highlight: false, status: 'Cost Routing' },
+  { name: 'Oracle', gpus: 'A100, MI300X', region: 'Global', highlight: false, status: 'Cost Routing' },
 ];
 
 export default function Products() {
@@ -88,101 +39,113 @@ export default function Products() {
         {/* Section Header */}
         <div className="text-center mb-16">
           <h2 className="text-sm font-semibold text-accent uppercase tracking-wide mb-4">
-            Products
+            Supported Platforms
           </h2>
           <p className="section-heading text-white mb-6">
-            Built for AI workloads
-          </p>
-          <p className="section-subheading mx-auto">
-            Whether you're training foundation models or serving millions of requests,
-            we have the infrastructure.
+            From Any HPC Scheduler
+            <br />
+            <span className="gradient-text">To Any Cloud</span>
           </p>
         </div>
 
-        {/* Product Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-24">
-          {products.map((product) => (
-            <div
-              key={product.name}
-              className={`relative rounded-2xl p-8 ${
-                product.highlight
-                  ? 'bg-gradient-to-b from-accent/20 to-accent/5 border-2 border-accent/30'
-                  : 'bg-white/5 border border-white/10'
-              }`}
-            >
-              {product.highlight && (
-                <div className="absolute -top-4 left-1/2 -translate-x-1/2">
-                  <span className="px-4 py-1 bg-accent text-dark-900 text-xs font-bold rounded-full">
-                    MOST POPULAR
-                  </span>
+        {/* HPC Schedulers */}
+        <div className="mb-16">
+          <h3 className="text-xl font-bold text-white mb-6 text-center">HPC Schedulers</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            {hpcSchedulers.map((scheduler) => (
+              <div key={scheduler.name} className="card text-center">
+                <div className="text-2xl font-bold text-white mb-2">{scheduler.name}</div>
+                <code className="text-sm text-accent font-mono">{scheduler.directive}</code>
+                <div className="mt-2 text-xs text-green-400 flex items-center justify-center gap-1">
+                  <CheckIcon className="h-4 w-4" />
+                  {scheduler.status}
                 </div>
-              )}
+              </div>
+            ))}
+          </div>
+        </div>
 
-              <h3 className="text-2xl font-bold text-white mb-2">{product.name}</h3>
-              <p className="text-white/60 mb-6">{product.description}</p>
-
-              <ul className="space-y-3 mb-8">
-                {product.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-3">
-                    <CheckIcon className="h-5 w-5 text-accent shrink-0 mt-0.5" />
-                    <span className="text-sm text-white/80">{feature}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <Link
-                to={product.href}
-                className={product.highlight ? 'btn-primary w-full' : 'btn-secondary w-full'}
+        {/* Frameworks */}
+        <div className="mb-16">
+          <h3 className="text-xl font-bold text-white mb-6 text-center">13+ ML/HPC Frameworks</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-3">
+            {frameworks.map((framework) => (
+              <div
+                key={framework.name}
+                className="bg-white/5 rounded-lg p-4 border border-white/10 hover:border-accent/30 transition-colors"
               >
-                {product.cta}
-                <ArrowRightIcon className="ml-2 h-4 w-4" />
-              </Link>
-            </div>
-          ))}
+                <div className="font-semibold text-white">{framework.name}</div>
+                <div className="text-xs text-white/50">{framework.type}</div>
+                <div className="text-xs text-accent mt-1">→ {framework.output}</div>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* GPU Showcase */}
-        <div className="text-center mb-12">
-          <h3 className="text-2xl font-bold text-white mb-4">Available GPUs</h3>
-          <p className="text-white/60">Latest NVIDIA GPUs with high-speed interconnects</p>
+        {/* Cloud Providers */}
+        <div>
+          <h3 className="text-xl font-bold text-white mb-6 text-center">Cloud Providers</h3>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+            {cloudProviders.map((provider) => (
+              <div
+                key={provider.name}
+                className={`rounded-lg p-4 border transition-colors ${
+                  provider.highlight
+                    ? 'bg-accent/10 border-accent/30 hover:border-accent/50'
+                    : 'bg-white/5 border-white/10 hover:border-white/20'
+                }`}
+              >
+                <div className="font-semibold text-white">{provider.name}</div>
+                <div className="text-xs text-white/50">{provider.gpus}</div>
+                <div className="text-xs text-white/40">{provider.region}</div>
+                <div className={`text-xs mt-1 ${provider.highlight ? 'text-green-400' : 'text-accent'}`}>
+                  {provider.status}
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {gpus.map((gpu) => (
-            <div
-              key={gpu.name}
-              className={`card ${!gpu.available ? 'opacity-60' : 'card-hover'}`}
-            >
-              {gpu.badge && (
-                <span
-                  className={`inline-block px-2 py-1 text-xs font-medium rounded mb-4 ${
-                    gpu.badge === 'Coming soon'
-                      ? 'bg-white/10 text-white/60'
-                      : gpu.badge === 'Popular'
-                      ? 'bg-accent/20 text-accent'
-                      : 'bg-blue-500/20 text-blue-400'
-                  }`}
-                >
-                  {gpu.badge}
-                </span>
-              )}
-              <h4 className="text-lg font-semibold text-white mb-4">{gpu.name}</h4>
-              <dl className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <dt className="text-white/50">Memory</dt>
-                  <dd className="text-white">{gpu.memory}</dd>
+        {/* Architecture Diagram */}
+        <div className="mt-20">
+          <h3 className="text-xl font-bold text-white mb-8 text-center">How It Works</h3>
+          <div className="bg-dark-900 rounded-2xl p-8 border border-white/10">
+            <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
+              {/* Input */}
+              <div className="text-center">
+                <div className="text-sm text-white/50 mb-2">Your Script</div>
+                <div className="bg-dark-800 rounded-xl p-4 border border-white/10 font-mono text-sm">
+                  <div className="text-accent">#SBATCH --gpus=8</div>
+                  <div className="text-white/70">torchrun train.py</div>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="text-white/50">Interconnect</dt>
-                  <dd className="text-white">{gpu.interconnect}</dd>
+              </div>
+
+              {/* Arrow */}
+              <div className="text-4xl text-accent">→</div>
+
+              {/* Quantum */}
+              <div className="text-center">
+                <div className="text-sm text-white/50 mb-2">Quantum</div>
+                <div className="bg-accent/10 rounded-xl p-4 border border-accent/30">
+                  <div className="text-white font-semibold">Parse → Detect → Translate</div>
+                  <div className="text-sm text-white/60">Auto-select scheduler & cloud</div>
                 </div>
-                <div className="flex justify-between pt-2 border-t border-white/10">
-                  <dt className="text-white/50">From</dt>
-                  <dd className="text-accent font-semibold">{gpu.price}</dd>
+              </div>
+
+              {/* Arrow */}
+              <div className="text-4xl text-accent">→</div>
+
+              {/* Output */}
+              <div className="text-center">
+                <div className="text-sm text-white/50 mb-2">Kubernetes</div>
+                <div className="bg-dark-800 rounded-xl p-4 border border-white/10 font-mono text-sm">
+                  <div className="text-white/70">PyTorchJob</div>
+                  <div className="text-white/70">on AWS EKS</div>
+                  <div className="text-green-400">Running ✓</div>
                 </div>
-              </dl>
+              </div>
             </div>
-          ))}
+          </div>
         </div>
       </div>
     </section>

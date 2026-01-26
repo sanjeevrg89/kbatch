@@ -16,6 +16,7 @@ import (
 	"github.com/quantum/quantum/pkg/scheduler"
 	"github.com/quantum/quantum/pkg/scheduler/meta"
 	"github.com/quantum/quantum/pkg/slurm"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 // ElasticConfig for elastic training manager initialization
@@ -95,12 +96,16 @@ type OrchestratorConfig struct {
 	EnableGPUSharing      bool `json:"enableGPUSharing"`
 	EnableInferenceOpt    bool `json:"enableInferenceOpt"`
 	EnableMultiAccelerator bool `json:"enableMultiAccelerator"`
+	EnableVolcano         bool `json:"enableVolcano"` // Enable Volcano scheduler backend
 
 	// Default settings
 	DefaultCloud          string   `json:"defaultCloud"`
 	AllowedClouds         []string `json:"allowedClouds"`
 	PreferredAccelerator  string   `json:"preferredAccelerator"`
 	SpotInstancesEnabled  bool     `json:"spotInstancesEnabled"`
+
+	// Kubernetes namespace for workloads
+	Namespace string `json:"namespace"`
 }
 
 // DefaultOrchestratorConfig returns sensible defaults
@@ -112,9 +117,11 @@ func DefaultOrchestratorConfig() *OrchestratorConfig {
 		EnableGPUSharing:       true,
 		EnableInferenceOpt:     true,
 		EnableMultiAccelerator: true,
+		EnableVolcano:          true, // Volcano enabled by default for gang scheduling
 		DefaultCloud:           "aws",
 		AllowedClouds:          []string{"aws", "gcp", "azure", "coreweave", "lambda"},
 		SpotInstancesEnabled:   true,
+		Namespace:              "default",
 	}
 }
 
@@ -182,6 +189,49 @@ func NewOrchestrator(config *OrchestratorConfig) (*Orchestrator, error) {
 	})
 
 	return o, nil
+}
+
+// RegisterVolcanoBackend registers the Volcano scheduler backend with a K8s client
+// This should be called after the orchestrator is created if Volcano is available
+func (o *Orchestrator) RegisterVolcanoBackend(ctx context.Context, k8sClient client.Client) error {
+	if o.metaScheduler == nil {
+		return fmt.Errorf("meta-scheduler not initialized")
+	}
+
+	namespace := o.config.Namespace
+	if namespace == "" {
+		namespace = "default"
+	}
+
+	// Create Volcano driver using the sigs.k8s.io/controller-runtime client
+	volcanoDriver := meta.NewVolcanoDriver(k8sClient, namespace)
+
+	// Register with meta-scheduler
+	return o.metaScheduler.RegisterBackend(ctx, meta.BackendVolcano, volcanoDriver)
+}
+
+// InitializeVolcano sets up Volcano backend without a K8s client (dry-run mode)
+// Useful for CLI validation and testing without cluster access
+func (o *Orchestrator) InitializeVolcano(ctx context.Context, namespace string) error {
+	if o.metaScheduler == nil {
+		return fmt.Errorf("meta-scheduler not initialized")
+	}
+
+	if namespace == "" {
+		namespace = "default"
+	}
+
+	// Create Volcano driver - passing nil client will work in dry-run mode
+	// Real K8s client should be injected for production use
+	volcanoDriver := meta.NewVolcanoDriver(nil, namespace)
+
+	// Register with meta-scheduler
+	return o.metaScheduler.RegisterBackend(ctx, meta.BackendVolcano, volcanoDriver)
+}
+
+// GetMetaScheduler returns the meta-scheduler for direct backend registration
+func (o *Orchestrator) GetMetaScheduler() *meta.UnifiedScheduler {
+	return o.metaScheduler
 }
 
 // =============================================================================
