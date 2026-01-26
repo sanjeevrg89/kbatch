@@ -6,10 +6,13 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"strconv"
+	"syscall"
 	"time"
 
 	"github.com/quantum/quantum/pkg/api"
+	"github.com/quantum/quantum/pkg/bootstrap"
 	"github.com/quantum/quantum/pkg/db"
 	"github.com/quantum/quantum/pkg/jobs"
 	"github.com/quantum/quantum/pkg/k8s"
@@ -82,6 +85,28 @@ func main() {
 	if err := validateFlags(); err != nil {
 		log.Fatalf("Invalid configuration: %v", err)
 	}
+
+	// Initialize production runtime (logging, tracing, RBAC, circuit breakers, etc.)
+	ctx := context.Background()
+	productionConfig := bootstrap.DefaultProductionConfig()
+	productionConfig.ServiceName = "quantum-api"
+	productionConfig.ServiceVersion = version
+
+	productionRuntime, err := bootstrap.InitializeProduction(ctx, productionConfig)
+	if err != nil {
+		log.Fatalf("Failed to initialize production runtime: %v", err)
+	}
+
+	// Setup graceful shutdown for production runtime
+	shutdownCh := make(chan os.Signal, 1)
+	signal.Notify(shutdownCh, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-shutdownCh
+		log.Println("Received shutdown signal")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		productionRuntime.Shutdown(shutdownCtx)
+	}()
 
 	// Initialize Kubernetes client
 	log.Println("Connecting to Kubernetes cluster...")
