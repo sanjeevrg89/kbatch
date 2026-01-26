@@ -10,6 +10,7 @@ import (
 
 	"github.com/quantum/quantum/pkg/jobs"
 	"github.com/quantum/quantum/pkg/k8s"
+	"github.com/quantum/quantum/pkg/orchestration"
 	"github.com/quantum/quantum/pkg/parser"
 	"github.com/quantum/quantum/pkg/scheduler"
 	"github.com/quantum/quantum/pkg/scheduler/meta"
@@ -24,9 +25,10 @@ var (
 	version = "0.1.0"
 
 	// Global instances (initialized at startup)
-	globalK8sClient *k8s.Client
-	globalScheduler scheduler.Scheduler
-	globalTracker   *jobs.JobTracker
+	globalK8sClient   *k8s.Client
+	globalScheduler   scheduler.Scheduler
+	globalTracker     *jobs.JobTracker
+	globalOrchestrator *orchestration.Orchestrator
 
 	// Global flags
 	verboseMode bool
@@ -157,33 +159,32 @@ func submitJob(cmd *cobra.Command, args []string) error {
 	fmt.Println("\n✓ Job parsed successfully!")
 
 	// =========================================================================
-	// META-SCHEDULER: Route to optimal backend
-	// - TRAINING → Slurm/SUNK/Slinky (topology, checkpointing)
-	// - INFERENCE → Native K8s (Deployment+HPA+Karpenter+DRA)
-	// - BATCH → Kueue/Armada/Volcano/Yunikorn (queue semantics)
+	// UNIFIED ORCHESTRATOR: Full analysis with all enterprise features
+	// - Meta-Scheduler (routing to optimal backend)
+	// - GPU Sharing (MIG, DRA, time-slicing)
+	// - Elastic Training (scale up/down)
+	// - Topology-Aware Scheduling (NVLink, NVSwitch)
+	// - Multi-Accelerator Selection (H100, MI300X, TPU, Trainium2, Gaudi3)
+	// - MultiKueue (cross-cluster dispatch)
+	// - Inference Optimization (vLLM, SGLang, TensorRT-LLM)
 	// =========================================================================
-	fmt.Println("\n🎯 Meta-Scheduler: Analyzing workload...")
+	fmt.Println("\n🎯 Unified Orchestrator: Analyzing workload...")
 
-	// Build workload characteristics from parsed spec
-	workloadChars := buildWorkloadCharacteristics(spec, result.WorkloadType)
-
-	// Get routing decision from meta-scheduler
-	metaScheduler, _ := meta.NewUnifiedScheduler(nil) // Use defaults
-	routingDecision, err := metaScheduler.ClassifyWorkload(context.Background(), workloadChars)
-	if err != nil {
-		verboseLog("Meta-scheduler classification failed: %v (using default routing)", err)
-		routingDecision = &meta.SchedulingDecision{
-			Backend: meta.BackendKueue,
-			Reason:  "Default: Kueue (meta-scheduler unavailable)",
-		}
+	// Get or create unified orchestrator
+	orch := getOrchestrator()
+	if orch == nil {
+		return fmt.Errorf("failed to initialize orchestrator")
 	}
 
-	// Display routing decision
-	fmt.Printf("   Category:   %s\n", workloadChars.Class)
-	fmt.Printf("   Backend:    %s\n", routingDecision.Backend)
-	fmt.Printf("   Reason:     %s\n", routingDecision.Reason)
-	if routingDecision.Cluster != "" {
-		fmt.Printf("   Cluster:    %s\n", routingDecision.Cluster)
+	// Run full orchestration analysis
+	ctx := context.Background()
+	decision, err := orch.Orchestrate(ctx, spec, result.WorkloadType)
+	if err != nil {
+		verboseLog("Orchestration failed: %v (using fallback)", err)
+		fmt.Println("   ⚠️  Orchestration failed, using defaults")
+	} else {
+		// Display full orchestration decision
+		decision.PrintSummary()
 	}
 
 	// Translate to appropriate Kubernetes resource based on detected workload type
@@ -215,8 +216,6 @@ func submitJob(cmd *cobra.Command, args []string) error {
 		fmt.Println("\n✅ Job translation successful! (Cluster submission skipped)")
 		return nil
 	}
-
-	ctx := context.Background()
 
 	// Submit the appropriate K8s resource based on workload type
 	if err := client.CreateResource(ctx, k8sResource); err != nil {
@@ -698,6 +697,19 @@ func getJobTracker() *jobs.JobTracker {
 		globalTracker = jobs.NewJobTracker(sched)
 	}
 	return globalTracker
+}
+
+// getOrchestrator returns the global unified orchestrator (initializes if needed)
+func getOrchestrator() *orchestration.Orchestrator {
+	if globalOrchestrator == nil {
+		orch, err := orchestration.NewOrchestrator(orchestration.DefaultOrchestratorConfig())
+		if err != nil {
+			verboseLog("Failed to create orchestrator: %v", err)
+			return nil
+		}
+		globalOrchestrator = orch
+	}
+	return globalOrchestrator
 }
 
 func init() {
