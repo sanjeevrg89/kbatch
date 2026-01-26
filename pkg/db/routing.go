@@ -4,6 +4,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -64,10 +65,20 @@ func (r *RoutingRepository) RecordRoutingDecision(ctx context.Context, record *C
 		RETURNING id, created_at
 	`
 
-	err := r.client.QueryRow(ctx, query,
+	// Encode alternatives to JSON for JSONB column (pgx can't marshal interface{} directly)
+	var alternativesJSON []byte
+	var err error
+	if record.Alternatives != nil {
+		alternativesJSON, err = json.Marshal(record.Alternatives)
+		if err != nil {
+			return fmt.Errorf("failed to marshal alternatives to JSON: %w", err)
+		}
+	}
+
+	err = r.client.QueryRow(ctx, query,
 		record.JobID, record.SelectedCloud, record.RoutingReason, record.RoutingScore,
 		record.WorkloadSizeScore, record.CostScore, record.PerformanceScore, record.ComplianceScore,
-		record.Alternatives, record.RoutingAlgorithmVersion, record.RoutingTimeMs,
+		alternativesJSON, record.RoutingAlgorithmVersion, record.RoutingTimeMs,
 	).Scan(&record.ID, &record.CreatedAt)
 
 	if err != nil {
@@ -116,16 +127,24 @@ func (r *RoutingRepository) GetRoutingHistory(ctx context.Context, jobID uuid.UU
 	`
 
 	record := &CloudRoutingHistory{}
+	var alternativesJSON []byte
 	err := r.client.QueryRow(ctx, query, jobID).Scan(
 		&record.ID, &record.JobID, &record.SelectedCloud, &record.RoutingReason, &record.RoutingScore,
 		&record.WorkloadSizeScore, &record.CostScore, &record.PerformanceScore, &record.ComplianceScore,
-		&record.Alternatives, &record.RoutingAlgorithmVersion, &record.RoutingTimeMs,
+		&alternativesJSON, &record.RoutingAlgorithmVersion, &record.RoutingTimeMs,
 		&record.ActualCostUSD, &record.ActualDurationSeconds, &record.RoutingAccuracyScore,
 		&record.CreatedAt,
 	)
 
 	if err != nil {
 		return nil, fmt.Errorf("failed to get routing history: %w", err)
+	}
+
+	// Unmarshal alternatives from JSONB
+	if len(alternativesJSON) > 0 {
+		if err := json.Unmarshal(alternativesJSON, &record.Alternatives); err != nil {
+			return nil, fmt.Errorf("failed to unmarshal alternatives: %w", err)
+		}
 	}
 
 	return record, nil
