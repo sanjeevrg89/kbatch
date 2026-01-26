@@ -65,21 +65,30 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Initialize cloud providers
+	// Initialize cloud providers (read from environment or use defaults)
 	setupLog.Info("Initializing cloud providers")
-	awsProvider, err := aws.NewAWSProvider("")
+
+	awsRegion := getEnv("AWS_REGION", "us-east-1")
+	awsProvider, err := aws.NewAWSProvider(awsRegion)
 	if err != nil {
-		setupLog.Error(err, "Failed to initialize AWS provider")
+		setupLog.Error(err, "Failed to initialize AWS provider", "region", awsRegion)
 		os.Exit(1)
 	}
-	gcpProvider, err := gcp.NewGCPProvider("", "", "")
+
+	gcpProject := getEnv("GCP_PROJECT", "")
+	gcpRegion := getEnv("GCP_REGION", "us-central1")
+	gcpZone := getEnv("GCP_ZONE", "us-central1-a")
+	gcpProvider, err := gcp.NewGCPProvider(gcpProject, gcpRegion, gcpZone)
 	if err != nil {
-		setupLog.Error(err, "Failed to initialize GCP provider")
+		setupLog.Error(err, "Failed to initialize GCP provider", "project", gcpProject)
 		os.Exit(1)
 	}
-	azureProvider, err := azure.NewAzureProvider("", "")
+
+	azureSubscription := getEnv("AZURE_SUBSCRIPTION_ID", "")
+	azureLocation := getEnv("AZURE_LOCATION", "eastus")
+	azureProvider, err := azure.NewAzureProvider(azureSubscription, azureLocation)
 	if err != nil {
-		setupLog.Error(err, "Failed to initialize Azure provider")
+		setupLog.Error(err, "Failed to initialize Azure provider", "subscription", azureSubscription)
 		os.Exit(1)
 	}
 
@@ -161,4 +170,12 @@ func main() {
 		setupLog.Error(err, "Failed to start webhook server")
 		os.Exit(1)
 	}
+}
+
+// getEnv returns environment variable value or default
+func getEnv(key, defaultValue string) string {
+	if value := os.Getenv(key); value != "" {
+		return value
+	}
+	return defaultValue
 }

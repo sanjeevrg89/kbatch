@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -72,17 +73,21 @@ func NewStorageGateway(ctx context.Context) (*StorageGateway, error) {
 	}
 	gateway.gcsClient = gcsClient
 
-	// Initialize Azure Blob client
-	azureCred, err := azidentity.NewDefaultAzureCredential(nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create Azure credential: %w", err)
+	// Initialize Azure Blob client (optional - only if AZURE_STORAGE_ACCOUNT is set)
+	azureStorageAccount := os.Getenv("AZURE_STORAGE_ACCOUNT")
+	if azureStorageAccount != "" {
+		azureCred, err := azidentity.NewDefaultAzureCredential(nil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create Azure credential: %w", err)
+		}
+		azureServiceURL := fmt.Sprintf("https://%s.blob.core.windows.net/", azureStorageAccount)
+		azureClient, err := azblob.NewClient(azureServiceURL, azureCred, nil)
+		if err != nil {
+			return nil, fmt.Errorf("failed to create Azure client: %w", err)
+		}
+		gateway.azureClient = azureClient
 	}
-	azureServiceURL := "https://STORAGE_ACCOUNT.blob.core.windows.net/"
-	azureClient, err := azblob.NewClient(azureServiceURL, azureCred, nil)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create Azure client: %w", err)
-	}
-	gateway.azureClient = azureClient
+	// Azure client is nil if AZURE_STORAGE_ACCOUNT not set - Azure operations will return error
 
 	// Initialize bucket mappings
 	gateway.initBucketMap()
@@ -92,20 +97,62 @@ func NewStorageGateway(ctx context.Context) (*StorageGateway, error) {
 
 // initBucketMap sets up the mapping from quantum:// URIs to cloud backends
 func (g *StorageGateway) initBucketMap() {
-	// Map quantum://datasets to all three clouds
-	g.bucketMap["datasets"] = CloudBackend{
-		Provider: ProviderAWS,
-		Bucket:   "quantum-prod-data",
-		Region:   "us-east-1",
+	// Determine primary cloud from environment (default to AWS)
+	primaryCloud := CloudProvider(os.Getenv("QUANTUM_PRIMARY_CLOUD"))
+	if primaryCloud == "" {
+		primaryCloud = ProviderAWS
 	}
 
-	g.bucketMap["models"] = CloudBackend{
-		Provider: ProviderAWS,
-		Bucket:   "quantum-prod-models",
-		Region:   "us-east-1",
+	// AWS bucket mappings
+	awsBuckets := map[string]CloudBackend{
+		"datasets": {Provider: ProviderAWS, Bucket: "quantum-prod-data", Region: "us-east-1"},
+		"models":   {Provider: ProviderAWS, Bucket: "quantum-prod-models", Region: "us-east-1"},
+		"checkpoints": {Provider: ProviderAWS, Bucket: "quantum-prod-checkpoints", Region: "us-east-1"},
+		"logs":     {Provider: ProviderAWS, Bucket: "quantum-prod-logs", Region: "us-east-1"},
 	}
 
-	// Additional mappings can be added
+	// GCP bucket mappings
+	gcpBuckets := map[string]CloudBackend{
+		"datasets": {Provider: ProviderGCP, Bucket: "quantum-prod-gcp-data", Region: "us-central1"},
+		"models":   {Provider: ProviderGCP, Bucket: "quantum-prod-gcp-models", Region: "us-central1"},
+		"checkpoints": {Provider: ProviderGCP, Bucket: "quantum-prod-gcp-checkpoints", Region: "us-central1"},
+		"logs":     {Provider: ProviderGCP, Bucket: "quantum-prod-gcp-logs", Region: "us-central1"},
+	}
+
+	// Azure container mappings
+	azureBuckets := map[string]CloudBackend{
+		"datasets": {Provider: ProviderAzure, Bucket: "quantum-prod-azure-data", Region: "eastus"},
+		"models":   {Provider: ProviderAzure, Bucket: "quantum-prod-azure-models", Region: "eastus"},
+		"checkpoints": {Provider: ProviderAzure, Bucket: "quantum-prod-azure-checkpoints", Region: "eastus"},
+		"logs":     {Provider: ProviderAzure, Bucket: "quantum-prod-azure-logs", Region: "eastus"},
+	}
+
+	// Select bucket mappings based on primary cloud
+	switch primaryCloud {
+	case ProviderGCP:
+		g.bucketMap = gcpBuckets
+	case ProviderAzure:
+		g.bucketMap = azureBuckets
+	default:
+		g.bucketMap = awsBuckets
+	}
+
+	// Allow per-bucket overrides via environment variables
+	// Format: QUANTUM_BUCKET_<NAME>_PROVIDER, QUANTUM_BUCKET_<NAME>_BUCKET, QUANTUM_BUCKET_<NAME>_REGION
+	for _, name := range []string{"datasets", "models", "checkpoints", "logs"} {
+		envPrefix := fmt.Sprintf("QUANTUM_BUCKET_%s", strings.ToUpper(name))
+		if provider := os.Getenv(envPrefix + "_PROVIDER"); provider != "" {
+			bucket := os.Getenv(envPrefix + "_BUCKET")
+			region := os.Getenv(envPrefix + "_REGION")
+			if bucket != "" {
+				g.bucketMap[name] = CloudBackend{
+					Provider: CloudProvider(provider),
+					Bucket:   bucket,
+					Region:   region,
+				}
+			}
+		}
+	}
 }
 
 // ParseQuantumURI parses a quantum:// URI
@@ -355,7 +402,7 @@ func (g *StorageGateway) Close() error {
 	return nil
 }
 
-// Exists checks if an object exists at the given URI
+// Exists checks if an object exists at the given quantum:// URI
 func (g *StorageGateway) Exists(ctx context.Context, quantumURI string) (bool, error) {
 	bucket, key, err := g.ParseQuantumURI(quantumURI)
 	if err != nil {
@@ -367,28 +414,84 @@ func (g *StorageGateway) Exists(ctx context.Context, quantumURI string) (bool, e
 		return false, fmt.Errorf("unknown bucket: %s", bucket)
 	}
 
-	switch backend.Provider {
+	return g.existsInProvider(ctx, backend.Provider, backend.Bucket, key)
+}
+
+// ExistsInCloud checks if data exists in a specific cloud for a quantum URI
+func (g *StorageGateway) ExistsInCloud(ctx context.Context, quantumURI string, targetCloud CloudProvider) (bool, error) {
+	bucket, key, err := g.ParseQuantumURI(quantumURI)
+	if err != nil {
+		return false, err
+	}
+
+	// Get the cloud-specific bucket name
+	targetBucket := g.getTargetBucket(bucket, targetCloud)
+
+	return g.existsInProvider(ctx, targetCloud, targetBucket, key)
+}
+
+// ExistsCloudURI checks if an object exists at a cloud-specific URI (s3://, gs://, azure://)
+func (g *StorageGateway) ExistsCloudURI(ctx context.Context, cloudURI string) (bool, error) {
+	provider, bucket, key, err := g.ParseCloudURI(cloudURI)
+	if err != nil {
+		return false, err
+	}
+
+	return g.existsInProvider(ctx, provider, bucket, key)
+}
+
+// ParseCloudURI parses a cloud-specific URI (s3://, gs://, azure://)
+func (g *StorageGateway) ParseCloudURI(cloudURI string) (CloudProvider, string, string, error) {
+	parsed, err := url.Parse(cloudURI)
+	if err != nil {
+		return "", "", "", fmt.Errorf("failed to parse cloud URI: %w", err)
+	}
+
+	bucket := parsed.Host
+	key := strings.TrimPrefix(parsed.Path, "/")
+
+	switch parsed.Scheme {
+	case "s3":
+		return ProviderAWS, bucket, key, nil
+	case "gs":
+		return ProviderGCP, bucket, key, nil
+	case "azure":
+		return ProviderAzure, bucket, key, nil
+	default:
+		return "", "", "", fmt.Errorf("unsupported cloud URI scheme: %s", parsed.Scheme)
+	}
+}
+
+// existsInProvider checks existence in a specific provider
+func (g *StorageGateway) existsInProvider(ctx context.Context, provider CloudProvider, bucket, key string) (bool, error) {
+	switch provider {
 	case ProviderAWS:
 		_, err := g.awsClient.HeadObject(ctx, &s3.HeadObjectInput{
-			Bucket: aws.String(backend.Bucket),
+			Bucket: aws.String(bucket),
 			Key:    aws.String(key),
 		})
 		if err != nil {
-			// TODO: Check for "not found" error specifically
-			return false, nil
+			// Check for "not found" error specifically
+			if strings.Contains(err.Error(), "NotFound") || strings.Contains(err.Error(), "404") {
+				return false, nil
+			}
+			return false, err
 		}
 		return true, nil
 	case ProviderGCP:
-		obj := g.gcsClient.Bucket(backend.Bucket).Object(key)
+		obj := g.gcsClient.Bucket(bucket).Object(key)
 		_, err := obj.Attrs(ctx)
 		if err != nil {
-			return false, nil
+			if strings.Contains(err.Error(), "object doesn't exist") {
+				return false, nil
+			}
+			return false, err
 		}
 		return true, nil
 	case ProviderAzure:
-		return g.existsInAzure(ctx, backend.Bucket, key)
+		return g.existsInAzure(ctx, bucket, key)
 	default:
-		return false, fmt.Errorf("unsupported provider: %s", backend.Provider)
+		return false, fmt.Errorf("unsupported provider: %s", provider)
 	}
 }
 

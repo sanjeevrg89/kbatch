@@ -361,10 +361,51 @@ func (s *Server) metricsMiddleware(next http.Handler) http.Handler {
 
 		duration := time.Since(start).Seconds()
 
+		// Normalize path to avoid cardinality explosion from dynamic segments
+		normalizedPath := normalizePath(r.URL.Path)
+
 		// Record metrics
-		httpRequestsTotal.WithLabelValues(r.Method, r.URL.Path, fmt.Sprintf("%d", wrapped.statusCode)).Inc()
-		httpRequestDuration.WithLabelValues(r.Method, r.URL.Path).Observe(duration)
+		httpRequestsTotal.WithLabelValues(r.Method, normalizedPath, fmt.Sprintf("%d", wrapped.statusCode)).Inc()
+		httpRequestDuration.WithLabelValues(r.Method, normalizedPath).Observe(duration)
 	})
+}
+
+// normalizePath normalizes URL paths to templated routes to prevent cardinality explosion
+// e.g., /v1/jobs/abc123 -> /v1/jobs/{id}
+//       /v1/jobs/abc123/logs -> /v1/jobs/{id}/logs
+func normalizePath(path string) string {
+	// Handle known API routes with dynamic segments
+	if strings.HasPrefix(path, "/v1/jobs/") {
+		remainder := strings.TrimPrefix(path, "/v1/jobs/")
+		if remainder == "" {
+			return "/v1/jobs"
+		}
+		parts := strings.Split(remainder, "/")
+		if len(parts) == 1 {
+			return "/v1/jobs/{id}"
+		}
+		if len(parts) == 2 && parts[1] == "logs" {
+			return "/v1/jobs/{id}/logs"
+		}
+		return "/v1/jobs/{id}/{action}"
+	}
+
+	// Handle metrics, health endpoints (no dynamic segments)
+	knownPaths := []string{
+		"/v1/health", "/health", "/healthz", "/readyz", "/livez",
+		"/metrics", "/v1/metrics", "/v1/jobs", "/v1/clouds/pricing",
+	}
+	for _, known := range knownPaths {
+		if path == known {
+			return path
+		}
+	}
+
+	// For unknown paths, return a generic template to avoid unbounded cardinality
+	if strings.HasPrefix(path, "/v1/") {
+		return "/v1/{unknown}"
+	}
+	return "/{unknown}"
 }
 
 // recoveryMiddleware recovers from panics

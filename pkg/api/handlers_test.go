@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -49,6 +50,19 @@ func (m *MockK8sClient) StreamPodLogs(ctx context.Context, namespace, podName st
 		return nil, args.Error(1)
 	}
 	return args.Get(0).(io.ReadCloser), args.Error(1)
+}
+
+func (m *MockK8sClient) DeleteWorkload(ctx context.Context, name, namespace string) error {
+	args := m.Called(ctx, name, namespace)
+	return args.Error(0)
+}
+
+func (m *MockK8sClient) ListPods(ctx context.Context, namespace, labelSelector string) ([]corev1.Pod, error) {
+	args := m.Called(ctx, namespace, labelSelector)
+	if args.Get(0) == nil {
+		return nil, args.Error(1)
+	}
+	return args.Get(0).([]corev1.Pod), args.Error(1)
 }
 
 // MockScheduler mocks the scheduler interface
@@ -372,9 +386,14 @@ func makeRequest(handler http.HandlerFunc, method, path string, body interface{}
 // ============================================
 
 func TestSubmitJob_ValidPyTorchJob(t *testing.T) {
-	handler, mockK8s, _, mockTracker := setupTestHandler()
+	handler, mockK8s, mockScheduler, mockTracker := setupTestHandler()
 
-	// Mock K8s resource creation
+	// Mock scheduler job submission (scheduler is used when available)
+	mockScheduler.On("SubmitJob", mock.Anything, mock.Anything).Return(&scheduler.JobInfo{
+		JobID: "workload-123",
+		State: scheduler.JobStatePending,
+	}, nil)
+	// Mock K8s resource creation (fallback when scheduler is nil)
 	mockK8s.On("CreateResource", mock.Anything, mock.Anything).Return(nil)
 	// Mock successful job tracking
 	mockTracker.On("TrackJob", mock.Anything, mock.Anything).Return("job-123", nil)
@@ -422,8 +441,13 @@ func TestSubmitJob_MissingScript(t *testing.T) {
 }
 
 func TestSubmitJob_InvalidScript(t *testing.T) {
-	handler, mockK8s, _, mockTracker := setupTestHandler()
+	handler, mockK8s, mockScheduler, mockTracker := setupTestHandler()
 
+	// Mock scheduler job submission
+	mockScheduler.On("SubmitJob", mock.Anything, mock.Anything).Return(&scheduler.JobInfo{
+		JobID: "workload-123",
+		State: scheduler.JobStatePending,
+	}, nil)
 	// Mock K8s and tracker in case parsing succeeds
 	mockK8s.On("CreateResource", mock.Anything, mock.Anything).Return(nil)
 	mockTracker.On("TrackJob", mock.Anything, mock.Anything).Return("job-123", nil)
@@ -727,8 +751,20 @@ func TestGetJobLogs_Success(t *testing.T) {
 		Namespace:    "default",
 	}
 
+	// Mock pod lookup - returns pods matching the workload
+	pods := []corev1.Pod{
+		{
+			Status: corev1.PodStatus{Phase: corev1.PodRunning},
+		},
+	}
+	pods[0].Name = "test-workload-worker-0"
+	pods[0].Namespace = "default"
+
 	mockTracker.On("GetJob", "job-123").Return(jobRecord, nil)
-	mockK8s.On("GetPodLogsSimple", mock.Anything, "default", "test-workload", false).Return("log output here", nil)
+	// First ListPods call with job-name label
+	mockK8s.On("ListPods", mock.Anything, "default", "job-name=test-workload").Return(pods, nil)
+	// GetPodLogsSimple is called with the actual pod name, not the workload name
+	mockK8s.On("GetPodLogsSimple", mock.Anything, "default", "test-workload-worker-0", false).Return("log output here", nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/v1/jobs/job-123/logs", nil)
 	ctx := context.WithValue(req.Context(), "user", "testuser")

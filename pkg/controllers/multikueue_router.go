@@ -100,6 +100,12 @@ func (r *MultiKueueRouterController) extractRequirements(workload *kueuev1beta1.
 		Name:        workload.Name,
 		Annotations: workload.Annotations,
 		Labels:      workload.Labels,
+		Replicas:    1, // Default to 1 if no PodSets
+	}
+
+	// Skip if no PodSets (can happen during validation)
+	if len(workload.Spec.PodSets) == 0 {
+		return requirements
 	}
 
 	// Extract from PodSets
@@ -141,7 +147,7 @@ func (r *MultiKueueRouterController) extractRequirements(workload *kueuev1beta1.
 		}
 	}
 
-	// Replicas
+	// Replicas from first PodSet (already checked length > 0)
 	requirements.Replicas = int(workload.Spec.PodSets[0].Count)
 
 	return requirements
@@ -443,8 +449,30 @@ func (r *MultiKueueRouterController) getGPUAvailability(cluster string, gpuType 
 }
 
 func (r *MultiKueueRouterController) assignToCluster(ctx context.Context, workload *kueuev1beta1.Workload, decision *RoutingDecision) error {
-	// TODO: Update workload with MultiKueue cluster assignment
-	// workload.Annotations["kueue.x-k8s.io/multikueue-target"] = decision.Cluster
+	// Get latest workload to avoid conflicts
+	latestWorkload := &kueuev1beta1.Workload{}
+	if err := r.Get(ctx, client.ObjectKeyFromObject(workload), latestWorkload); err != nil {
+		return fmt.Errorf("failed to get latest workload: %w", err)
+	}
+
+	// Initialize annotations map if nil
+	if latestWorkload.Annotations == nil {
+		latestWorkload.Annotations = make(map[string]string)
+	}
+
+	// Set MultiKueue target cluster annotation
+	latestWorkload.Annotations["kueue.x-k8s.io/multikueue-target"] = decision.Cluster
+
+	// Add routing metadata for observability
+	latestWorkload.Annotations["quantum.io/routing-decision"] = decision.Reason
+	latestWorkload.Annotations["quantum.io/instance-type"] = decision.InstanceType
+	latestWorkload.Annotations["quantum.io/estimated-cost"] = fmt.Sprintf("%.2f", decision.TotalCostPerHour)
+
+	// Update the workload
+	if err := r.Update(ctx, latestWorkload); err != nil {
+		return fmt.Errorf("failed to update workload with cluster assignment: %w", err)
+	}
+
 	return nil
 }
 

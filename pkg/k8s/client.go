@@ -27,10 +27,16 @@ type Client struct {
 	config        *rest.Config
 }
 
-// NewClient creates a new Kubernetes client
+// NewClient creates a new Kubernetes client using default kubeconfig resolution
 func NewClient() (*Client, error) {
-	// Load kubeconfig from default location or in-cluster config
-	config, err := getKubeConfig()
+	return NewClientWithKubeconfigPath("")
+}
+
+// NewClientWithKubeconfigPath creates a new Kubernetes client with an explicit kubeconfig path
+// If kubeconfigPath is empty, uses default resolution (in-cluster, KUBECONFIG env, ~/.kube/config)
+func NewClientWithKubeconfigPath(kubeconfigPath string) (*Client, error) {
+	// Load kubeconfig from specified path or default locations
+	config, err := getKubeConfigWithPath(kubeconfigPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get kubeconfig: %w", err)
 	}
@@ -140,13 +146,23 @@ func NewClientFromKubeconfig(kubeconfig []byte) (*Client, error) {
 
 // getKubeConfig loads kubeconfig from default locations
 func getKubeConfig() (*rest.Config, error) {
+	return getKubeConfigWithPath("")
+}
+
+// getKubeConfigWithPath loads kubeconfig from a specific path, or uses defaults if path is empty
+func getKubeConfigWithPath(kubeconfigPath string) (*rest.Config, error) {
+	// If explicit path provided, use it
+	if kubeconfigPath != "" {
+		return clientcmd.BuildConfigFromFlags("", kubeconfigPath)
+	}
+
 	// Try in-cluster config first (when running inside K8s)
 	config, err := rest.InClusterConfig()
 	if err == nil {
 		return config, nil
 	}
 
-	// Fall back to kubeconfig file
+	// Fall back to kubeconfig file (uses KUBECONFIG env var or ~/.kube/config)
 	loadingRules := clientcmd.NewDefaultClientConfigLoadingRules()
 	configOverrides := &clientcmd.ConfigOverrides{}
 	kubeConfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, configOverrides)
