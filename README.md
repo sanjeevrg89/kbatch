@@ -198,8 +198,8 @@ One-click deployment of 25+ ML/HPC applications:
 
 | Category | Apps |
 |----------|------|
-| **Training** | PyTorch Distributed, TensorFlow, JAX |
-| **Inference** | vLLM, TGI, Triton, Ollama |
+| **Training** | PyTorch, JAX, Unsloth, Axolotl, torchtune |
+| **Inference** | vLLM, SGLang, TensorRT-LLM, LMDeploy, NIM, Triton |
 | **Notebooks** | JupyterLab GPU, VS Code Server |
 | **Data** | Ray, Spark, Dask |
 | **MLOps** | MLflow, Weights & Biases, Label Studio |
@@ -229,25 +229,37 @@ One-click deployment of 25+ ML/HPC applications:
 - Dask
 - MPI (OpenMPI, MPICH)
 
-### Inference
-- vLLM
-- HuggingFace TGI
-- NVIDIA Triton
-- KServe
+### Inference (2026)
+- vLLM (PagedAttention)
+- SGLang (RadixAttention)
+- TensorRT-LLM (NVIDIA optimized)
+- LMDeploy (TurboMind)
+- NVIDIA NIM
+- Triton Inference Server
 
 ---
 
-## Multi-Cloud Support
+## Multi-Cloud & Multi-Accelerator Support
 
-| Provider | Status | GPU Types |
-|----------|--------|-----------|
-| **AWS** | Production | A100, H100, A10G, L4 |
-| **GCP** | Production | A100, H100, L4, TPU |
-| **Azure** | Production | A100, H100, A10 |
-| **CoreWeave** | Production | A100, H100, A40, RTX |
-| **Lambda Labs** | Production | A100, H100 |
-| **Oracle** | Production | A100, H100 |
-| **Crusoe** | Production | A100, H100 |
+| Provider | Status | Accelerators |
+|----------|--------|--------------|
+| **AWS** | Production | H100, A100, L4, Trainium2, Inferentia2, Gaudi2 |
+| **GCP** | Production | H100, A100, L4, TPU v5p, TPU v5e |
+| **Azure** | Production | H100, A100, MI300X, Gaudi2 |
+| **CoreWeave** | Production | H200, H100, A100, L40S |
+| **Lambda Labs** | Production | H100, A100 |
+| **Oracle** | Production | H100, A100, MI300X |
+| **Crusoe** | Production | H100, A100 |
+
+### Supported Accelerators
+
+| Vendor | Accelerators |
+|--------|--------------|
+| **NVIDIA** | H200, H100, A100, L40S, L4, B200 (Blackwell) |
+| **AMD** | MI300X, MI300A, MI250X |
+| **Google** | TPU v5p, TPU v5e, TPU v4 |
+| **AWS** | Trainium2, Trainium1, Inferentia2 |
+| **Intel** | Gaudi3, Gaudi2 |
 
 ---
 

@@ -100,17 +100,19 @@ type ModelServingConfig struct {
 	GPUConfig        *InferenceGPUConfig    `json:"gpu,omitempty"`
 }
 
-// InferenceFramework defines the inference engine
+// InferenceFramework defines the inference engine (2026)
 type InferenceFramework string
 
 const (
-	FrameworkVLLM    InferenceFramework = "vllm"
-	FrameworkTGI     InferenceFramework = "tgi"
-	FrameworkTriton  InferenceFramework = "triton"
-	FrameworkKServe  InferenceFramework = "kserve"
-	FrameworkOllama  InferenceFramework = "ollama"
-	FrameworkTensorRT InferenceFramework = "tensorrt"
-	FrameworkORTGenAI InferenceFramework = "ort-genai"
+	// Production Inference Engines (2026)
+	FrameworkVLLM       InferenceFramework = "vllm"        // PagedAttention, continuous batching
+	FrameworkSGLang     InferenceFramework = "sglang"      // RadixAttention, structured generation
+	FrameworkTensorRTLLM InferenceFramework = "tensorrt-llm" // NVIDIA optimized
+	FrameworkLMDeploy   InferenceFramework = "lmdeploy"    // TurboMind backend
+	FrameworkTriton     InferenceFramework = "triton"      // NVIDIA Triton Server
+	FrameworkNIM        InferenceFramework = "nim"         // NVIDIA NIM microservices
+	FrameworkOllama     InferenceFramework = "ollama"      // llama.cpp backend
+	FrameworkKServe     InferenceFramework = "kserve"      // KServe/ModelMesh
 )
 
 // QuantizationType defines model quantization
@@ -984,16 +986,22 @@ spec:
 func getInferenceImage(framework InferenceFramework) string {
 	switch framework {
 	case FrameworkVLLM:
-		return "vllm/vllm-openai:latest"
-	case FrameworkTGI:
-		return "ghcr.io/huggingface/text-generation-inference:latest"
+		return "vllm/vllm-openai:v0.6.0"
+	case FrameworkSGLang:
+		return "lmsysorg/sglang:latest"
+	case FrameworkTensorRTLLM:
+		return "nvcr.io/nvidia/tritonserver:24.10-trtllm-python-py3"
+	case FrameworkLMDeploy:
+		return "openmmlab/lmdeploy:latest"
 	case FrameworkTriton:
-		return "nvcr.io/nvidia/tritonserver:24.01-py3"
+		return "nvcr.io/nvidia/tritonserver:24.10-py3"
+	case FrameworkNIM:
+		return "nvcr.io/nim/meta/llama-3.1-8b-instruct:latest"
 	case FrameworkOllama:
 		return "ollama/ollama:latest"
-	case FrameworkTensorRT:
-		return "nvcr.io/nvidia/tensorrt:24.01-py3"
+	case FrameworkKServe:
+		return "kserve/huggingfaceserver:latest"
 	default:
-		return "python:3.11-slim"
+		return "vllm/vllm-openai:v0.6.0" // Default to vLLM
 	}
 }
