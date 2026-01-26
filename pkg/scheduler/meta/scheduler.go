@@ -292,9 +292,9 @@ func (s *UnifiedScheduler) inferWorkloadClass(w *WorkloadCharacteristics) Worklo
 		return ClassMediumTraining
 	}
 	if w.GPUCount >= 1 {
-		// Check framework for inference vs training
+		// Check framework for inference vs training (2026 frameworks)
 		switch w.Framework {
-		case "vllm", "tgi", "triton", "kserve":
+		case "vllm", "sglang", "tensorrt-llm", "lmdeploy", "triton", "nim", "ollama", "kserve":
 			if w.EstimatedDuration < 1*time.Hour {
 				return ClassRealtimeInference
 			}

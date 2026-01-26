@@ -1,19 +1,58 @@
 // QuantumHPC - Comprehensive Accelerator Support
-// All AWS, GCP, Azure GPU/TPU/Inf/Trainium instances
+// All AWS, GCP, Azure GPU/TPU/Inf/Trainium + AMD/Intel/Cerebras instances
+// Compatible with Slurm GRES for SUNK/Slinky integration
 package cloud
+
+import (
+	"fmt"
+	"strings"
+)
+
+// AcceleratorVendor identifies the hardware vendor
+type AcceleratorVendor string
+
+const (
+	VendorNVIDIA     AcceleratorVendor = "nvidia"
+	VendorAMD        AcceleratorVendor = "amd"
+	VendorGoogle     AcceleratorVendor = "google"     // TPU
+	VendorAWS        AcceleratorVendor = "aws"        // Trainium, Inferentia
+	VendorIntel      AcceleratorVendor = "intel"      // Gaudi (formerly Habana)
+	VendorGraphcore  AcceleratorVendor = "graphcore"  // IPU
+	VendorCerebras   AcceleratorVendor = "cerebras"   // WSE
+	VendorSambaNova  AcceleratorVendor = "sambanova"  // RDU
+	VendorGroq       AcceleratorVendor = "groq"       // LPU
+	VendorTenstorrent AcceleratorVendor = "tenstorrent" // Wormhole
+)
 
 // AcceleratorType represents different accelerator types
 type AcceleratorType string
 
 const (
-	// NVIDIA GPUs
+	// NVIDIA GPUs - Data Center
 	AccelNVIDIA_T4      AcceleratorType = "nvidia-tesla-t4"
 	AccelNVIDIA_V100    AcceleratorType = "nvidia-tesla-v100"
 	AccelNVIDIA_A10G    AcceleratorType = "nvidia-a10g"
 	AccelNVIDIA_A100    AcceleratorType = "nvidia-tesla-a100"
+	AccelNVIDIA_A100_80 AcceleratorType = "nvidia-a100-80gb"
 	AccelNVIDIA_H100    AcceleratorType = "nvidia-h100-80gb"
+	AccelNVIDIA_H100_SXM AcceleratorType = "nvidia-h100-sxm"
+	AccelNVIDIA_H200    AcceleratorType = "nvidia-h200"
 	AccelNVIDIA_L4      AcceleratorType = "nvidia-l4"
 	AccelNVIDIA_L40     AcceleratorType = "nvidia-l40"
+	AccelNVIDIA_L40S    AcceleratorType = "nvidia-l40s"
+
+	// NVIDIA Blackwell (Next-gen)
+	AccelNVIDIA_B100    AcceleratorType = "nvidia-b100"
+	AccelNVIDIA_B200    AcceleratorType = "nvidia-b200"
+	AccelNVIDIA_GB200   AcceleratorType = "nvidia-gb200" // Grace Blackwell
+
+	// AMD Instinct GPUs
+	AccelAMD_MI100      AcceleratorType = "amd-mi100"
+	AccelAMD_MI210      AcceleratorType = "amd-mi210"
+	AccelAMD_MI250      AcceleratorType = "amd-mi250"
+	AccelAMD_MI250X     AcceleratorType = "amd-mi250x"
+	AccelAMD_MI300X     AcceleratorType = "amd-mi300x"
+	AccelAMD_MI300A     AcceleratorType = "amd-mi300a" // APU
 
 	// AWS Inferentia
 	AccelAWS_Inf1       AcceleratorType = "aws-inferentia"
@@ -22,13 +61,28 @@ const (
 	// AWS Trainium
 	AccelAWS_Trn1       AcceleratorType = "aws-trainium"
 	AccelAWS_Trn1n      AcceleratorType = "aws-trainium1n"
+	AccelAWS_Trn2       AcceleratorType = "aws-trainium2"
 
 	// Google TPUs
+	AccelGCP_TPUv2      AcceleratorType = "tpu-v2"
 	AccelGCP_TPUv3      AcceleratorType = "tpu-v3"
 	AccelGCP_TPUv4      AcceleratorType = "tpu-v4"
 	AccelGCP_TPUv5      AcceleratorType = "tpu-v5-litepod"
 	AccelGCP_TPUv5e     AcceleratorType = "tpu-v5e"
 	AccelGCP_TPUv5p     AcceleratorType = "tpu-v5p"
+
+	// Intel Gaudi (Habana)
+	AccelIntel_Gaudi1   AcceleratorType = "intel-gaudi1"
+	AccelIntel_Gaudi2   AcceleratorType = "intel-gaudi2"
+	AccelIntel_Gaudi3   AcceleratorType = "intel-gaudi3"
+
+	// Other Accelerators
+	AccelGraphcore_Bow  AcceleratorType = "graphcore-bow"
+	AccelCerebras_CS2   AcceleratorType = "cerebras-cs2"
+	AccelCerebras_CS3   AcceleratorType = "cerebras-cs3"
+	AccelSambaNova_SN30 AcceleratorType = "sambanova-sn30"
+	AccelSambaNova_SN40 AcceleratorType = "sambanova-sn40"
+	AccelGroq_LPU       AcceleratorType = "groq-lpu"
 )
 
 // AcceleratorSpec defines accelerator specifications
@@ -214,4 +268,511 @@ type InstanceType struct {
 	MemoryGB     int
 	NetworkGbps  int
 	StorageGB    int
+}
+
+// =============================================================================
+// AMD GPU Instance Types
+// =============================================================================
+
+// AWSAMDInstanceTypes - AMD GPU instances
+var AWSAMDInstanceTypes = map[string]InstanceType{
+	// No AMD GPU instances on AWS yet
+}
+
+// AzureAMDInstanceTypes - Azure AMD GPU instances
+var AzureAMDInstanceTypes = map[string]InstanceType{
+	// ND MI300X v5 - AMD MI300X (Latest)
+	"Standard_ND96isr_MI300X_v5": {Name: "Standard_ND96isr_MI300X_v5", GPUs: []AcceleratorSpec{{Type: AccelAMD_MI300X, Count: 8, Memory: "192GB", Interconnect: "infiniband", TFLOPs: 10456, Price: 65.00}}},
+}
+
+// =============================================================================
+// Intel Gaudi Instance Types
+// =============================================================================
+
+// AWSGaudiInstanceTypes - Intel Gaudi instances on AWS
+var AWSGaudiInstanceTypes = map[string]InstanceType{
+	// DL1 - Intel Gaudi (First-gen)
+	"dl1.24xlarge": {Name: "dl1.24xlarge", GPUs: []AcceleratorSpec{{Type: AccelIntel_Gaudi1, Count: 8, Memory: "32GB", TFLOPs: 1728, Price: 13.11}}},
+
+	// DL2q - Intel Gaudi2
+	"dl2q.24xlarge": {Name: "dl2q.24xlarge", GPUs: []AcceleratorSpec{{Type: AccelIntel_Gaudi2, Count: 8, Memory: "96GB", Interconnect: "efa", TFLOPs: 3456, Price: 21.50}}},
+}
+
+// AzureGaudiInstanceTypes - Intel Gaudi instances on Azure
+var AzureGaudiInstanceTypes = map[string]InstanceType{
+	// ND Gaudi2 - Intel Gaudi2
+	"Standard_ND96isr_Gaudi2_v1": {Name: "Standard_ND96isr_Gaudi2_v1", GPUs: []AcceleratorSpec{{Type: AccelIntel_Gaudi2, Count: 8, Memory: "96GB", Interconnect: "infiniband", TFLOPs: 3456, Price: 25.00}}},
+}
+
+// =============================================================================
+// AWS Trainium2 Instance Types
+// =============================================================================
+
+// AWSTrainium2InstanceTypes - AWS Trainium2 instances
+var AWSTrainium2InstanceTypes = map[string]InstanceType{
+	// Trn2 - AWS Trainium2 (Latest)
+	"trn2.48xlarge":  {Name: "trn2.48xlarge", GPUs: []AcceleratorSpec{{Type: AccelAWS_Trn2, Count: 16, Memory: "96GB", Interconnect: "neuronlink-v2", TFLOPs: 6080, Price: 24.78}}},
+	"trn2n.48xlarge": {Name: "trn2n.48xlarge", GPUs: []AcceleratorSpec{{Type: AccelAWS_Trn2, Count: 16, Memory: "96GB", Interconnect: "neuronlink-v2+efa", TFLOPs: 6080, Price: 28.50}}},
+
+	// Trn2 UltraServers (coming)
+	"trn2u.48xlarge": {Name: "trn2u.48xlarge", GPUs: []AcceleratorSpec{{Type: AccelAWS_Trn2, Count: 16, Memory: "96GB", Interconnect: "neuronlink-v2+efa", TFLOPs: 6080, Price: 30.00}}},
+}
+
+// =============================================================================
+// Kubernetes Resource Name Mapping
+// =============================================================================
+
+// K8sResourceNames maps vendors to Kubernetes resource names
+var K8sResourceNames = map[AcceleratorVendor]string{
+	VendorNVIDIA:     "nvidia.com/gpu",
+	VendorAMD:        "amd.com/gpu",
+	VendorGoogle:     "google.com/tpu",
+	VendorAWS:        "aws.amazon.com/neuron",
+	VendorIntel:      "habana.ai/gaudi",
+	VendorGraphcore:  "graphcore.ai/ipu",
+	VendorCerebras:   "cerebras.net/cs",
+	VendorSambaNova:  "sambanova.ai/rdu",
+	VendorGroq:       "groq.com/lpu",
+	VendorTenstorrent: "tenstorrent.com/wormhole",
+}
+
+// AcceleratorToVendor maps accelerator types to vendors
+var AcceleratorToVendor = map[AcceleratorType]AcceleratorVendor{
+	// NVIDIA
+	AccelNVIDIA_T4:      VendorNVIDIA,
+	AccelNVIDIA_V100:    VendorNVIDIA,
+	AccelNVIDIA_A10G:    VendorNVIDIA,
+	AccelNVIDIA_A100:    VendorNVIDIA,
+	AccelNVIDIA_A100_80: VendorNVIDIA,
+	AccelNVIDIA_H100:    VendorNVIDIA,
+	AccelNVIDIA_H100_SXM: VendorNVIDIA,
+	AccelNVIDIA_H200:    VendorNVIDIA,
+	AccelNVIDIA_L4:      VendorNVIDIA,
+	AccelNVIDIA_L40:     VendorNVIDIA,
+	AccelNVIDIA_L40S:    VendorNVIDIA,
+	AccelNVIDIA_B100:    VendorNVIDIA,
+	AccelNVIDIA_B200:    VendorNVIDIA,
+	AccelNVIDIA_GB200:   VendorNVIDIA,
+
+	// AMD
+	AccelAMD_MI100:  VendorAMD,
+	AccelAMD_MI210:  VendorAMD,
+	AccelAMD_MI250:  VendorAMD,
+	AccelAMD_MI250X: VendorAMD,
+	AccelAMD_MI300X: VendorAMD,
+	AccelAMD_MI300A: VendorAMD,
+
+	// AWS
+	AccelAWS_Inf1:  VendorAWS,
+	AccelAWS_Inf2:  VendorAWS,
+	AccelAWS_Trn1:  VendorAWS,
+	AccelAWS_Trn1n: VendorAWS,
+	AccelAWS_Trn2:  VendorAWS,
+
+	// Google
+	AccelGCP_TPUv2:  VendorGoogle,
+	AccelGCP_TPUv3:  VendorGoogle,
+	AccelGCP_TPUv4:  VendorGoogle,
+	AccelGCP_TPUv5:  VendorGoogle,
+	AccelGCP_TPUv5e: VendorGoogle,
+	AccelGCP_TPUv5p: VendorGoogle,
+
+	// Intel
+	AccelIntel_Gaudi1: VendorIntel,
+	AccelIntel_Gaudi2: VendorIntel,
+	AccelIntel_Gaudi3: VendorIntel,
+
+	// Others
+	AccelGraphcore_Bow:  VendorGraphcore,
+	AccelCerebras_CS2:   VendorCerebras,
+	AccelCerebras_CS3:   VendorCerebras,
+	AccelSambaNova_SN30: VendorSambaNova,
+	AccelSambaNova_SN40: VendorSambaNova,
+	AccelGroq_LPU:       VendorGroq,
+}
+
+// GetK8sResourceName returns the Kubernetes resource name for an accelerator type
+func GetK8sResourceName(accelType AcceleratorType) string {
+	if vendor, ok := AcceleratorToVendor[accelType]; ok {
+		if resource, ok := K8sResourceNames[vendor]; ok {
+			return resource
+		}
+	}
+	return "nvidia.com/gpu" // Default to NVIDIA
+}
+
+// =============================================================================
+// Slurm GRES Mapping (for SUNK/Slinky compatibility)
+// =============================================================================
+
+// SlurmGRESMapping maps Slurm GRES types to accelerator types
+var SlurmGRESMapping = map[string]AcceleratorType{
+	// NVIDIA GPUs
+	"gpu":             AccelNVIDIA_A100,    // Default
+	"gpu:nvidia":      AccelNVIDIA_A100,
+	"gpu:h200":        AccelNVIDIA_H200,
+	"gpu:h100":        AccelNVIDIA_H100_SXM,
+	"gpu:h100_sxm":    AccelNVIDIA_H100_SXM,
+	"gpu:h100_pcie":   AccelNVIDIA_H100,
+	"gpu:a100":        AccelNVIDIA_A100,
+	"gpu:a100_80gb":   AccelNVIDIA_A100_80,
+	"gpu:a100_40gb":   AccelNVIDIA_A100,
+	"gpu:a10g":        AccelNVIDIA_A10G,
+	"gpu:l40s":        AccelNVIDIA_L40S,
+	"gpu:l40":         AccelNVIDIA_L40,
+	"gpu:l4":          AccelNVIDIA_L4,
+	"gpu:t4":          AccelNVIDIA_T4,
+	"gpu:v100":        AccelNVIDIA_V100,
+	"gpu:b200":        AccelNVIDIA_B200,
+	"gpu:gb200":       AccelNVIDIA_GB200,
+
+	// AMD GPUs
+	"gpu:amd":         AccelAMD_MI300X,
+	"gpu:mi300x":      AccelAMD_MI300X,
+	"gpu:mi300a":      AccelAMD_MI300A,
+	"gpu:mi250x":      AccelAMD_MI250X,
+	"gpu:mi250":       AccelAMD_MI250,
+	"gpu:mi210":       AccelAMD_MI210,
+	"gpu:mi100":       AccelAMD_MI100,
+
+	// Google TPUs
+	"tpu":             AccelGCP_TPUv5p,
+	"tpu:v5p":         AccelGCP_TPUv5p,
+	"tpu:v5e":         AccelGCP_TPUv5e,
+	"tpu:v4":          AccelGCP_TPUv4,
+	"tpu:v3":          AccelGCP_TPUv3,
+
+	// AWS Neuron
+	"neuron":            AccelAWS_Trn2,
+	"neuron:trainium2":  AccelAWS_Trn2,
+	"neuron:trainium":   AccelAWS_Trn1,
+	"neuron:inferentia2": AccelAWS_Inf2,
+	"neuron:inferentia": AccelAWS_Inf1,
+
+	// Intel Gaudi
+	"gaudi":           AccelIntel_Gaudi3,
+	"gaudi:gaudi3":    AccelIntel_Gaudi3,
+	"gaudi:gaudi2":    AccelIntel_Gaudi2,
+	"gaudi:gaudi1":    AccelIntel_Gaudi1,
+	"habana":          AccelIntel_Gaudi2,
+}
+
+// ParseSlurmGRES parses a Slurm GRES specification and returns accelerator type and count
+func ParseSlurmGRES(gres string) (AcceleratorType, int, error) {
+	// Formats: gpu:4, gpu:type:4, type:4
+	parts := strings.Split(strings.ToLower(gres), ":")
+
+	if len(parts) < 2 {
+		return "", 0, fmt.Errorf("invalid GRES format: %s", gres)
+	}
+
+	var gresKey string
+	var countStr string
+
+	if len(parts) == 2 {
+		// gpu:4 or type:4
+		gresKey = parts[0]
+		countStr = parts[1]
+	} else {
+		// gpu:type:4
+		gresKey = parts[0] + ":" + parts[1]
+		countStr = parts[2]
+	}
+
+	// Parse count
+	var count int
+	_, err := fmt.Sscanf(countStr, "%d", &count)
+	if err != nil {
+		count = 1
+	}
+
+	// Look up accelerator type
+	if accelType, ok := SlurmGRESMapping[gresKey]; ok {
+		return accelType, count, nil
+	}
+
+	// Default to generic GPU
+	if strings.HasPrefix(gresKey, "gpu") {
+		return AccelNVIDIA_A100, count, nil
+	}
+
+	return "", count, fmt.Errorf("unknown GRES type: %s", gresKey)
+}
+
+// ToSlurmGRES converts accelerator type to Slurm GRES format
+func ToSlurmGRES(accelType AcceleratorType, count int) string {
+	for gres, at := range SlurmGRESMapping {
+		if at == accelType && strings.Contains(gres, ":") {
+			return fmt.Sprintf("%s:%d", gres, count)
+		}
+	}
+	return fmt.Sprintf("gpu:%d", count)
+}
+
+// =============================================================================
+// Framework Compatibility Matrix (2026)
+// =============================================================================
+
+// FrameworkSupport indicates which ML frameworks work with which accelerators
+// Updated for 2026: Removed deprecated TGI, added SGLang, TensorRT-LLM, LMDeploy
+type FrameworkSupport struct {
+	// Training Frameworks
+	PyTorch    bool // PyTorch 2.x with torch.compile
+	JAX        bool // JAX/Flax/Pax
+	MLX        bool // Apple MLX (Apple Silicon)
+
+	// Inference Frameworks (2026)
+	vLLM        bool // vLLM - PagedAttention
+	SGLang      bool // SGLang - RadixAttention, structured generation
+	TensorRTLLM bool // NVIDIA TensorRT-LLM
+	LMDeploy    bool // LMDeploy - TurboMind
+	Triton      bool // NVIDIA Triton Inference Server
+	NIM         bool // NVIDIA NIM
+	Ollama      bool // Ollama (llama.cpp backend)
+
+	// Fine-tuning
+	Unsloth  bool // Unsloth - 2x faster LoRA
+	Axolotl  bool // Axolotl - unified fine-tuning
+	Torchtune bool // PyTorch native fine-tuning
+}
+
+// AcceleratorFrameworks maps vendors to supported frameworks
+var AcceleratorFrameworks = map[AcceleratorVendor]*FrameworkSupport{
+	VendorNVIDIA: {
+		PyTorch:     true,
+		JAX:         true,
+		MLX:         false,
+		vLLM:        true,
+		SGLang:      true,
+		TensorRTLLM: true,  // Native NVIDIA
+		LMDeploy:    true,
+		Triton:      true,
+		NIM:         true,  // Native NVIDIA
+		Ollama:      true,
+		Unsloth:     true,
+		Axolotl:     true,
+		Torchtune:   true,
+	},
+	VendorAMD: {
+		PyTorch:     true,  // ROCm 6.x
+		JAX:         true,  // ROCm
+		MLX:         false,
+		vLLM:        true,  // vLLM ROCm
+		SGLang:      true,  // SGLang ROCm
+		TensorRTLLM: false,
+		LMDeploy:    true,
+		Triton:      false,
+		NIM:         false,
+		Ollama:      true,  // ROCm backend
+		Unsloth:     true,  // ROCm support
+		Axolotl:     true,
+		Torchtune:   true,
+	},
+	VendorGoogle: {
+		PyTorch:     true,  // PyTorch/XLA
+		JAX:         true,  // Native - Pax, MaxText
+		MLX:         false,
+		vLLM:        true,  // vLLM TPU (2025+)
+		SGLang:      true,  // SGLang TPU
+		TensorRTLLM: false,
+		LMDeploy:    false,
+		Triton:      false,
+		NIM:         false,
+		Ollama:      false,
+		Unsloth:     false,
+		Axolotl:     true,  // TPU support
+		Torchtune:   true,
+	},
+	VendorAWS: {
+		PyTorch:     true,  // NeuronX 2.x
+		JAX:         true,  // NeuronX JAX
+		MLX:         false,
+		vLLM:        true,  // neuronx-vllm
+		SGLang:      true,  // SGLang Neuron
+		TensorRTLLM: false,
+		LMDeploy:    false,
+		Triton:      false,
+		NIM:         false,
+		Ollama:      false,
+		Unsloth:     false,
+		Axolotl:     true,  // Neuron support
+		Torchtune:   true,
+	},
+	VendorIntel: {
+		PyTorch:     true,  // Gaudi SDK 2.x
+		JAX:         true,  // Gaudi JAX (2025+)
+		MLX:         false,
+		vLLM:        true,  // vLLM-Gaudi
+		SGLang:      true,  // SGLang Gaudi
+		TensorRTLLM: false,
+		LMDeploy:    false,
+		Triton:      false,
+		NIM:         false,
+		Ollama:      false,
+		Unsloth:     true,  // Gaudi support
+		Axolotl:     true,
+		Torchtune:   true,
+	},
+}
+
+// SupportsFramework checks if an accelerator vendor supports a framework
+func SupportsFramework(vendor AcceleratorVendor, framework string) bool {
+	support, ok := AcceleratorFrameworks[vendor]
+	if !ok {
+		return false
+	}
+
+	switch strings.ToLower(framework) {
+	case "pytorch":
+		return support.PyTorch
+	case "jax":
+		return support.JAX
+	case "mlx":
+		return support.MLX
+	case "vllm":
+		return support.vLLM
+	case "sglang":
+		return support.SGLang
+	case "tensorrt-llm", "tensorrtllm", "trtllm":
+		return support.TensorRTLLM
+	case "lmdeploy":
+		return support.LMDeploy
+	case "triton":
+		return support.Triton
+	case "nim":
+		return support.NIM
+	case "ollama":
+		return support.Ollama
+	case "unsloth":
+		return support.Unsloth
+	case "axolotl":
+		return support.Axolotl
+	case "torchtune":
+		return support.Torchtune
+	default:
+		return false
+	}
+}
+
+// =============================================================================
+// Accelerator Capabilities
+// =============================================================================
+
+// AcceleratorCapability defines what an accelerator can do well
+type AcceleratorCapability string
+
+const (
+	CapTrainingSmall   AcceleratorCapability = "training-small"   // <8 GPUs
+	CapTrainingLarge   AcceleratorCapability = "training-large"   // 8+ GPUs, NVLink
+	CapTrainingMassive AcceleratorCapability = "training-massive" // 256+ GPUs, NVSwitch
+	CapInferenceBatch  AcceleratorCapability = "inference-batch"
+	CapInferenceRealtime AcceleratorCapability = "inference-realtime"
+	CapFineTuning      AcceleratorCapability = "fine-tuning"
+	CapHPC             AcceleratorCapability = "hpc"           // Traditional HPC
+	CapMIG             AcceleratorCapability = "mig"           // MIG partitioning
+)
+
+// AcceleratorCapabilities maps accelerators to their best use cases
+var AcceleratorCapabilities = map[AcceleratorType][]AcceleratorCapability{
+	// NVIDIA Data Center
+	AccelNVIDIA_H200:    {CapTrainingLarge, CapTrainingMassive, CapInferenceBatch, CapMIG},
+	AccelNVIDIA_H100_SXM: {CapTrainingLarge, CapTrainingMassive, CapInferenceBatch, CapMIG},
+	AccelNVIDIA_H100:    {CapTrainingLarge, CapInferenceBatch, CapMIG},
+	AccelNVIDIA_A100_80: {CapTrainingLarge, CapInferenceBatch, CapFineTuning, CapMIG},
+	AccelNVIDIA_A100:    {CapTrainingSmall, CapTrainingLarge, CapInferenceBatch, CapMIG},
+	AccelNVIDIA_L40S:    {CapTrainingSmall, CapInferenceBatch, CapInferenceRealtime},
+	AccelNVIDIA_L4:      {CapInferenceRealtime, CapFineTuning},
+	AccelNVIDIA_A10G:    {CapInferenceRealtime, CapFineTuning},
+	AccelNVIDIA_T4:      {CapInferenceRealtime},
+
+	// NVIDIA Blackwell
+	AccelNVIDIA_B200:  {CapTrainingMassive, CapTrainingLarge, CapInferenceBatch, CapMIG},
+	AccelNVIDIA_GB200: {CapTrainingMassive, CapInferenceBatch, CapMIG},
+
+	// AMD
+	AccelAMD_MI300X: {CapTrainingLarge, CapTrainingMassive, CapInferenceBatch},
+	AccelAMD_MI300A: {CapTrainingLarge, CapInferenceBatch, CapHPC},
+	AccelAMD_MI250X: {CapTrainingLarge, CapHPC},
+
+	// AWS
+	AccelAWS_Trn2:  {CapTrainingLarge, CapTrainingMassive},
+	AccelAWS_Trn1:  {CapTrainingSmall, CapTrainingLarge},
+	AccelAWS_Inf2:  {CapInferenceRealtime, CapInferenceBatch},
+
+	// Google TPU
+	AccelGCP_TPUv5p: {CapTrainingMassive, CapTrainingLarge},
+	AccelGCP_TPUv5e: {CapTrainingSmall, CapInferenceBatch},
+	AccelGCP_TPUv4:  {CapTrainingLarge, CapTrainingMassive},
+
+	// Intel Gaudi
+	AccelIntel_Gaudi3: {CapTrainingLarge, CapInferenceBatch},
+	AccelIntel_Gaudi2: {CapTrainingSmall, CapTrainingLarge, CapInferenceBatch},
+}
+
+// HasCapability checks if an accelerator has a specific capability
+func HasCapability(accelType AcceleratorType, cap AcceleratorCapability) bool {
+	caps, ok := AcceleratorCapabilities[accelType]
+	if !ok {
+		return false
+	}
+	for _, c := range caps {
+		if c == cap {
+			return true
+		}
+	}
+	return false
+}
+
+// GetBestAcceleratorForCapability returns the best accelerator for a capability
+func GetBestAcceleratorForCapability(cap AcceleratorCapability, vendor AcceleratorVendor) AcceleratorType {
+	// Priority order for each capability
+	switch cap {
+	case CapTrainingMassive:
+		switch vendor {
+		case VendorNVIDIA:
+			return AccelNVIDIA_H200
+		case VendorAMD:
+			return AccelAMD_MI300X
+		case VendorAWS:
+			return AccelAWS_Trn2
+		case VendorGoogle:
+			return AccelGCP_TPUv5p
+		case VendorIntel:
+			return AccelIntel_Gaudi3
+		}
+	case CapTrainingLarge:
+		switch vendor {
+		case VendorNVIDIA:
+			return AccelNVIDIA_H100_SXM
+		case VendorAMD:
+			return AccelAMD_MI300X
+		case VendorAWS:
+			return AccelAWS_Trn2
+		case VendorGoogle:
+			return AccelGCP_TPUv4
+		case VendorIntel:
+			return AccelIntel_Gaudi2
+		}
+	case CapInferenceRealtime:
+		switch vendor {
+		case VendorNVIDIA:
+			return AccelNVIDIA_L4
+		case VendorAWS:
+			return AccelAWS_Inf2
+		}
+	case CapInferenceBatch:
+		switch vendor {
+		case VendorNVIDIA:
+			return AccelNVIDIA_H100
+		case VendorAMD:
+			return AccelAMD_MI300X
+		case VendorAWS:
+			return AccelAWS_Inf2
+		case VendorGoogle:
+			return AccelGCP_TPUv5e
+		case VendorIntel:
+			return AccelIntel_Gaudi2
+		}
+	}
+	return AccelNVIDIA_A100 // Default
 }
