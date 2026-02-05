@@ -128,9 +128,9 @@ limiter := rate.NewLimiter(rate.Limit(float64(s.config.JobRate)/float64(s.config
 **Requirement:** Support multiple schedulers
 
 **Result:** 3 schedulers integrated
-1. **Kueue** - Gang scheduling with quota management and fair sharing (1-N GPUs)
-2. **Kubernetes Native** - Simple job scheduling with Karpenter auto-scaling (1-N GPUs)
-3. **QuantumSlurm** - Topology-aware scheduling with NVLink/RDMA optimization (1-N GPUs)
+1. **Kueue** - MultiKueue (multi-cluster), Fair Sharing, Priority/Preemption, Quota Management
+2. **Kubernetes Native** - Batch, Training, Inference; Karpenter auto-scaling; Use Volcano for gang scheduling (K8s 1.35+ adds native gang scheduling alpha)
+3. **QuantumSlurm** - Large-scale training, HPC, Simulations, Genomics; High-throughput batch (μs decisions), MPI jobs
 
 ### 3.5 Topology Awareness ✓ **PASS**
 
@@ -151,8 +151,8 @@ limiter := rate.NewLimiter(rate.Limit(float64(s.config.JobRate)/float64(s.config
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                   scheduler.Registry                     │
-│  - Selects scheduler based on job size (GPU count)      │
-│  - Routes: small→K8s, medium→Kueue, large→QuantumSlurm  │
+│  - Selects scheduler based on job type and requirements  │
+│  - Routes: batch→K8s, multi-cluster→Kueue, HPC/MPI→QuantumSlurm │
 └─────────────────────────────────────────────────────────┘
                     ↓         ↓           ↓
             ┌──────────┐  ┌────────┐  ┌─────────────┐

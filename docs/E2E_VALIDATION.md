@@ -41,7 +41,7 @@ kubectl apply -f deployments/controller/
 # Install RBAC policies
 kubectl apply -f deployments/rbac/
 
-# (Optional) Deploy Kueue for gang scheduling
+# (Optional) Deploy Kueue for multi-cluster and fair sharing
 kubectl apply -f deployments/kueue/
 ```
 
@@ -84,10 +84,10 @@ go test -v -run TestPerformanceSuite/TestSchedulingLatency \
 ### 4. Validation Checklist
 
 - [ ] **Local Cluster (kind)**: Job submission, parsers, basic translators
-- [ ] **AWS (EKS)**: Karpenter scaling, Kueue gang scheduling, FSx parallel filesystem
+- [ ] **AWS (EKS)**: Karpenter scaling, Kueue multi-cluster/fair-sharing, FSx parallel filesystem
 - [ ] **Azure (AKS)**: NetApp files, InfiniBand networking
 - [ ] **GCP (GKE)**: Filestore, GVNic high-performance networking
-- [ ] **Multi-Scheduler**: Job routing between Kueue and QuantumSlurm
+- [ ] **Multi-Scheduler**: Job routing between Kueue (multi-cluster) and QuantumSlurm (HPC/MPI)
 - [ ] **Framework Support**: All 13 translators produce valid K8s resources
 - [ ] **Performance**: Sub-4ms scheduling latency maintained
 - [ ] **Failover**: Jobs recover from node failures

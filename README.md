@@ -134,11 +134,11 @@ The `pkg/orchestration/scheduler_registry.go` intelligently routes jobs:
 
 | Scheduler | Best For | Key Features |
 |-----------|----------|--------------|
-| **Kubernetes Native** | Simple deployments | Karpenter auto-scaling, simple scheduling |
-| **Kueue** | Multi-tenant clusters | Gang scheduling, quota management, fair sharing |
-| **QuantumSlurm** | HPC workloads | NVLink/RDMA optimization, Slurm compatibility |
+| **Kubernetes Native** | Batch, Training, Inference | Karpenter auto-scaling; Use Volcano for gang scheduling today; K8s 1.35+ adds native gang scheduling (alpha) |
+| **Kueue** | Multi-tenant, multi-cluster | MultiKueue (cross-cluster), Fair Sharing, Priority/Preemption, Quota Management |
+| **QuantumSlurm** | Large-scale training, HPC, Simulations, Genomics | High-throughput batch (μs decisions), MPI/tightly-coupled jobs, Efficient resource packing |
 
-**Note:** All schedulers can handle 1-N GPUs. The routing decision is based on job requirements (gang scheduling, topology needs, cluster policies) not arbitrary GPU limits. |
+**Note:** All schedulers can handle 1-N GPUs. The routing decision is based on job type and requirements (batch vs MPI vs multi-cluster), not arbitrary GPU limits. |
 
 ---
 

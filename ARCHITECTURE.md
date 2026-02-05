@@ -71,9 +71,9 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 │  Intelligent routing based on job size & requirements           │
 │  ┌────────────────────────────────────────────────┐            │
 │  │  Job Size Analysis:                            │            │
-│  │  • Simple jobs           → Kubernetes Native    │            │
-│  │  • Gang scheduling       → Kueue                │            │
-│  │  • Topology-aware jobs   → QuantumSlurm         │            │
+│  │  • Batch/Training/Inference → Kubernetes Native  │            │
+│  │  • Multi-cluster/Fair Sharing → Kueue           │            │
+│  │  • HPC/Simulations/Genomics → QuantumSlurm      │            │
 │  └────────────────────────────────────────────────┘            │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
@@ -132,11 +132,11 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 
 ### 4. Scheduler Backends (3)
 
-| Scheduler | Use Case | GPU Range | Location |
-|-----------|----------|-----------|----------|
-| **Kubernetes Native** | Simple jobs, auto-scaling | 1-N GPUs (Karpenter scales) | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
-| **Kueue** | Gang scheduling, quota management | 1-N GPUs (coordinated) | `pkg/quantumlink/scheduler/kueue_scheduler.go` |
-| **QuantumSlurm** | Topology-aware, NVLink/RDMA optimization | 1-N GPUs (cluster-wide) | `pkg/quantumlink/scheduler/quantumslurm_scheduler.go` |
+| Scheduler | Use Case | Location |
+|-----------|----------|----------|
+| **Kubernetes Native** | Batch, Training, Inference workloads | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
+| **Kueue** | Multi-tenant, multi-cluster with fair sharing | `pkg/quantumlink/scheduler/kueue_scheduler.go` |
+| **QuantumSlurm** | HPC, Simulations, Genomics, Large-scale MPI | `pkg/quantumlink/scheduler/quantumslurm_scheduler.go` |
 
 ### 5. Cloud Providers (3)
 
