@@ -1,9 +1,0 @@
-# Master Kustomization - Deploys all operators to worker clusters
-apiVersion: kustomize.config.k8s.io/v1beta1
-kind: Kustomization
-resources:
-  - ../operators/kueue
-  - ../operators/training-operator
-  - ../operators/kuberay
-  - ../operators/nvidia-gpu-operator
-  # Add more operators as needed

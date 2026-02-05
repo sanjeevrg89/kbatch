@@ -2,7 +2,7 @@
 
 This guide helps you diagnose and fix common issues with QuantumHPC.
 
-**Last Updated:** October 8, 2025
+**Last Updated:** 2025-02-05
 
 ---
 
@@ -894,16 +894,15 @@ sbatch examples/multinode_validation.sh
 
 If you're still stuck:
 
-1. **Check FAQ:** [FAQ.md](FAQ.md)
-2. **Search Issues:** https://github.com/quantumhpc/quantum/issues
-3. **File a Bug:** Include:
+1. **Search Issues:** https://github.com/sanjeevrg89/quantumhpc/issues
+2. **File a Bug:** Include:
    - QuantumHPC version: `quantum --version`
    - Kubernetes version: `kubectl version`
    - Error messages
    - Job script (sanitized)
    - Output of `kubectl describe workload <job-name>`
 
-4. **Community Support:** https://github.com/quantumhpc/quantum/discussions
+3. **Community Support:** https://github.com/sanjeevrg89/quantumhpc/discussions
 
 ---
 
