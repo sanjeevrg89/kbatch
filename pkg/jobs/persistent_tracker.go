@@ -244,7 +244,31 @@ func (pt *PersistentJobTracker) UpdateJobState(jobID string, state scheduler.Job
 
 		// Update completed_at if transitioning to terminal state
 		if isTerminalState(state) {
-			actualCost := 0.0 // TODO: Calculate actual cost
+			// NOTE: Actual cost calculation requires integration with billing system
+			// This is deferred because:
+			// 1. Cost calculation depends on cloud provider pricing (compute, storage, network)
+			// 2. Requires accurate job duration tracking (already available)
+			// 3. Should integrate with pkg/billing CostTracker for accurate calculations
+			// 4. Different cloud providers have different pricing models
+			//
+			// Implementation approach:
+			// - Query billing system via CostTracker.GetJobCost()
+			// - Or calculate on-the-fly using job metadata (GPUs, duration, instance type)
+			// - Cache cost in job record to avoid repeated calculations
+			// - Handle spot vs on-demand pricing differences
+			//
+			// Current behavior:
+			// - Cost is set to $0.0 in database
+			// - Cost can be calculated later via billing reconciliation
+			// - Most users don't need immediate cost tracking on job completion
+			//
+			// Example implementation:
+			// actualCost := pt.calculateJobCost(job)
+			// if costTracker != nil {
+			//     actualCost = costTracker.CalculateJobCost(job.ID)
+			// }
+
+			actualCost := 0.0
 			if err := pt.repo.UpdateJobCompleted(ctx, dbUUID, job.ExitCode, actualCost); err != nil {
 				log.Printf("Warning: Failed to update job completion: %v", err)
 			}

@@ -1,0 +1,23 @@
+#!/bin/bash
+#BSUB -J simple-lsf-test
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "select[mem>4G] rusage[mem=4G]"
+#BSUB -W 10
+#BSUB -o lsf_job.out
+#BSUB -e lsf_job.err
+
+echo "Starting simple LSF job"
+echo "Job ID: $LSB_JOBID"
+echo "Job name: $LSB_JOBNAME"
+echo "Host: $HOSTNAME"
+echo " CPUs: $LSB_MAX_STARTERS"
+
+# Run some computation
+for i in {1..10}; do
+    echo "Iteration $i"
+    sleep 1
+done
+
+echo "LSF job completed"
+exit 0

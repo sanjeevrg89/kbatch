@@ -1,0 +1,23 @@
+#!/bin/bash
+#$ -N simple-ge-test
+#$ -pe orte 4
+#$ -l h_data=4G
+#$ -l h_rt=00:10:00
+#$ -cwd
+#$ -o ge_job.out
+#$ -e ge_job.err
+
+echo "Starting simple Grid Engine job"
+echo "Job ID: $JOB_ID"
+echo "Job name: $JOB_NAME"
+echo "Host: $HOSTNAME"
+echo "NSLOTS: $NSLOTS"
+
+# Run some computation
+for i in {1..10}; do
+    echo "Iteration $i"
+    sleep 1
+done
+
+echo "Grid Engine job completed"
+exit 0

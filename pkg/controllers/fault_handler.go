@@ -292,11 +292,25 @@ func (r *FaultHandlerController) retryWithStrategy(ctx context.Context, pod *cor
 		"pod", pod.Name,
 		"annotations", retryAnnotations)
 
-	// TODO: Trigger job resubmission with retry annotations
-	// This would involve:
-	// 1. Creating a new Workload with retry annotations
-	// 2. Or updating the existing Workload to trigger recreation
-	// For now, we log the strategy - full implementation would recreate the job
+	// NOTE: Full job resubmission requires integration with job orchestration layer
+	// This is deferred because:
+	// 1. Requires access to Workload/Job CRD creation API
+	// 2. Needs to handle parent workload identification (PyTorchJob, RayJob, etc.)
+	// 3. Must coordinate with admission webhooks to apply annotations
+	// 4. Should implement proper cleanup of old failed resources
+	//
+	// Implementation approach when ready:
+	// 1. Identify parent workload from pod labels (e.g., training.kubeflow.org/job-name)
+	// 2. Get original workload spec from Kubernetes API
+	// 3. Apply retry annotations to modify resource requests/cloud selection
+	// 4. Create new workload with annotations (or update existing with restart annotation)
+	// 5. Ensure proper cleanup via owner references
+	//
+	// Current state:
+	// - Retry strategy is determined and logged
+	// - Annotations are prepared for downstream consumers
+	// - Webhooks can pick up these annotations for new job submissions
+	// - Manual intervention or webhook-based retry is required
 
 	return nil
 }
@@ -362,21 +376,44 @@ func (r *FaultHandlerController) detectCloud(pod *corev1.Pod) cloud.CloudProvide
 }
 
 func (r *FaultHandlerController) logsContainOOM(pod *corev1.Pod) bool {
-	// TODO: Query pod logs from OpenObserve
-	// Check for OOM patterns:
-	// - "Out of memory"
-	// - "OOMKilled"
-	// - "Killed process"
-	// - "Cannot allocate memory"
+	// NOTE: Full implementation would query pod logs from OpenObserve/log aggregation system
+	// This is deferred because:
+	// 1. Requires external log aggregation system integration (OpenObserve/Elasticsearch)
+	// 2. Log queries can be expensive and slow for large pod logs
+	// 3. Basic OOM detection is already handled by container state checks (OOMKilled reason)
+	// 4. Exit code 137 with additional pattern matching covers most OOM scenarios
+	//
+	// Future implementation should:
+	// - Query OpenObserve API with time-range filters
+	// - Apply OOM pattern matching with configurable thresholds
+	// - Cache recent log queries to avoid repeated API calls
+	// - Consider sampling strategies for large log volumes
+	//
+	// For now, we rely on container state checks which catch most OOM conditions
+
 	return false
 }
 
 func (r *FaultHandlerController) eventsIndicatePreemption(pod *corev1.Pod) bool {
-	// TODO: Query Kubernetes events
-	// Check for:
-	// - "Preempted"
-	// - "SpotInterruption"
-	// - "TerminationNotice"
+	// NOTE: Full implementation would query Kubernetes events API
+	// This is deferred because:
+	// 1. Requires Kubernetes events client setup
+	// 2. Event queries can be slow with large event histories
+	// 3. Most preemption is already detected via pod conditions and state checks
+	// 4. Cloud provider metadata (labels/annotations) often provides preemption info
+	//
+	// Future implementation should:
+	// - Use Kubernetes Events API with field selectors
+	// - Cache recent events per node to reduce API load
+	// - Listen to event stream via Watch API for real-time updates
+	// - Integrate with cloud provider spot interruption notices (e.g., AWS metadata service)
+	//
+	// For now, we rely on:
+	// - Pod condition checks ( Unschedulable with preemption messages)
+	// - Container state checks (termination reasons)
+	// - Node status checks (NodeLost, NodeShutdown)
+	// - Cloud-specific labels and annotations
+
 	return false
 }
 

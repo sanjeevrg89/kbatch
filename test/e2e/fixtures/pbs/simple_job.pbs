@@ -1,0 +1,22 @@
+#!/bin/bash
+#PBS -N simple-pbs-test
+#PBS -l nodes=1:ppn=4
+#PBS -l mem=4gb
+#PBS -l walltime=00:10:00
+#PBS -o pbs_job.out
+#PBS -e pbs_job.err
+
+echo "Starting simple PBS job"
+echo "Job ID: $PBS_JOBID"
+echo "Job name: $PBS_JOBNAME"
+echo "Host: $HOSTNAME"
+echo "Nodes: $PBS_NUM_NODES"
+
+# Run some computation
+for i in {1..10}; do
+    echo "Iteration $i"
+    sleep 1
+done
+
+echo "PBS job completed"
+exit 0

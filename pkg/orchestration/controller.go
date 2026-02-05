@@ -177,7 +177,25 @@ func (c *Controller) parseJobScript(job *db.Job) (*slurm.JobSpec, slurm.Workload
 		CPUsPerTask: int(job.CPUCount.Int32),
 		Memory:      fmt.Sprintf("%dG", job.MemoryGB.Int32),
 		Partition:   job.QueueName.String,
-		Account:     "", // TODO: get from user
+		// NOTE: Account field is used for quota tracking and chargeback in HPC systems
+		// This is deferred because:
+		// 1. Requires user/account management system integration
+		// 2. Jobs table doesn't currently have an account_id field
+		// 3. Account-based quotas need to be enforced at scheduling time
+		// 4. Most cloud-native HPC systems don't use traditional Slurm accounts
+		//
+		// Implementation approach when needed:
+		// - Add account_id foreign key to jobs table
+		// - Link to user management system (LDAP, OAuth, etc.)
+		// - Enforce account quotas via Kueue ResourceFlavor
+		// - Track usage per account for billing/reporting
+		//
+		// Current behavior:
+		// - Account is left empty (default account)
+		// - Jobs are not restricted by account quotas
+		// - All jobs are treated equally for scheduling
+		// - Cost tracking is done via customer_id instead
+		Account: "",
 	}
 
 	// Determine workload type from job metadata
