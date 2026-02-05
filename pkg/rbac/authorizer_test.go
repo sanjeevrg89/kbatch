@@ -12,6 +12,14 @@ import (
 // AUTHORIZER TESTS
 // ============================================================================
 
+// newTestAuthorizer creates an authorizer with automatic cleanup
+func newTestAuthorizer(t *testing.T) *Authorizer {
+	t.Helper()
+	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	t.Cleanup(func() { auth.Close() })
+	return auth
+}
+
 func TestNewAuthorizer(t *testing.T) {
 	config := DefaultAuthorizerConfig()
 	auth := NewAuthorizer(config)
@@ -22,7 +30,7 @@ func TestNewAuthorizer(t *testing.T) {
 }
 
 func TestAuthorizer_CheckPermission_Admin(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -44,7 +52,7 @@ func TestAuthorizer_CheckPermission_Admin(t *testing.T) {
 }
 
 func TestAuthorizer_CheckPermission_User_OwnResource(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -67,7 +75,7 @@ func TestAuthorizer_CheckPermission_User_OwnResource(t *testing.T) {
 }
 
 func TestAuthorizer_CheckPermission_User_NotOwnResource(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -90,7 +98,7 @@ func TestAuthorizer_CheckPermission_User_NotOwnResource(t *testing.T) {
 }
 
 func TestAuthorizer_CheckPermission_Viewer(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -116,7 +124,7 @@ func TestAuthorizer_CheckPermission_Viewer(t *testing.T) {
 }
 
 func TestAuthorizer_CheckPermission_DisabledUser(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -138,7 +146,7 @@ func TestAuthorizer_CheckPermission_DisabledUser(t *testing.T) {
 }
 
 func TestAuthorizer_Authorize_DetailedResult(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -165,7 +173,7 @@ func TestAuthorizer_Authorize_DetailedResult(t *testing.T) {
 }
 
 func TestAuthorizer_HasRole(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -179,7 +187,7 @@ func TestAuthorizer_HasRole(t *testing.T) {
 }
 
 func TestAuthorizer_GetUserRoles(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -194,7 +202,7 @@ func TestAuthorizer_GetUserRoles(t *testing.T) {
 }
 
 func TestAuthorizer_AddRole(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	newRole := &Role{
 		Name:        "custom-role",
@@ -218,7 +226,7 @@ func TestAuthorizer_AddRole(t *testing.T) {
 }
 
 func TestAuthorizer_AddRole_Invalid(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	// Invalid: no name
 	role := &Role{
@@ -230,7 +238,7 @@ func TestAuthorizer_AddRole_Invalid(t *testing.T) {
 }
 
 func TestAuthorizer_RemoveRole(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	// Can't remove predefined roles
 	err := auth.RemoveRole(RoleAdmin)
@@ -259,7 +267,7 @@ func TestAuthorizer_RemoveRole(t *testing.T) {
 }
 
 func TestAuthorizer_AddRoleBinding(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	binding := &RoleBinding{
 		ID:        "binding-1",
@@ -279,7 +287,7 @@ func TestAuthorizer_AddRoleBinding(t *testing.T) {
 }
 
 func TestAuthorizer_AddRoleBinding_InvalidRole(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	binding := &RoleBinding{
 		ID:        "binding-1",
@@ -293,7 +301,7 @@ func TestAuthorizer_AddRoleBinding_InvalidRole(t *testing.T) {
 }
 
 func TestAuthorizer_RemoveRoleBinding(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	binding := &RoleBinding{
 		ID:        "binding-1",
@@ -311,7 +319,7 @@ func TestAuthorizer_RemoveRoleBinding(t *testing.T) {
 }
 
 func TestAuthorizer_InvalidateCache(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -344,7 +352,7 @@ func TestAuthorizer_InvalidateCache(t *testing.T) {
 }
 
 func TestAuthorizer_InvalidateUserCache(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user1 := &User{
@@ -390,7 +398,7 @@ func TestAuthorizer_InvalidateUserCache(t *testing.T) {
 }
 
 func TestAuthorizer_GetCacheStats(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	ctx := context.Background()
 
 	user := &User{
@@ -422,7 +430,7 @@ func TestAuthorizer_GetCacheStats(t *testing.T) {
 }
 
 func TestAuthorizer_CheckScope(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	user := &User{
 		ID:        "user-1",
@@ -496,7 +504,7 @@ func TestAuthorizer_CheckScope(t *testing.T) {
 // ============================================================================
 
 func TestRoleBindingExpiration(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -522,7 +530,7 @@ func TestRoleBindingExpiration(t *testing.T) {
 }
 
 func TestRoleBindingTimeRange(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -557,7 +565,7 @@ func TestRoleBindingTimeRange(t *testing.T) {
 // ============================================================================
 
 func TestAuthorizer_WithPolicyEngine(t *testing.T) {
-	auth := NewAuthorizer(DefaultAuthorizerConfig())
+	auth := newTestAuthorizer(t)
 	engine := NewDefaultPolicyEngine()
 
 	// Add a deny-all policy

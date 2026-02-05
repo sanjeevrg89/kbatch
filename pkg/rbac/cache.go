@@ -19,6 +19,7 @@ type PermissionCache struct {
 	ttl      time.Duration
 	stats    CacheStats
 	stopChan chan struct{}
+	wg       sync.WaitGroup // Track goroutines
 
 	// Sharding for better concurrent performance
 	shards    []*cacheShard
@@ -74,6 +75,7 @@ func NewPermissionCache(ttl time.Duration, cleanupInterval time.Duration) *Permi
 	}
 
 	// Start cleanup goroutine
+	cache.wg.Add(1)
 	go cache.cleanupLoop(cleanupInterval)
 
 	return cache
@@ -141,7 +143,8 @@ func (c *PermissionCache) Set(req *AuthorizationRequest, result *AuthorizationRe
 	}
 	shard.data[key] = entry
 
-	atomic.StoreInt64(&c.stats.Size, int64(c.totalSize()))
+	// Update stats - increment size atomically (don't call totalSize while holding lock)
+	atomic.AddInt64(&c.stats.Size, 1)
 }
 
 // InvalidateUser removes all cache entries for a specific user
@@ -225,7 +228,17 @@ func (c *PermissionCache) Stats() *CacheStats {
 
 // Stop stops the cleanup goroutine
 func (c *PermissionCache) Stop() {
-	close(c.stopChan)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	select {
+	case <-c.stopChan:
+		// Already closed
+		return
+	default:
+		close(c.stopChan)
+	}
+	c.wg.Wait()
 }
 
 // ============================================================================
@@ -260,6 +273,7 @@ func (c *PermissionCache) removeEntry(key string) {
 	shard.Lock()
 	delete(shard.data, key)
 	shard.Unlock()
+	atomic.AddInt64(&c.stats.Size, -1)
 }
 
 // totalSize returns the total size of all shards
@@ -329,6 +343,7 @@ func (c *PermissionCache) entryUsesRole(entry *cacheEntry, roleName string) bool
 func (c *PermissionCache) cleanupLoop(interval time.Duration) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	defer c.wg.Done()
 
 	for {
 		select {

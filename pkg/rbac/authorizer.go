@@ -751,6 +751,17 @@ func (a *Authorizer) GetCacheStats() *CacheStats {
 	return a.cache.Stats()
 }
 
+// Close stops the cache and closes the audit logger
+func (a *Authorizer) Close() error {
+	if a.cache != nil {
+		a.cache.Stop()
+	}
+	if a.auditLogger != nil {
+		return a.auditLogger.Close()
+	}
+	return nil
+}
+
 // ============================================================================
 // CONTEXT HELPERS
 // ============================================================================
