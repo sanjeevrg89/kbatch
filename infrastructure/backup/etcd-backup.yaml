@@ -1,0 +1,152 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: etcd-backup
+  namespace: kube-system
+spec:
+  schedule: "*/5 * * * *"  # Every 5 minutes
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: etcd-backup
+          restartPolicy: OnFailure
+          containers:
+          - name: etcd-backup
+            image: quay.io/etcd-io/etcd:v3.5.9
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+
+              # Configuration
+              ETCD_ENDPOINTS="https://kubernetes.default.svc:2379"
+              BACKUP_DIR="/backup"
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              BACKUP_FILE="etcd-${TIMESTAMP}.db"
+              S3_BUCKET="s3://quantumhpc-backups/etcd"
+
+              # Create backup directory
+              mkdir -p ${BACKUP_DIR}
+
+              echo "Starting etcd backup at ${TIMESTAMP}"
+
+              # Create snapshot
+              etcdctl snapshot save ${BACKUP_DIR}/${BACKUP_FILE} \
+                --endpoints=${ETCD_ENDPOINTS} \
+                --cacert=/etc/kubernetes/pki/etcd/ca.crt \
+                --cert=/etc/kubernetes/pki/etcd/server.crt \
+                --key=/etc/kubernetes/pki/etcd/server.key
+
+              # Verify snapshot
+              etcdctl snapshot status ${BACKUP_DIR}/${BACKUP_FILE} \
+                -w table
+
+              # Upload to S3
+              echo "Uploading to S3..."
+              aws s3 cp ${BACKUP_DIR}/${BACKUP_FILE} ${S3_BUCKET}/${BACKUP_FILE}
+
+              # Clean up old backups (keep last 24 hours)
+              echo "Cleaning old backups..."
+              aws s3 ls ${S3_BUCKET}/ | while read -r line; do
+                createDate=`echo $line | awk '{print $1" "$2}'`
+                createDate=`date -d"$createDate" +%s`
+                olderThan=`date -d "-24 hours" +%s`
+                if [[ $createDate -lt $olderThan ]]; then
+                  fileName=`echo $line | awk '{print $4}'`
+                  if [[ $fileName != "" ]]; then
+                    aws s3 rm "${S3_BUCKET}/${fileName}"
+                  fi
+                fi
+              done
+
+              echo "Backup completed successfully"
+
+              # Create daily backup (at 2 AM)
+              HOUR=$(date +%H)
+              if [ "$HOUR" -eq 02 ] && [ $(date +%M) -lt 10 ]; then
+                DAILY_BACKUP="etcd-daily-$(date +%Y%m%d).db"
+                cp ${BACKUP_DIR}/${BACKUP_FILE} ${BACKUP_DIR}/${DAILY_BACKUP}
+                aws s3 cp ${BACKUP_DIR}/${DAILY_BACKUP} ${S3_BUCKET}/daily/${DAILY_BACKUP}
+                # Keep daily backups for 30 days
+                aws s3 ls ${S3_BUCKET}/daily/ | while read -r line; do
+                  createDate=`echo $line | awk '{print $1}'`
+                  fileDate=$(date -d "$createDate" +%s)
+                  cutoffDate=$(date -d "-30 days" +%s)
+                  if [[ $fileDate -lt $cutoffDate ]]; then
+                    fileName=`echo $line | awk '{print $4}'`
+                    aws s3 rm "${S3_BUCKET}/daily/${fileName}"
+                  fi
+                done
+              fi
+
+            volumeMounts:
+            - name: etcd-certs
+              mountPath: /etc/kubernetes/pki/etcd
+              readOnly: true
+            - name: backup-dir
+              mountPath: /backup
+            env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: secret-access-key
+            - name: AWS_REGION
+              value: "us-east-1"
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+          volumes:
+          - name: etcd-certs
+            hostPath:
+              path: /etc/kubernetes/pki/etcd
+          - name: backup-dir
+            emptyDir: {}
+          nodeSelector:
+            node-role.kubernetes.io/control-plane: ""
+          tolerations:
+          - key: node-role.kubernetes.io/control-plane
+            operator: Exists
+            effect: NoSchedule
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: etcd-backup
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: etcd-backup
+rules:
+- apiGroups: [""]
+  resources: ["pods", "nodes"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: etcd-backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: etcd-backup
+subjects:
+- kind: ServiceAccount
+  name: etcd-backup
+  namespace: kube-system

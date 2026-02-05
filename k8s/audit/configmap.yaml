@@ -1,0 +1,274 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-collector-config
+  namespace: quantumhpc
+data:
+  config.yaml: |
+    # Audit Collector Configuration
+
+    # Cluster identification
+    cluster_id: "quantumhpc-cluster"
+    environment: "production"
+
+    # Storage configuration
+    storage:
+      type: "postgresql"
+      connection_pool:
+        max_connections: 50
+        min_connections: 5
+        max_conn_lifetime: "1h"
+        max_conn_idle_time: "30m"
+        health_check_period: "1m"
+
+    # Performance settings
+    performance:
+      buffer_size: 10000
+      batch_size: 100
+      flush_interval: "5s"
+      max_retries: 3
+
+    # Security settings
+    security:
+      enable_hash_chain: true
+      immutable_logs: true
+      signing_key_path: "/etc/audit/signing.key"
+
+    # Watch configuration
+    watch:
+      namespaces:
+        - "quantumhpc"
+        - "default"
+        - "kube-system"
+      watch_pods: true
+      watch_services: true
+      watch_configmaps: true
+      watch_secrets: true
+      watch_events: true
+      watch_nodes: true
+      retry_interval: "30s"
+
+    # SIEM integration
+    siem:
+      enabled: false
+      format: "elasticsearch"
+      endpoint: ""
+      index: "quantumhpc-audit"
+      batch_size: 100
+      timeout: "30s"
+
+    # Logging
+    logging:
+      level: "info"
+      format: "json"
+      output: "stdout"
+
+    # Metrics
+    metrics:
+      enabled: true
+      port: 9090
+      path: "/metrics"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-retention-policies
+  namespace: quantumhpc
+data:
+  policies.yaml: |
+    # Audit Log Retention Policies
+
+    policies:
+      # Standard retention - 90 days for most events
+      - name: "standard-retention"
+        description: "Standard 90-day retention for most audit events"
+        retention_period: "2160h"  # 90 days
+        event_types:
+          - "job.submit"
+          - "job.start"
+          - "job.complete"
+          - "api.call"
+          - "user.login"
+          - "user.logout"
+        compliance_mode: false
+
+      # Extended retention - 1 year for security events
+      - name: "security-retention"
+        description: "Extended 1-year retention for security events"
+        retention_period: "8760h"  # 365 days
+        event_types:
+          - "security.alert"
+          - "security.violation"
+          - "auth.failure"
+          - "permission.change"
+          - "role.assign"
+          - "role.revoke"
+          - "k8s.secret.access"
+        compliance_mode: true
+
+      # Critical retention - 7 years for compliance
+      - name: "compliance-retention"
+        description: "7-year retention for compliance (HIPAA, SOC2)"
+        retention_period: "61320h"  # 7 years
+        event_types:
+          - "compliance.audit"
+          - "compliance.violation"
+          - "data.export"
+          - "data.delete"
+          - "config.change"
+        compliance_mode: true
+
+      # System events - 30 days
+      - name: "system-retention"
+        description: "30-day retention for system events"
+        retention_period: "720h"  # 30 days
+        event_types:
+          - "system.start"
+          - "system.stop"
+          - "system.backup"
+          - "k8s.pod.create"
+          - "k8s.pod.delete"
+        compliance_mode: false
+
+      # Error retention - 180 days
+      - name: "error-retention"
+        description: "180-day retention for error events"
+        retention_period: "4320h"  # 180 days
+        severities:
+          - "error"
+          - "critical"
+        compliance_mode: false
+
+    # Archive configuration
+    archive:
+      enabled: true
+      format: "json"
+      compression: "gzip"
+      encryption: true
+      destination: "s3://audit-logs-archive/"
+
+    # Cleanup configuration
+    cleanup:
+      enabled: true
+      schedule: "0 2 * * *"  # Run at 2 AM daily
+      dry_run: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: audit-prometheus-rules
+  namespace: quantumhpc
+data:
+  alerts.yaml: |
+    groups:
+    - name: audit_log_alerts
+      interval: 30s
+      rules:
+      # High error rate alert
+      - alert: AuditLogHighErrorRate
+        expr: rate(audit_log_events_failed_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: audit
+        annotations:
+          summary: "High audit log error rate"
+          description: "Audit log error rate is {{ $value }} errors/sec"
+
+      # Audit log storage full
+      - alert: AuditLogStorageNearFull
+        expr: (audit_log_storage_bytes / audit_log_storage_capacity_bytes) > 0.9
+        for: 10m
+        labels:
+          severity: critical
+          component: audit
+        annotations:
+          summary: "Audit log storage nearly full"
+          description: "Audit log storage is {{ $value | humanizePercentage }} full"
+
+      # Audit log collector down
+      - alert: AuditLogCollectorDown
+        expr: up{job="audit-log-collector"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: audit
+        annotations:
+          summary: "Audit log collector is down"
+          description: "Audit log collector has been down for more than 5 minutes"
+
+      # High latency alert
+      - alert: AuditLogHighLatency
+        expr: histogram_quantile(0.99, rate(audit_log_latency_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+          component: audit
+        annotations:
+          summary: "High audit log latency"
+          description: "P99 audit log latency is {{ $value }}s"
+
+      # Low throughput alert
+      - alert: AuditLogLowThroughput
+        expr: rate(audit_log_events_logged_total[5m]) < 100
+        for: 15m
+        labels:
+          severity: info
+          component: audit
+        annotations:
+          summary: "Low audit log throughput"
+          description: "Audit log throughput is {{ $value }} events/sec"
+
+      # Security violation spike
+      - alert: SecurityViolationSpike
+        expr: rate(audit_log_events_total{event_type=~"security.*"}[5m]) > 5
+        for: 5m
+        labels:
+          severity: critical
+          component: audit
+        annotations:
+          summary: "Spike in security violations"
+          description: "Security violation rate is {{ $value }} violations/sec"
+
+  recording_rules.yaml: |
+    groups:
+    - name: audit_log_metrics
+      interval: 30s
+      rules:
+      # Calculate events per second by type
+      - record: audit_log_events_per_second_by_type
+        expr: rate(audit_log_events_logged_total{event_type!=""}[5m])
+
+      # Calculate events per second by severity
+      - record: audit_log_events_per_second_by_severity
+        expr: rate(audit_log_events_logged_total{severity!=""}[5m])
+
+      # Calculate error rate
+      - record: audit_log_error_rate
+        expr: rate(audit_log_events_failed_total[5m])
+
+      # Calculate success rate
+      - record: audit_log_success_rate
+        expr: rate(audit_log_events_logged_total[5m]) / (rate(audit_log_events_logged_total[5m]) + rate(audit_log_events_failed_total[5m]))
+
+      # Calculate P50, P95, P99 latency
+      - record: audit_log_latency_p50
+        expr: histogram_quantile(0.50, rate(audit_log_latency_seconds_bucket[5m]))
+
+      - record: audit_log_latency_p95
+        expr: histogram_quantile(0.95, rate(audit_log_latency_seconds_bucket[5m]))
+
+      - record: audit_log_latency_p99
+        expr: histogram_quantile(0.99, rate(audit_log_latency_seconds_bucket[5m]))
+
+      # Calculate storage usage percentage
+      - record: audit_log_storage_usage_percentage
+        expr: (audit_log_storage_bytes / audit_log_storage_capacity_bytes) * 100
+
+      # Count unique users
+      - record: audit_log_unique_users
+        expr: count(count by (user_id) (audit_log_events_logged_total))
+
+      # Count events per cluster
+      - record: audit_log_events_per_cluster
+        expr: sum by (cluster_id) (rate(audit_log_events_logged_total[5m]))
