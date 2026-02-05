@@ -1,5 +1,11 @@
 // Package scheduler provides a pluggable scheduler registry for QuantumLink
-// Supports multiple scheduling backends: Kueue, Native K8s, QuantumSlurm
+// Supports multiple scheduling backends: Volcano, Kueue, Native K8s, QuantumSlurm
+//
+// SCHEDULER SELECTION:
+// - Volcano:    Gang scheduling (production-ready today)
+// - Kueue:      Multi-cluster, fair sharing, quota management (NO gang scheduling)
+// - K8s Native: Batch, training, inference workloads
+// - QuantumSlurm: HPC/MPI jobs, genomics, simulations (microsecond-level scheduling)
 package scheduler
 
 import (
@@ -434,32 +440,106 @@ func (r *Registry) SetSelectionStrategy(strategy SelectionStrategy) {
 	r.logger.Info("Set scheduler selection strategy", zap.String("strategy", string(strategy)))
 }
 
-// selectByJobSize selects scheduler based on job size
-// Small jobs (< 4 GPUs) → Native K8s
-// Medium jobs (4-32 GPUs) → Kueue
-// Large jobs (> 32 GPUs) → QuantumSlurm
+// selectByJobSize selects scheduler based on job type and requirements
+// Gang scheduling needed → Volcano (production-ready)
+// Multi-cluster/Fair Sharing needed → Kueue
+// HPC/MPI/Tightly-coupled → QuantumSlurm
+// Batch/Training/Inference → Native K8s
 func (r *Registry) selectByJobSize(req *SubmitRequest) (Scheduler, error) {
-	// Parse GPU count
-	gpuCount := 0
-	if req.ResourceRequirements != nil && req.ResourceRequirements.GPU != "" {
-		// Simple parse - can be enhanced
-		gpuCount = parseGPUCount(req.ResourceRequirements.GPU)
-	}
-
-	// Select based on GPU count
-	if gpuCount == 0 {
-		// CPU-only job, use native K8s
-		return r.getScheduler("kubernetes")
-	} else if gpuCount < 4 {
-		// Small GPU job, use native K8s with gang scheduling
-		return r.getScheduler("kubernetes")
-	} else if gpuCount < 32 {
-		// Medium GPU job, use Kueue
-		return r.getScheduler("kueue")
-	} else {
-		// Large GPU job, use QuantumSlurm
+	// Check for HPC/MPI job characteristics (tightly-coupled parallel jobs)
+	// These jobs require specialized scheduling for optimal performance
+	if r.requiresHPCScheduling(req) {
 		return r.getScheduler("quantumslurm")
 	}
+
+	// Check for gang scheduling requirements
+	// Use Volcano for production gang scheduling
+	if r.requiresGangScheduling(req) {
+		return r.getScheduler("volcano")
+	}
+
+	// Check for multi-cluster or fair-sharing requirements
+	if r.requiresMultiClusterScheduling(req) {
+		return r.getScheduler("kueue")
+	}
+
+	// Default to native Kubernetes for batch, training, and inference workloads
+	return r.getScheduler("kubernetes")
+}
+
+// requiresGangScheduling determines if a job needs gang scheduling
+// Gang scheduling ensures all pods start simultaneously or not at all
+func (r *Registry) requiresGangScheduling(req *SubmitRequest) bool {
+	// Check for gang scheduling annotation
+	if req.Annotations != nil {
+		if val, ok := req.Annotations["quantumhpc/gang-scheduling"]; ok && val == "true" {
+			return true
+		}
+		// Volcano scheduler request
+		if _, ok := req.Annotations["scheduling.k8s.io/group-name"]; ok {
+			return true
+		}
+		// PyTorch/TensorFlow distributed training typically needs gang scheduling
+		if val, ok := req.Labels["workload-type"]; ok && (val == "distributed-training" || val == "mpi") {
+			return true
+		}
+	}
+
+	return false
+}
+
+// requiresHPCScheduling determines if a job needs HPC-specific scheduling
+// HPC jobs include: MPI applications, genomics pipelines, simulations,
+// and any tightly-coupled parallel workloads requiring topology awareness
+func (r *Registry) requiresHPCScheduling(req *SubmitRequest) bool {
+	// Check for topology constraints (NVLink, NVSwitch, NUMA, RDMA, InfiniBand)
+	for _, constraint := range req.Constraints {
+		if constraint.Type == ConstraintTopology {
+			// Topology-aware jobs typically need HPC scheduling
+			return true
+		}
+	}
+
+	// Check for MPI or HPC-specific labels/annotations
+	if req.Labels != nil {
+		if _, ok := req.Labels["workload-type"]; ok {
+			if req.Labels["workload-type"] == "mpi" || req.Labels["workload-type"] == "hpc" {
+				return true
+			}
+		}
+	}
+
+	if req.Annotations != nil {
+		if _, ok := req.Annotations["com.nvidia.mpi"]; ok {
+			return true
+		}
+		if _, ok := req.Annotations["quantumhpc/genomics"]; ok {
+			return true
+		}
+	}
+
+	return false
+}
+
+// requiresMultiClusterScheduling determines if a job needs Kueue's multi-cluster
+// or fair-sharing capabilities
+func (r *Registry) requiresMultiClusterScheduling(req *SubmitRequest) bool {
+	// Check for multi-cluster annotations
+	if req.Annotations != nil {
+		if _, ok := req.Annotations["kueue.sigs.k8s.io/multikueue"]; ok {
+			return true
+		}
+		if _, ok := req.Annotations["quantumhpc/fair-share"]; ok {
+			return true
+		}
+	}
+
+	// High-priority jobs may benefit from Kueue's quota management
+	if req.Priority > 10000 {
+		return true
+	}
+
+	return false
 }
 
 // selectByTopology selects scheduler based on topology requirements

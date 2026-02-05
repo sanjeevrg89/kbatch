@@ -260,10 +260,12 @@ func (s *KueueScheduler) HealthCheck(ctx context.Context) error {
 }
 
 // Capabilities returns Kueue's capabilities
+// Note: Kueue does NOT provide gang scheduling. Use Volcano or K8s 1.35+ native for gang scheduling.
+// Kueue provides: MultiKueue (multi-cluster), Fair Sharing, Priority/Preemption, Quota Management
 func (s *KueueScheduler) Capabilities() *Capabilities {
 	return &Capabilities{
-		GangScheduling:       true,
-		MinGangSize:         1,
+		GangScheduling:       false, // Use Volcano or K8s 1.35+ native for gang scheduling
+		MinGangSize:         0,
 		SupportsPreemption:   s.config.EnablePreemption,
 		PreemptionPolicy:     s.config.PreemptionPolicy,
 		SupportsFairShare:    s.config.EnableFairShare,
