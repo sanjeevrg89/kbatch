@@ -1,0 +1,152 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: redis-backup
+  namespace: quantumhpc
+spec:
+  schedule: "*/15 * * * *"  # Every 15 minutes
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+          - name: redis-backup
+            image: redis:7-alpine
+            command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+
+              # Configuration
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              BACKUP_FILE="redis-${TIMESTAMP}.rdb"
+              S3_BUCKET="s3://quantumhpc-backups/redis"
+              REDIS_HOST="${REDIS_HOST}"
+              REDIS_PORT="${REDIS_PORT:-6379}"
+
+              echo "Starting Redis backup at ${TIMESTAMP}"
+
+              # Trigger Redis to create RDB snapshot
+              redis-cli -h ${REDIS_HOST} -p ${REDIS_PORT} BGSAVE
+
+              # Wait for save to complete
+              sleep 5
+
+              # Check save status
+              redis-cli -h ${REDIS_HOST} -p ${REDIS_PORT} LASTSAVE
+
+              # Copy RDB file from Redis pod
+              kubectl exec -n quantumhpc deployment/redis -- \
+                cat /data/dump.rdb > /tmp/${BACKUP_FILE}
+
+              # Verify backup file
+              if [ ! -s /tmp/${BACKUP_FILE} ]; then
+                echo "ERROR: Backup file is empty"
+                exit 1
+              fi
+
+              # Upload to S3
+              echo "Uploading to S3..."
+              aws s3 cp /tmp/${BACKUP_FILE} ${S3_BUCKET}/${BACKUP_FILE}
+
+              # Verify upload
+              aws s3 ls ${S3_BUCKET}/${BACKUP_FILE}
+
+              echo "Backup completed successfully"
+
+              # Clean up old backups (keep last 7 days)
+              echo "Cleaning old backups..."
+              aws s3 ls ${S3_BUCKET}/ | while read -r line; do
+                createDate=`echo $line | awk '{print $1" "$2}'`
+                createDate=`date -d"$createDate" +%s`
+                olderThan=`date -d "-7 days" +%s`
+                if [[ $createDate -lt $olderThan ]]; then
+                  fileName=`echo $line | awk '{print $4}'`
+                  if [[ $fileName != "" ]]; then
+                    aws s3 rm "${S3_BUCKET}/${fileName}"
+                  fi
+                fi
+              done
+
+              # Create daily backup (at 3 AM)
+              HOUR=$(date +%H)
+              if [ "$HOUR" -eq 03 ] && [ $(date +%M) -lt 10 ]; then
+                DAILY_BACKUP="redis-daily-$(date +%Y%m%d).rdb"
+                aws s3 cp ${S3_BUCKET}/${BACKUP_FILE} ${S3_BUCKET}/daily/${DAILY_BACKUP}
+                # Keep daily backups for 30 days
+                aws s3 ls ${S3_BUCKET}/daily/ | while read -r line; do
+                  createDate=`echo $line | awk '{print $1}'`
+                  fileDate=$(date -d "$createDate" +%s)
+                  cutoffDate=$(date -d "-30 days" +%s)
+                  if [[ $fileDate -lt $cutoffDate ]]; then
+                    fileName=`echo $line | awk '{print $4}'`
+                    aws s3 rm "${S3_BUCKET}/daily/${fileName}"
+                  fi
+                done
+              fi
+
+            env:
+            - name: REDIS_HOST
+              value: "redis.quantumhpc.svc.cluster.local"
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: secret-access-key
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: KUBECONFIG
+              value: "/etc/kubeconfig/config"
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+            volumeMounts:
+            - name: kubeconfig
+              mountPath: /etc/kubeconfig
+              readOnly: true
+          volumes:
+          - name: kubeconfig
+            configMap:
+              name: kubeconfig
+          - name: aws-credentials
+            secret:
+              secretName: aws-credentials
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kubeconfig
+  namespace: quantumhpc
+data:
+  # This should be pre-configured with in-cluster config
+  config: |
+    apiVersion: v1
+    clusters:
+    - cluster:
+        server: https://kubernetes.default.svc
+        certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+      name: in-cluster
+    contexts:
+    - context:
+        cluster: in-cluster
+        user: in-cluster
+      name: in-cluster
+    current-context: in-cluster
+    users:
+    - name: in-cluster
+      user:
+        tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token

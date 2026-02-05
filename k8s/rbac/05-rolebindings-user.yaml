@@ -1,0 +1,86 @@
+# RoleBindings for regular users
+# These bind user roles to service accounts
+
+---
+# RoleBinding for user service account (default namespace)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quantumhpc:user-binding
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quantumhpc:user
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-user
+  namespace: quantumhpc-system
+---
+# RoleBinding for developer service account
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quantumhpc:developer-binding
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quantumhpc:developer
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-user
+  namespace: quantumhpc-system
+---
+# RoleBinding for viewer service account
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quantumhpc:viewer-binding
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quantumhpc:viewer
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-viewer
+  namespace: quantumhpc-system
+---
+# ClusterRoleBinding for viewer (cluster-wide read access)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: quantumhpc:viewer-cluster
+rules:
+# Read-only access to clusters
+- apiGroups:
+  - ""
+  resources:
+  - nodes
+  - namespaces
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - quantum.io
+  resources:
+  - quantumjobs
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: quantumhpc:viewer-binding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: quantumhpc:viewer-cluster
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-viewer
+  namespace: quantumhpc-system

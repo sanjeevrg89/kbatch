@@ -1,0 +1,237 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sla-monitor
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: sla-monitor
+  endpoints:
+  - port: metrics
+    interval: 30s
+    scrapeTimeout: 10s
+    path: /metrics
+    scheme: http
+  namespaceSelector:
+    matchNames:
+    - quantumhpc-sla
+
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sla-alerts
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+    release: prometheus
+    role: alert-rules
+spec:
+  groups:
+  - name: sla_compliance
+    interval: 1m
+    rules:
+    # Critical SLO breaches
+    - alert: SLACriticalBreach
+      expr: |
+        quantumhpc_sla_breaching == 1
+        and on(slo_id) quantumhpc_sla_compliance < 95
+      for: 5m
+      labels:
+        severity: critical
+        category: sla
+      annotations:
+        summary: "Critical SLA breach detected for {{ $labels.slo_name }}"
+        description: "SLO {{ $labels.slo_name }} is in critical breach state with {{ $value }}% compliance"
+        runbook_url: "https://docs.quantumhpc.example.com/runbooks/sla-critical-breach"
+
+    # Major SLO breaches
+    - alert: SLAMajorBreach
+      expr: |
+        quantumhpc_sla_breaching == 1
+        and on(slo_id) quantumhpc_sla_compliance >= 95
+        and on(slo_id) quantumhpc_sla_compliance < 99
+      for: 10m
+      labels:
+        severity: warning
+        category: sla
+      annotations:
+        summary: "Major SLA breach detected for {{ $labels.slo_name }}"
+        description: "SLO {{ $labels.slo_name }} is in major breach state with {{ $value }}% compliance"
+        runbook_url: "https://docs.quantumhpc.example.com/runbooks/sla-major-breach"
+
+    # SLO approaching threshold
+    - alert: SLOApproachingThreshold
+      expr: |
+        quantumhpc_sla_compliance < 99.5
+        and quantumhpc_sla_breaching == 0
+      for: 15m
+      labels:
+        severity: info
+        category: sla
+      annotations:
+        summary: "SLO {{ $labels.slo_name }} approaching threshold"
+        description: "SLO {{ $labels.slo_name }} compliance is at {{ $value }}%, approaching threshold"
+
+  - name: job_submission_latency
+    interval: 30s
+    rules:
+    # P99 latency exceeds target
+    - alert: JobSubmissionLatencyHigh
+      expr: |
+        quantile_over_time(0.99, rate(quantumhpc_job_submission_latency_milliseconds_bucket[5m])) > 100
+      for: 5m
+      labels:
+        severity: warning
+        category: performance
+      annotations:
+        summary: "High job submission latency detected"
+        description: "P99 job submission latency is {{ $value }}ms, exceeding 100ms target"
+        runbook_url: "https://docs.quantumhpc.example.com/runbooks/high-latency"
+
+    # P99 latency critical
+    - alert: JobSubmissionLatencyCritical
+      expr: |
+        quantile_over_time(0.99, rate(quantumhpc_job_submission_latency_milliseconds_bucket[5m])) > 250
+      for: 2m
+      labels:
+        severity: critical
+        category: performance
+      annotations:
+        summary: "Critical job submission latency"
+        description: "P99 job submission latency is {{ $value }}ms, significantly exceeding target"
+
+  - name: job_success_rate
+    interval: 1m
+    rules:
+    # Low success rate
+    - alert: JobSuccessRateLow
+      expr: |
+        (
+          sum(rate(quantumhpc_job_success_total[5m])) /
+          (sum(rate(quantumhpc_job_success_total[5m])) + sum(rate(quantumhpc_job_failure_total[5m])))
+        ) * 100 < 99.5
+      for: 10m
+      labels:
+        severity: warning
+        category: reliability
+      annotations:
+        summary: "Low job success rate detected"
+        description: "Job success rate is {{ $value }}%, below 99.5% threshold"
+        runbook_url: "https://docs.quantumhpc.example.com/runbooks/low-success-rate"
+
+    # Critical success rate
+    - alert: JobSuccessRateCritical
+      expr: |
+        (
+          sum(rate(quantumhpc_job_success_total[5m])) /
+          (sum(rate(quantumhpc_job_success_total[5m])) + sum(rate(quantumhpc_job_failure_total[5m])))
+        ) * 100 < 99
+      for: 5m
+      labels:
+        severity: critical
+        category: reliability
+      annotations:
+        summary: "Critical job success rate"
+        description: "Job success rate is {{ $value }}%, critically low"
+
+  - name: availability
+    interval: 30s
+    rules:
+    # Scheduler downtime
+    - alert: SchedulerDown
+      expr: |
+        up{job="quantumhpc-scheduler"} == 0
+      for: 2m
+      labels:
+        severity: critical
+        category: availability
+      annotations:
+        summary: "Scheduler is down"
+        description: "Scheduler has been down for more than 2 minutes"
+        runbook_url: "https://docs.quantumhpc.example.com/runbooks/scheduler-down"
+
+    # API downtime
+    - alert: APIDown
+      expr: |
+        up{job="quantumhpc-api"} == 0
+      for: 2m
+      labels:
+        severity: critical
+        category: availability
+      annotations:
+        summary: "API is down"
+        description: "API has been down for more than 2 minutes"
+        runbook_url: "https://docs.quantumhpc.example.com/runbooks/api-down"
+
+    # Low availability
+    - alert: ServiceAvailabilityLow
+      expr: |
+        avg_over_time(up{job=~"quantumhpc.*"}[1h]) < 0.995
+      for: 10m
+      labels:
+        severity: warning
+        category: availability
+      annotations:
+        summary: "Low service availability detected"
+        description: "Average availability over last hour is {{ $value }}%, below 99.5% target"
+
+  - name: queue_depth
+    interval: 30s
+    rules:
+    # High queue depth
+    - alert: QueueDepthHigh
+      expr: |
+        quantumhpc_queue_depth > 1000
+      for: 15m
+      labels:
+        severity: warning
+        category: capacity
+      annotations:
+        summary: "High queue depth detected"
+        description: "Queue depth for {{ $labels.partition }} is {{ $value }} jobs"
+
+    # Critical queue depth
+    - alert: QueueDepthCritical
+      expr: |
+        quantumhpc_queue_depth > 5000
+      for: 5m
+      labels:
+        severity: critical
+        category: capacity
+      annotations:
+        summary: "Critical queue depth"
+        description: "Queue depth for {{ $labels.partition }} is critically high at {{ $value }} jobs"
+
+  - name: sla_reports
+    interval: 1h
+    rules:
+    # Daily SLA report summary
+    - alert: SLADailyReport
+      expr: |
+        quantumhpc_sla_overall_compliance < 99
+      labels:
+        severity: info
+        category: reporting
+      annotations:
+        summary: "Daily SLA compliance report"
+        description: "Overall SLA compliance is {{ $value }}% for the last 24 hours"
+
+    # Weekly trend analysis
+    - alert: SLAWeeklyTrendDeclining
+      expr: |
+        (
+          quantumhpc_sla_overall_compliance offset 7d
+        ) > (
+          quantumhpc_sla_overall_compliance * 1.05
+        )
+      labels:
+        severity: warning
+        category: trend
+      annotations:
+        summary: "SLA compliance declining over time"
+        description: "SLA compliance has declined by more than 5% over the past week"

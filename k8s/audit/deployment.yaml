@@ -1,0 +1,227 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: audit-log-collector
+  namespace: quantumhpc
+  labels:
+    app: audit-log-collector
+    component: audit
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: audit-log-collector
+  template:
+    metadata:
+      labels:
+        app: audit-log-collector
+        component: audit
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: audit-log-collector
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+      - name: collector
+        image: quantumhpc/audit-collector:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: CLUSTER_ID
+          value: "quantumhpc-cluster"
+        - name: DB_HOST
+          valueFrom:
+            secretKeyRef:
+              name: audit-database
+              key: host
+        - name: DB_PORT
+          valueFrom:
+            secretKeyRef:
+              name: audit-database
+              key: port
+        - name: DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: audit-database
+              key: database
+        - name: DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: audit-database
+              key: user
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: audit-database
+              key: password
+        - name: ENABLE_HASH_CHAIN
+          value: "true"
+        - name: IMMUTABLE_LOGS
+          value: "true"
+        - name: BUFFER_SIZE
+          value: "10000"
+        - name: BATCH_SIZE
+          value: "100"
+        - name: FLUSH_INTERVAL
+          value: "5s"
+        - name: RETENTION_DAYS
+          value: "90"
+        - name: SIEM_ENDPOINT
+          value: ""
+        - name: SIEM_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: siem-credentials
+              key: token
+              optional: true
+        - name: SIEM_FORMAT
+          value: "elasticsearch"
+        - name: LOG_LEVEL
+          value: "info"
+        volumeMounts:
+        - name: config
+          mountPath: /etc/audit
+          readOnly: true
+        - name: retention-policies
+          mountPath: /etc/audit/retention
+          readOnly: true
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      volumes:
+      - name: config
+        configMap:
+          name: audit-collector-config
+      - name: retention-policies
+        configMap:
+          name: audit-retention-policies
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - audit-log-collector
+              topologyKey: kubernetes.io/hostname
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: audit-log-collector
+  namespace: quantumhpc
+  labels:
+    app: audit-log-collector
+    component: audit
+spec:
+  type: ClusterIP
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+    protocol: TCP
+  - name: metrics
+    port: 9090
+    targetPort: metrics
+    protocol: TCP
+  selector:
+    app: audit-log-collector
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: audit-log-collector
+  namespace: quantumhpc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: audit-log-collector
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - pods/log
+  - pods/status
+  - services
+  - configmaps
+  - secrets
+  - events
+  - nodes
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: audit-log-collector
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: audit-log-collector
+subjects:
+- kind: ServiceAccount
+  name: audit-log-collector
+  namespace: quantumhpc
