@@ -5,7 +5,6 @@ package scheduler
 import (
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -13,11 +12,13 @@ import (
 	"go.uber.org/zap"
 	jobset "sigs.k8s.io/jobset/api/jobset/v1alpha2"
 	jobsetclient "sigs.k8s.io/jobset/client-go/clientset/versioned"
+	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
+
+	quantumlinktranslator "github.com/quantum/quantum/pkg/quantumlink/translator"
 )
 
 // JobSetScheduler implements Scheduler interface using Kubernetes JobSet API
@@ -28,7 +29,7 @@ type JobSetScheduler struct {
 	k8sClient    kubernetes.Interface
 	jobsetClient jobsetclient.Interface
 	config       *JobSetConfig
-	translator   *K8sToSlurmTranslator
+	translator   *quantumlinktranslator.K8sToSlurmTranslator
 }
 
 // JobSetConfig holds JobSet-specific configuration
@@ -57,7 +58,7 @@ type JobSetConfig struct {
 }
 
 // NewJobSetScheduler creates a new JobSet scheduler
-func NewJobSetScheduler(config *JobSetConfig, k8sClient kubernetes.Interface, jobsetClient jobsetclient.Interface, translator *K8sToSlurmTranslator, logger *zap.Logger) (*JobSetScheduler, error) {
+func NewJobSetScheduler(config *JobSetConfig, k8sClient kubernetes.Interface, jobsetClient jobsetclient.Interface, translator *quantumlinktranslator.K8sToSlurmTranslator, logger *zap.Logger) (*JobSetScheduler, error) {
 	if config == nil {
 		config = &JobSetConfig{}
 	}
@@ -143,19 +144,30 @@ func (s *JobSetScheduler) Status(ctx context.Context, jobID string) (*JobStatus,
 		Priority:   0,
 	}
 
-	// Set timing info
+	// Set timing info from CreationTimestamp
 	status.SubmittedAt = jobSet.CreationTimestamp.Time
-	if jobSet.Status.StartTime != nil {
-		status.StartedAt = jobSet.Status.StartTime
-	}
-	if jobSet.Status.CompletionTime != nil {
-		status.CompletedAt = jobSet.Status.CompletionTime
+
+	// Extract start/completion times from Conditions
+	for _, cond := range jobSet.Status.Conditions {
+		switch cond.Type {
+		case "Started":
+			if cond.Status == "True" && !cond.LastTransitionTime.IsZero() {
+				t := cond.LastTransitionTime.Time
+				status.StartedAt = &t
+			}
+		case "Completed", "Failed":
+			if cond.Status == "True" && !cond.LastTransitionTime.IsZero() {
+				t := cond.LastTransitionTime.Time
+				status.CompletedAt = &t
+			}
+		}
 	}
 
-	// Count replicas
+	// Count replicas - ReplicatedJobStatus no longer has Replicas field
+	// Use Active + Succeeded + Failed as total
 	var totalReplicas, readyReplicas, completedReplicas int32
 	for _, rjs := range jobSet.Status.ReplicatedJobsStatus {
-		totalReplicas += rjs.Replicas
+		totalReplicas += rjs.Active + rjs.Succeeded + rjs.Failed
 		readyReplicas += rjs.Ready
 		completedReplicas += rjs.Succeeded + rjs.Failed
 	}
@@ -279,11 +291,11 @@ func (s *JobSetScheduler) buildJobSet(ctx context.Context, req *SubmitRequest) (
 	switch s.config.SuccessPolicy {
 	case "all":
 		jobSet.Spec.SuccessPolicy = &jobset.SuccessPolicy{
-			Type: jobset.AllJobsComplete,
+			Operator: jobset.OperatorAll,
 		}
 	case "any":
 		jobSet.Spec.SuccessPolicy = &jobset.SuccessPolicy{
-			Type: jobset.AnyJobComplete,
+			Operator: jobset.OperatorAny,
 		}
 	}
 
@@ -317,21 +329,32 @@ func (s *JobSetScheduler) buildReplicatedJob(req *SubmitRequest) jobset.Replicat
 		}
 	}
 
+	// Build pod spec
+	podSpec := s.buildPodSpec(req)
+
 	replica := jobset.ReplicatedJob{
 		Name:     "worker",
 		Replicas: int32(replicas),
-		Template: corev1.PodTemplateSpec{
+		Template: batchv1.JobTemplateSpec{
 			ObjectMeta: metav1.ObjectMeta{
 				Labels:      req.Labels,
 				Annotations: req.Annotations,
 			},
-			Spec: *s.buildPodSpec(req),
+			Spec: batchv1.JobSpec{
+				Template: corev1.PodTemplateSpec{
+					ObjectMeta: metav1.ObjectMeta{
+						Labels:      req.Labels,
+						Annotations: req.Annotations,
+					},
+					Spec: *podSpec,
+				},
+			},
 		},
 	}
 
-	// Configure indexed job if enabled
+	// Configure indexed job if enabled - HostNetwork is on PodSpec, not JobSpec
 	if s.config.EnableIndexedJob {
-		replica.Template.Spec.HostNetwork = false
+		replica.Template.Spec.Template.Spec.HostNetwork = false
 	}
 
 	return replica
@@ -416,19 +439,33 @@ func (s *JobSetScheduler) buildPodSpec(req *SubmitRequest) *corev1.PodSpec {
 
 // mapJobSetStatus maps JobSet status to JobStatusCode
 func mapJobSetStatus(status jobset.JobSetStatus) JobStatusCode {
-	if status.CompletionTime != nil {
-		if *status.Conditions[0].Message == "Completed" {
-			return JobStatusSucceeded
+	// Check terminal state from Conditions
+	for _, cond := range status.Conditions {
+		if cond.Type == "Completed" || cond.Type == "Failed" {
+			if cond.Status == "True" {
+				if cond.Type == "Completed" {
+					return JobStatusSucceeded
+				}
+				return JobStatusFailed
+			}
 		}
-		return JobStatusFailed
+		if cond.Type == "Started" && cond.Status == "True" {
+			return JobStatusRunning
+		}
 	}
 
-	if status.StartTime != nil {
-		return JobStatusRunning
+	// Check if suspended based on ReplicatedJobsStatus
+	for _, rjs := range status.ReplicatedJobsStatus {
+		if rjs.Suspended > 0 {
+			return JobStatusPending
+		}
 	}
 
-	if status.Suspend {
-		return JobStatusPending
+	// Check if there are active jobs
+	for _, rjs := range status.ReplicatedJobsStatus {
+		if rjs.Active > 0 || rjs.Ready > 0 {
+			return JobStatusRunning
+		}
 	}
 
 	return JobStatusPending
