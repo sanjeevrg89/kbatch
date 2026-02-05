@@ -21,7 +21,7 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that lets you 
 | **Multi-Scheduler Support** | Kueue, QuantumSlurm, Native K8s |
 | **13 Framework Translators** | PyTorch, TensorFlow, Ray, MPI, Spark, Dask, and more |
 | **Multi-Cloud** | AWS, Azure, GCP |
-| **Topology-Aware Scheduling** | NVLink, NVSwitch, NUMA, RDMA optimization |
+| **HPC-Optimized Scheduling** | NVLink, NVSwitch, NUMA, RDMA, Slurm compatibility |
 | **Sub-4ms Latency** | World-class scheduling performance |
 
 ---
@@ -130,13 +130,15 @@ QuantumHPC parses and translates these HPC schedulers:
 
 ### Scheduler Registry
 
-The `pkg/quantumlink/scheduler/registry.go` intelligently routes jobs:
+The `pkg/orchestration/scheduler_registry.go` intelligently routes jobs:
 
-| Job Size | Scheduler | Use Case |
-|----------|-----------|----------|
-| < 4 GPUs | Kubernetes (native) | Small jobs, inference |
-| 4-32 GPUs | Kueue | Medium training jobs |
-| 32-256 GPUs | QuantumSlurm | Large distributed training |
+| Scheduler | Best For | Key Features |
+|-----------|----------|--------------|
+| **Kubernetes Native** | Simple deployments | Karpenter auto-scaling, simple scheduling |
+| **Kueue** | Multi-tenant clusters | Gang scheduling, quota management, fair sharing |
+| **QuantumSlurm** | HPC workloads | NVLink/RDMA optimization, Slurm compatibility |
+
+**Note:** All schedulers can handle 1-N GPUs. The routing decision is based on job requirements (gang scheduling, topology needs, cluster policies) not arbitrary GPU limits. |
 
 ---
 

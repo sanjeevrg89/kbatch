@@ -128,9 +128,9 @@ limiter := rate.NewLimiter(rate.Limit(float64(s.config.JobRate)/float64(s.config
 **Requirement:** Support multiple schedulers
 
 **Result:** 3 schedulers integrated
-1. **Kueue** - Gang scheduling for 4-32 GPU jobs
-2. **Kubernetes** - Native scheduling for <4 GPU jobs
-3. **QuantumSlurm** - Topology-aware for 32-256 GPU jobs
+1. **Kueue** - Gang scheduling with quota management and fair sharing (1-N GPUs)
+2. **Kubernetes Native** - Simple job scheduling with Karpenter auto-scaling (1-N GPUs)
+3. **QuantumSlurm** - Topology-aware scheduling with NVLink/RDMA optimization (1-N GPUs)
 
 ### 3.5 Topology Awareness ✓ **PASS**
 

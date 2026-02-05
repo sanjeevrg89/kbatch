@@ -71,9 +71,9 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 │  Intelligent routing based on job size & requirements           │
 │  ┌────────────────────────────────────────────────┐            │
 │  │  Job Size Analysis:                            │            │
-│  │  • Small (< 4 GPUs)    → Kubernetes Native    │            │
-│  │  • Medium (4-32 GPUs)  → Kueue                │            │
-│  │  • Large (32-256 GPUs) → QuantumSlurm         │            │
+│  │  • Simple jobs           → Kubernetes Native    │            │
+│  │  • Gang scheduling       → Kueue                │            │
+│  │  • Topology-aware jobs   → QuantumSlurm         │            │
 │  └────────────────────────────────────────────────┘            │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
@@ -134,9 +134,9 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 
 | Scheduler | Use Case | GPU Range | Location |
 |-----------|----------|-----------|----------|
-| **Kubernetes Native** | Small jobs, inference | < 4 GPUs | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
-| **Kueue** | Gang scheduling, medium jobs | 4-32 GPUs | `pkg/quantumlink/scheduler/kueue_scheduler.go` |
-| **QuantumSlurm** | Topology-aware, large jobs | 32-256 GPUs | `pkg/quantumlink/scheduler/quantumslurm_scheduler.go` |
+| **Kubernetes Native** | Simple jobs, auto-scaling | 1-N GPUs (Karpenter scales) | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
+| **Kueue** | Gang scheduling, quota management | 1-N GPUs (coordinated) | `pkg/quantumlink/scheduler/kueue_scheduler.go` |
+| **QuantumSlurm** | Topology-aware, NVLink/RDMA optimization | 1-N GPUs (cluster-wide) | `pkg/quantumlink/scheduler/quantumslurm_scheduler.go` |
 
 ### 5. Cloud Providers (3)
 

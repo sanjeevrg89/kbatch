@@ -1,5 +1,15 @@
 // Package main provides a real-world simulation using QuantumLink components
 // This is NOT a fake simulation - it uses actual scheduler.Registry and schedulers
+//
+// EXPERIMENTAL: This package requires additional dependencies:
+//   go get github.com/go-chi/chi/v5
+//   go get google.golang.org/grpc
+//
+// To build the simulation tool:
+//   go install github.com/sanjeevrg89/quantumhpc/cmd/simulation@latest
+//
+// Note: The quantumlink package is currently under active development and
+// may have build issues. The core QuantumHPC functionality does NOT depend on it.
 package main
 
 import (
