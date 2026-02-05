@@ -78,6 +78,7 @@ func NewMemoryStore() *MemoryStore {
 		roleBindings:  make(map[string]*RoleBinding),
 		userBindings:  make(map[string][]*RoleBinding),
 		groupBindings: make(map[string][]*RoleBinding),
+		mu:            &stdRWMutex{},
 	}
 
 	// Initialize with default roles
@@ -300,7 +301,12 @@ func (s *MemoryStore) DeleteUser(ctx context.Context, id string) error {
 	delete(s.users, id)
 	delete(s.usersByName, user.Username)
 
-	// Delete associated role bindings
+	// Delete associated role bindings (cascade delete)
+	if bindings, exists := s.userBindings[id]; exists {
+		for _, binding := range bindings {
+			delete(s.roleBindings, binding.ID)
+		}
+	}
 	delete(s.userBindings, id)
 
 	return nil

@@ -324,8 +324,8 @@ func (c *PermissionCache) keyBelongsToUser(key, userID string) bool {
 func (c *PermissionCache) keyHasResource(key, resource string) bool {
 	// Key format: userID:action:resource:...
 	// Need to skip userID and action
-	parts := splitKey(key, 3)
-	if len(parts) < 3 {
+	parts := splitKey(key, 4)
+	if len(parts) < 4 {
 		return false
 	}
 	return parts[2] == resource
