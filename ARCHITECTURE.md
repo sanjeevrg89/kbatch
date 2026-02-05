@@ -23,8 +23,8 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 +--------------------------------------+--------------------------+
 |  HPC Parsers (Slurm/LSF/PBS/GE)      |  ~4,000 lines            |
 |  Framework Translators (13)          |  ~5,000 lines            |
-|  Scheduler Registry (4 backends)      |  ~8,000 lines            |
-|  Cloud Providers (6)                  |  ~15,000 lines           |
+|  Scheduler Registry (3 schedulers)   |  ~8,000 lines            |
+|  Cloud Providers (3)                  |  ~15,000 lines           |
 |  QuantumLink Framework               |  ~12,000 lines           |
 |  QuantumSlurm Bridge                 |  ~3,000 lines            |
 |  Agent & Control Plane               |  ~10,000 lines           |
@@ -130,25 +130,21 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 | Elastic | `pkg/translate/elastic.go` | `elastic train` |
 | Inference | `pkg/translate/inference.go` | custom |
 
-### 4. Scheduler Backends
+### 4. Scheduler Backends (3)
 
 | Scheduler | Use Case | GPU Range | Location |
 |-----------|----------|-----------|----------|
 | **Kubernetes Native** | Small jobs, inference | < 4 GPUs | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
 | **Kueue** | Gang scheduling, medium jobs | 4-32 GPUs | `pkg/quantumlink/scheduler/kueue_scheduler.go` |
 | **QuantumSlurm** | Topology-aware, large jobs | 32-256 GPUs | `pkg/quantumlink/scheduler/quantumslurm_scheduler.go` |
-| **Volcano** | Alternative gang scheduling | Any | `pkg/scheduler/volcano/` |
 
-### 5. Cloud Providers (6+)
+### 5. Cloud Providers (3)
 
 | Cloud | Provider | Location |
 |-------|----------|----------|
 | AWS | `pkg/cloud/aws/` | EKS + Karpenter + FSx + EFA |
 | Azure | `pkg/cloud/azure/` | AKS + NetApp + InfiniBand |
 | GCP | `pkg/cloud/gcp/` | GKE + Filestore + GVNic |
-| Oracle | `pkg/cloud/oracle/` | OCI support |
-| CoreWeave | `pkg/cloud/coreweave/` | Hyperconverged |
-| Crusoe | `pkg/cloud/crusoe/` | Green cloud |
 
 ### 6. QuantumLink Framework
 
@@ -232,7 +228,7 @@ Full Slurm compatibility layer that:
 QuantumHPC is **NOT** cross-cloud compute federation. Each deployment is to a single cloud:
 
 ```
-Customer chooses: AWS OR Azure OR GCP OR Oracle OR CoreWeave
+Customer chooses: AWS OR Azure OR GCP
                      ↓
         One-time cluster provisioning (20-25 min)
                      ↓
@@ -246,7 +242,7 @@ Customer chooses: AWS OR Azure OR GCP OR Oracle OR CoreWeave
 ```
 ┌─────────────────────────────────────────────────────────┐
 │                   KUBERNETES CLUSTER                     │
-│  (EKS | AKS | GKE | OCI | CoreWeave)                    │
+│  (EKS | AKS | GKE)                                      │
 ├─────────────────────────────────────────────────────────┤
 │  CONTROL PLANE (Managed by Cloud)                        │
 │  ┌───────────────────────────────────────────┐          │
@@ -360,7 +356,7 @@ Archived Data:
 |---------|-------------|
 | **Zero-YAML Migration** | Existing HPC scripts work unchanged |
 | **Multi-Scheduler** | Best scheduler per job type |
-| **Multi-Cloud** | AWS, Azure, GCP, Oracle, CoreWeave, Crusoe |
+| **Multi-Cloud** | AWS, Azure, GCP |
 | **Topology Aware** | NVLink, NVSwitch, NUMA, RDMA optimization |
 | **Auto-Scaling** | 0-N node scaling with Karpenter |
 | **Cost Optimized** | 40-60% savings via intelligent scheduling |

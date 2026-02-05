@@ -18,9 +18,9 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that lets you 
 | Feature | Description |
 |---------|-------------|
 | **Zero-YAML Migration** | Your existing HPC scripts work unchanged |
-| **Multi-Scheduler Support** | Kueue, Volcano, QuantumSlurm, Native K8s |
+| **Multi-Scheduler Support** | Kueue, QuantumSlurm, Native K8s |
 | **13 Framework Translators** | PyTorch, TensorFlow, Ray, MPI, Spark, Dask, and more |
-| **Multi-Cloud** | AWS, Azure, GCP, Oracle, CoreWeave, Crusoe |
+| **Multi-Cloud** | AWS, Azure, GCP |
 | **Topology-Aware Scheduling** | NVLink, NVSwitch, NUMA, RDMA optimization |
 | **Sub-4ms Latency** | World-class scheduling performance |
 
@@ -78,8 +78,8 @@ quantum logs <job-id>
 +--------------------------------------+--------------------------+
 |  HPC Parsers (Slurm/LSF/PBS/GE)      |  ~4,000 lines            |
 |  Framework Translators (13)          |  ~5,000 lines            |
-|  Scheduler Registry (4 backends)     |  ~8,000 lines            |
-|  Cloud Providers (6)                 |  ~15,000 lines           |
+|  Scheduler Registry (3 schedulers)  |  ~8,000 lines            |
+|  Cloud Providers (3)                 |  ~15,000 lines           |
 |  QuantumLink Framework               |  ~12,000 lines           |
 |  QuantumSlurm Bridge                 |  ~3,000 lines            |
 |  Agent & Control Plane               |  ~10,000 lines           |
@@ -127,9 +127,6 @@ QuantumHPC parses and translates these HPC schedulers:
 | AWS | `pkg/cloud/aws/` |
 | Azure | `pkg/cloud/azure/` |
 | GCP | `pkg/cloud/gcp/` |
-| Oracle | `pkg/cloud/oracle/` |
-| CoreWeave | `pkg/cloud/coreweave/` |
-| Crusoe | `pkg/cloud/crusoe/` |
 
 ### Scheduler Registry
 
