@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev/)
-[![Lines of Code](https://img.shields.io/badge/Lines-127K+-blue)](.)
+[![Lines of Code](https://img.shields.io/badge/Lines-254K+-blue)](.)
 [![Deployment](https://img.shields.io/badge/Deploy-CLI%20%7C%20Controller-green)](.)
 
 ---
@@ -20,7 +20,7 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that lets you 
 | **Zero-YAML Migration** | Your existing HPC scripts work unchanged |
 | **Multi-Scheduler Support** | Kueue, Volcano, QuantumSlurm, Native K8s |
 | **13 Framework Translators** | PyTorch, TensorFlow, Ray, MPI, Spark, Dask, and more |
-| **Multi-Cloud** | AWS, Azure, GCP, Oracle, CoreWeave, Crusoe, Lambda |
+| **Multi-Cloud** | AWS, Azure, GCP, Oracle, CoreWeave, Crusoe |
 | **Topology-Aware Scheduling** | NVLink, NVSwitch, NUMA, RDMA optimization |
 | **Sub-4ms Latency** | World-class scheduling performance |
 
@@ -65,11 +65,12 @@ quantum logs <job-id>
 
 ```
 +---------------------------------------------------------------+
-|              QUANTUMHPC CODEBASE                          |
+|              QUANTUMHPC CODEBASE                              |
 +---------------------------------------------------------------+
-|  Total Go Code:        126,897 lines                         |
+|  Total Go Code:        253,794 lines                          |
 |  Go Files:             261 files                              |
-|  Packages:             60+ packages                           |
+|  Packages:             45+ packages                           |
+|  CLI Commands:         8 entry points                         |
 +---------------------------------------------------------------+
 
 +--------------------------------------+--------------------------+
@@ -77,12 +78,12 @@ quantum logs <job-id>
 +--------------------------------------+--------------------------+
 |  HPC Parsers (Slurm/LSF/PBS/GE)      |  ~4,000 lines            |
 |  Framework Translators (13)          |  ~5,000 lines            |
-|  Scheduler Registry (4 backends)      |  ~8,000 lines            |
-|  Cloud Providers (8)                  |  ~15,000 lines           |
-|  QuantumLink Topology                |  ~2,000 lines            |
-|  QuantumSlurm Bridge                  |  ~3,000 lines            |
+|  Scheduler Registry (4 backends)     |  ~8,000 lines            |
+|  Cloud Providers (6)                 |  ~15,000 lines           |
+|  QuantumLink Framework               |  ~12,000 lines           |
+|  QuantumSlurm Bridge                 |  ~3,000 lines            |
 |  Agent & Control Plane               |  ~10,000 lines           |
-|  Enterprise Features                  |  ~8,000 lines            |
+|  Enterprise Features                 |  ~8,000 lines            |
 +--------------------------------------+--------------------------+
 ```
 
@@ -129,7 +130,6 @@ QuantumHPC parses and translates these HPC schedulers:
 | Oracle | `pkg/cloud/oracle/` |
 | CoreWeave | `pkg/cloud/coreweave/` |
 | Crusoe | `pkg/cloud/crusoe/` |
-| Lambda Labs | `pkg/cloud/lambda/` |
 
 ### Scheduler Registry
 
