@@ -3,6 +3,7 @@ package aws
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -30,7 +31,11 @@ func NewAWSProvider(region string) (*AWSProvider, error) {
 	logger := logrus.New()
 	logger.SetFormatter(&logrus.JSONFormatter{})
 
-	cfg, err := config.LoadDefaultConfig(context.TODO(),
+	// Use a short timeout for config loading to avoid hanging in tests
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	cfg, err := config.LoadDefaultConfig(ctx,
 		config.WithRegion(region),
 	)
 	if err != nil {
@@ -40,8 +45,12 @@ func NewAWSProvider(region string) (*AWSProvider, error) {
 	stsClient := sts.NewFromConfig(cfg)
 
 	// Try to get account ID, but don't fail if we can't
+	// Use a short timeout to avoid hanging when no credentials are available
+	ctx, cancel = context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
 	var accountID string
-	stsOutput, err := stsClient.GetCallerIdentity(context.TODO(), &sts.GetCallerIdentityInput{})
+	stsOutput, err := stsClient.GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 	if err == nil {
 		accountID = aws.ToString(stsOutput.Account)
 	} else {
