@@ -175,8 +175,7 @@ func TestUser_Validate_NoRoles(t *testing.T) {
 	}
 
 	err := user.Validate()
-	assert.Error(t, err)
-	assert.Equal(t, ErrUserHasNoRoles, err)
+	assert.NoError(t, err, "users with no roles should be valid (can get roles via bindings)")
 }
 
 // ============================================================================
@@ -202,8 +201,7 @@ func TestRoleBinding_Validate_NoID(t *testing.T) {
 	}
 
 	err := binding.Validate()
-	assert.Error(t, err)
-	assert.Equal(t, ErrInvalidBindingID, err)
+	assert.NoError(t, err, "bindings with no ID should be valid (ID will be auto-generated)")
 }
 
 func TestRoleBinding_Validate_NoSubject(t *testing.T) {
