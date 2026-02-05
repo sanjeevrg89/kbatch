@@ -5,6 +5,7 @@ package scheduler
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -14,7 +15,6 @@ import (
 	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
 )
 
@@ -167,7 +167,8 @@ func (s *KubernetesScheduler) Status(ctx context.Context, jobID string) (*JobSta
 	// Set timing info
 	status.SubmittedAt = pod.CreationTimestamp.Time
 	if pod.Status.StartTime != nil {
-		status.StartedAt = pod.Status.StartTime
+		t := pod.Status.StartTime.Time
+		status.StartedAt = &t
 	}
 
 	// Set assigned node
@@ -507,4 +508,32 @@ func mapPodPhaseToJobStatus(phase corev1.PodPhase) JobStatusCode {
 	default:
 		return JobStatusUnknown
 	}
+}
+
+// convertToResourceList converts ResourceRequirements to ResourceList
+func convertToResourceList(req *ResourceRequirements) corev1.ResourceList {
+	if req == nil {
+		return nil
+	}
+
+	rl := make(corev1.ResourceList)
+
+	if req.CPU != "" {
+		if qty, err := resource.ParseQuantity(req.CPU); err == nil {
+			rl[corev1.ResourceCPU] = qty
+		}
+	}
+	if req.Memory != "" {
+		if qty, err := resource.ParseQuantity(req.Memory); err == nil {
+			rl[corev1.ResourceMemory] = qty
+		}
+	}
+	if req.GPU != "" {
+		// GPU resource name varies by cloud provider, use common one
+		if qty, err := resource.ParseQuantity(req.GPU); err == nil {
+			rl[corev1.ResourceName("nvidia.com/gpu")] = qty
+		}
+	}
+
+	return rl
 }

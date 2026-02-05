@@ -105,7 +105,7 @@ func (s *KueueScheduler) Submit(ctx context.Context, req *SubmitRequest) (*Submi
 	}
 
 	// Create the actual Pod (or Job/Deployment based on workload type)
-	pod, err := s.createPod(ctx, req)
+	_, err = s.createPod(ctx, req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create pod: %w", err)
 	}
@@ -147,24 +147,29 @@ func (s *KueueScheduler) Status(ctx context.Context, jobID string) (*JobStatus, 
 		return nil, fmt.Errorf("failed to get workload: %w", err)
 	}
 
+	priority := int32(0)
+	if workload.Spec.Priority != nil {
+		priority = *workload.Spec.Priority
+	}
+
 	status := &JobStatus{
 		JobID:     jobID,
 		Name:      workload.Name,
 		Namespace: workload.Namespace,
-		Priority:  workload.Spec.Priority,
+		Priority:  priority,
 	}
 
 	// Map Kueue conditions to job status
 	for _, condition := range workload.Status.Conditions {
 		if condition.Type == kueue.WorkloadAdmitted {
-			if condition.Status == corev1.ConditionTrue {
+			if condition.Status == metav1.ConditionTrue {
 				status.Status = JobStatusRunning
 			} else {
 				status.Status = JobStatusQueued
 			}
 		}
 		if condition.Type == kueue.WorkloadFinished {
-			if condition.Status == corev1.ConditionTrue {
+			if condition.Status == metav1.ConditionTrue {
 				status.Status = JobStatusSucceeded
 			}
 		}
@@ -211,7 +216,7 @@ func (s *KueueScheduler) Update(ctx context.Context, jobID string, req *UpdateRe
 
 	// Update priority if specified
 	if req.Priority != nil {
-		workload.Spec.Priority = *req.Priority
+		workload.Spec.Priority = req.Priority
 	}
 
 	// Update labels if specified
@@ -295,19 +300,19 @@ func (s *KueueScheduler) createWorkload(ctx context.Context, req *SubmitRequest)
 		},
 		Spec: kueue.WorkloadSpec{
 			PodSets: podSets,
-			Priority: req.Priority,
+			Priority: &req.Priority,
 		},
 	}
 
 	// Set queue name if specified
 	if req.Annotations != nil {
 		if queue, ok := req.Annotations["kueue.sigs.k8s.io/queue-name"]; ok {
-			workload.Spec.QueueName = queue
+			workload.Spec.QueueName = kueue.LocalQueueName(queue)
 		} else {
-			workload.Spec.QueueName = s.config.DefaultQueue
+			workload.Spec.QueueName = kueue.LocalQueueName(s.config.DefaultQueue)
 		}
 	} else {
-		workload.Spec.QueueName = s.config.DefaultQueue
+		workload.Spec.QueueName = kueue.LocalQueueName(s.config.DefaultQueue)
 	}
 
 	return workload, nil
@@ -427,7 +432,7 @@ func (s *KueueScheduler) waitForAdmission(ctx context.Context, name, namespace s
 			}
 
 			for _, condition := range workload.Status.Conditions {
-				if condition.Type == kueue.WorkloadAdmitted && condition.Status == corev1.ConditionTrue {
+				if condition.Type == kueue.WorkloadAdmitted && condition.Status == metav1.ConditionTrue {
 					return true, nil
 				}
 			}

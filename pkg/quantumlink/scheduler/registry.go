@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"go.uber.org/zap"
-
-	quantumlinkv1 "github.com/quantum/quantum/pkg/quantumlink/proto/v1"
 )
 
 // Registry manages all registered schedulers
@@ -70,6 +68,7 @@ type SubmitRequest struct {
 	Priority         int32                  `json:"priority"`
 	User             string                 `json:"user"`
 	Group            string                 `json:"group"`
+	WorkingDir       string                 `json:"working_dir,omitempty"`
 
 	// Resource requirements
 	ResourceRequirements *ResourceRequirements `json:"resource_requirements"`

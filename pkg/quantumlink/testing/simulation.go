@@ -13,7 +13,6 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
 
-	quantumlinkv1 "github.com/quantum/quantum/pkg/quantumlink/proto/v1"
 	"github.com/quantum/quantum/pkg/quantumlink/scheduler"
 )
 
@@ -157,7 +156,7 @@ func NewSimulator(config *SimulationConfig, schedulerRegistry *scheduler.Registr
 			SubmitLatency:     NewLatencyHistogram(time.Microsecond, time.Minute, 100),
 			CompletionLatency: NewLatencyHistogram(time.Second, 24*time.Hour, 100),
 			Throughput:        NewThroughputCounter(time.Minute),
-			ErrorCounter:      NewErrorCounter(),
+			ErrorRate:         NewErrorCounter(),
 			StartTime:         time.Now(),
 		},
 	}
@@ -234,7 +233,7 @@ func (s *Simulator) worker(id int) {
 	defer s.wg.Done()
 
 	// Create rate limiter
-	limiter := rate.NewLimiter(rate.Limit(s.config.JobRate/float64(s.config.NumWorkers)), 1)
+	limiter := rate.NewLimiter(rate.Limit(float64(s.config.JobRate)/float64(s.config.NumWorkers)), 1)
 
 	logger := s.logger.With(zap.Int("worker_id", id))
 
@@ -551,7 +550,7 @@ func (g *LargeJobGenerator) Generate(ctx context.Context) (*scheduler.SubmitRequ
 	jobID := fmt.Sprintf("large-job-%d", time.Now().UnixNano())
 
 	gpus := 32 + rand.Intn(224) // 32-256 GPUs
-	nodes := (gpus + g.config.GPUsPerNode - 1) / g.config.GPUsPerNode
+	_ = (gpus + g.config.GPUsPerNode - 1) / g.config.GPUsPerNode // Calculate nodes for topology
 
 	constraints := []scheduler.Constraint{
 		{Type: scheduler.ConstraintTopology, Key: "nvlink", Operator: "Exists"},
@@ -644,7 +643,9 @@ func NewThroughputCounter(window time.Duration) *ThroughputCounter {
 
 func (c *ThroughputCounter) Increment() {
 	second := time.Now().Unix()
-	c.counters[second].Add(1)
+	val := c.counters[second]
+	val.Add(1)
+	c.counters[second] = val
 
 	// Clean old counters
 	c.mu.Lock()
@@ -675,8 +676,13 @@ func NewErrorCounter() *ErrorCounter {
 }
 
 func (e *ErrorCounter) Record(errorType string) {
-	e.total.Add(1)
-	e.errors[errorType].Add(1)
+	total := e.total
+	total.Add(1)
+	e.total = total
+
+	val := e.errors[errorType]
+	val.Add(1)
+	e.errors[errorType] = val
 }
 
 func (e *ErrorCounter) Summary() map[string]int64 {

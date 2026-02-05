@@ -12,12 +12,8 @@ import (
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
-
-	quantumlinkv1 "github.com/quantum/quantum/pkg/quantumlink/proto/v1"
 )
 
 // QuantumSlurmScheduler implements Scheduler interface using full Slurm-on-K8s
@@ -137,6 +133,8 @@ type SlurmJobInfo struct {
 	NumCPUs         int                 `json:"num_cpus"`
 	NumGPUs         int                 `json:"num_gpus"`
 	NumTasks        int                 `json:"num_tasks"`
+	MemoryPerCPU    int                 `json:"memory_per_cpu"`
+	MemoryPerGPU    int                 `json:"memory_per_gpu"`
 	AllocatedNodes  []string            `json:"allocated_nodes"`
 	SubmitTime      time.Time           `json:"submit_time"`
 	StartTime       *time.Time          `json:"start_time,omitempty"`
@@ -346,8 +344,8 @@ func (s *QuantumSlurmScheduler) Status(ctx context.Context, jobID string) (*JobS
 		Priority:         0, // Slurm priority is different
 		User:             jobInfo.User,
 		SubmittedAt:      jobInfo.SubmitTime,
-		StartTime:        jobInfo.StartTime,
-		EndTime:          jobInfo.EndTime,
+		StartedAt:        jobInfo.StartTime,
+		CompletedAt:      jobInfo.EndTime,
 		AssignedNodes:    jobInfo.AllocatedNodes,
 		QueuePosition:    0, // Would need to query Slurm for queue position
 	}
@@ -396,8 +394,8 @@ func (s *QuantumSlurmScheduler) List(ctx context.Context, filter *ListFilter) ([
 			Status:           mapSlurmStateToJobStatus(job.State),
 			User:             job.User,
 			SubmittedAt:      job.SubmitTime,
-			StartTime:        job.StartTime,
-			EndTime:          job.EndTime,
+			StartedAt:        job.StartTime,
+			CompletedAt:      job.EndTime,
 			AssignedNodes:    job.AllocatedNodes,
 		}
 		result = append(result, status)
@@ -624,12 +622,4 @@ func parseCPUCount(cpuStr string) int {
 		return count
 	}
 	return 1
-}
-
-func parseGPUCount(gpuStr string) int {
-	var count int
-	if _, err := fmt.Sscanf(gpuStr, "%d", &count); err == nil {
-		return count
-	}
-	return 0
 }
