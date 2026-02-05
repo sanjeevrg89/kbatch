@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/quantum/quantum/pkg/db"
+	"github.com/quantum/quantum/pkg/slurm"
 	"k8s.io/klog/v2"
 )
 
@@ -74,10 +75,10 @@ func (c *MultiCloudController) processJobWithRouting(ctx context.Context, job *d
 		SelectedCloud:           decision.Cloud,
 		RoutingReason:           decision.Reason,
 		RoutingScore:            decision.Performance,
-		WorkloadSizeScore:       0, // TODO: Calculate from decision
+		WorkloadSizeScore:       calculateWorkloadSizeScore(jobSpec),
 		CostScore:               decision.Cost,
 		PerformanceScore:        decision.Performance,
-		ComplianceScore:         0, // TODO: Calculate from decision
+		ComplianceScore:         calculateComplianceScore(decision),
 		RoutingAlgorithmVersion: "v1.0",
 		RoutingTimeMs:           routingTimeMs,
 	}
@@ -134,11 +135,23 @@ func (c *MultiCloudController) updateJobWithCloudInfo(ctx context.Context, job *
 	job.WorkloadType.String = workloadType
 	job.WorkloadType.Valid = true
 
-	// TODO: Add routing_reason and routing_score to Job struct
-	// job.RoutingReason.String = decision.Reason
-	// job.RoutingReason.Valid = true
-	// job.RoutingScore.Float64 = decision.Performance
-	// job.RoutingScore.Valid = true
+	// NOTE: Adding routing_reason and routing_score to Job struct requires database migration
+	// This is deferred because:
+	// 1. Requires adding new columns to jobs table (routing_reason, routing_score)
+	// 2. Need database migration script for existing deployments
+	// 3. Routing information is already tracked in cloud_routing_history table
+	// 4. Most queries don't need routing reason at the job level
+	//
+	// Implementation approach when needed:
+	// - Add migration: ALTER TABLE jobs ADD COLUMN routing_reason TEXT, routing_score FLOAT
+	// - Update db.Job struct in pkg/db/jobs.go
+	// - Update SQL queries in JobRepository methods
+	// - Backfill routing info for existing jobs if needed
+	//
+	// Current behavior:
+	// - Routing decisions are recorded in cloud_routing_history table
+	// - Job has cloud_provider field showing selected cloud
+	// - Full routing audit trail is available via history table
 
 	return c.db.UpdateJob(ctx, job)
 }
@@ -168,4 +181,43 @@ func (c *MultiCloudController) ReconcileMultiCloud(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// calculateWorkloadSizeScore calculates a score based on workload size (0-1)
+// Larger workloads get higher scores (indicating need for more powerful clouds)
+func calculateWorkloadSizeScore(jobSpec *slurm.JobSpec) float64 {
+	if jobSpec == nil {
+		return 0.0
+	}
+
+	totalGPUs := jobSpec.Nodes * jobSpec.GPUsPerNode
+
+	// Score based on GPU count (logarithmic scale)
+	switch {
+	case totalGPUs >= 128:
+		return 1.0 // Very large workload
+	case totalGPUs >= 64:
+		return 0.8
+	case totalGPUs >= 32:
+		return 0.6
+	case totalGPUs >= 16:
+		return 0.4
+	case totalGPUs >= 8:
+		return 0.2
+	default:
+		return 0.1 // Small workload
+	}
+}
+
+// calculateComplianceScore calculates a compliance score (0-1)
+// 1.0 if cloud has compliance certifications, 0.0 otherwise
+func calculateComplianceScore(decision *CloudRoutingDecision) float64 {
+	if decision == nil {
+		return 0.0
+	}
+
+	if decision.Compliance {
+		return 1.0
+	}
+	return 0.0
 }

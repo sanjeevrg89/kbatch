@@ -36,6 +36,8 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 		workerReplicas = int32(spec.Nodes - 1)
 	}
 
+	fc := GetFrameworkConfig()
+
 	job := &pytorchv1.PyTorchJob{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: "kubeflow.org/v1",
@@ -43,7 +45,7 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default", // TODO: Make configurable
+			Namespace: fc.GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/workload-type":  "pytorch",
@@ -85,8 +87,10 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 
 // createPodTemplate creates a pod template for master or worker
 func createPodTemplate(spec *slurm.JobSpec, isMaster bool) corev1.PodTemplateSpec {
-	// Determine container image (could be auto-detected or from config)
-	image := DefaultPyTorchImage
+	fc := GetFrameworkConfig()
+
+	// Determine container image from framework config
+	image := fc.GetFrameworkImage("pytorch", spec.GPUsPerNode > 0)
 
 	// Build environment variables
 	envVars := buildEnvironmentVariables(spec)
@@ -263,12 +267,21 @@ func buildVolumeMounts(spec *slurm.JobSpec) []corev1.VolumeMount {
 
 // buildVolumes creates volumes for the pod
 func buildVolumes(spec *slurm.JobSpec) []corev1.Volume {
+	fc := GetFrameworkConfig()
+
+	// Parse shared memory size
+	shmSize, err := resource.ParseQuantity(fc.SharedMemorySize)
+	if err != nil {
+		// Fall back to default if parsing fails
+		shmSize = resource.MustParse("64Gi")
+	}
+
 	volumes := []corev1.Volume{
 		{
 			Name: "shared-scratch",
 			VolumeSource: corev1.VolumeSource{
 				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: FSxLustrePVCName,
+					ClaimName: fc.FSxLustrePVCName,
 				},
 			},
 		},
@@ -277,7 +290,7 @@ func buildVolumes(spec *slurm.JobSpec) []corev1.Volume {
 			VolumeSource: corev1.VolumeSource{
 				EmptyDir: &corev1.EmptyDirVolumeSource{
 					Medium:    corev1.StorageMediumMemory,
-					SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI), // 64Gi
+					SizeLimit: resource.NewQuantity(int64(shmSize.Value()), resource.BinarySI),
 				},
 			},
 		},

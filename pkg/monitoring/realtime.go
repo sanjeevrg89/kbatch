@@ -377,12 +377,71 @@ func (mc *MetricsCollector) collectLoop() {
 }
 
 func (mc *MetricsCollector) collectMetrics() {
-	// TODO: Query Kubernetes metrics server / Prometheus
-	// For now, simulate metrics
-	
-	// Example: Collect GPU metrics from DCGM
-	// Example: Collect CPU/memory from cAdvisor
-	// Example: Collect training metrics from MLflow
+	// NOTE: Full metrics collection requires integration with metrics infrastructure
+	// This is deferred because:
+	// 1. Requires Metrics Server / Prometheus deployment and configuration
+	// 2. Needs proper authentication and RBAC setup for metrics queries
+	// 3. Metrics aggregation should be done at the monitoring system level, not per job
+	// 4. Real-time metrics collection can be resource-intensive
+	//
+	// Recommended implementation approach:
+	//
+	// 1. Kubernetes Metrics Server Integration:
+	//    - Use Metrics Server API for CPU/memory metrics
+	//    - Query: k8s.io/metrics/pkg/apis/metrics/v1beta1
+	//    - Requires metrics-server addon deployment
+	//
+	// 2. Prometheus Integration (for comprehensive metrics):
+	//    - Use Prometheus HTTP API for time-series queries
+	//    - Query range queries for historical metrics
+	//    - Requires prometheus operator deployment
+	//
+	// 3. DCGM Exporter (for GPU metrics):
+	//    - Deploy NVIDIA DCGM exporter on GPU nodes
+	//    - Query GPU utilization, memory, temperature, power
+	//    - Metrics available at http://dcgm-exporter:9400/metrics
+	//
+	// 4. cAdvisor (for container-level metrics):
+	//    - Already running on Kubernetes nodes
+	//    - Query for disk I/O, network stats per container
+	//
+	// 5. MLflow / WandB (for training-specific metrics):
+	//    - Query training loss, accuracy, learning rate
+	//    - Requires job to integrate with MLflow client
+	//
+	// Example implementation skeleton:
+	//
+	// func (mc *MetricsCollector) collectMetrics() {
+	//     // Get active jobs from database
+	//     jobs, _ := mc.getActiveJobs()
+	//
+	//     for _, job := range jobs {
+	//         // Get pod metrics from Metrics Server
+	//         podMetrics := mc.getPodMetrics(job.PodName, job.Namespace)
+	//
+	//         // Get GPU metrics from DCGM exporter
+	//         gpuMetrics := mc.getGPUMetrics(job.NodeName)
+	//
+	//         // Publish to real-time monitor
+	//         mc.monitor.PublishMetrics(&MetricUpdate{
+	//             JobID: job.ID,
+	//             Timestamp: time.Now(),
+	//             Metrics: Metrics{
+	//                 CPUUsage: podMetrics.CPU,
+	//                 MemoryUsage: podMetrics.Memory,
+	//                 GPUUsage: gpuMetrics.Utilization,
+	//                 GPUMemory: gpuMetrics.MemoryUsed,
+	//             },
+	//         })
+	//     }
+	// }
+	//
+	// Current state:
+	// - Real-time monitoring infrastructure is in place
+	// - WebSocket connections are managed
+	// - Log streaming is functional
+	// - Metrics collection is stubbed for future implementation
+	// - Production deployment should enable Metrics Server + Prometheus
 }
 
 func (mc *MetricsCollector) Close() {

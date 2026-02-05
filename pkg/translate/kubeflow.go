@@ -36,7 +36,7 @@ func SlurmToTensorFlowJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	job := &tfjobv1.TFJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default",
+			Namespace: GetFrameworkConfig().GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/cost-center":    spec.Account,
@@ -93,7 +93,7 @@ func SlurmToJAXJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	job := &tfjobv1.JAXJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default",
+			Namespace: GetFrameworkConfig().GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/cost-center":    spec.Account,
@@ -141,7 +141,7 @@ func SlurmToXGBoostJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	job := &tfjobv1.XGBoostJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default",
+			Namespace: GetFrameworkConfig().GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/cost-center":    spec.Account,
@@ -185,7 +185,7 @@ func SlurmToMPIJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	job := &tfjobv1.MPIJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default",
+			Namespace: GetFrameworkConfig().GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/cost-center":    spec.Account,
@@ -341,6 +341,15 @@ func buildMPIEnvironment(spec *slurm.JobSpec) []corev1.EnvVar {
 }
 
 func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, resources corev1.ResourceList, framework string) corev1.PodTemplateSpec {
+	fc := GetFrameworkConfig()
+
+	// Parse shared memory size
+	shmSize, err := resource.ParseQuantity(fc.SharedMemorySize)
+	if err != nil {
+		// Fall back to default if parsing fails
+		shmSize = resource.MustParse("64Gi")
+	}
+
 	return corev1.PodTemplateSpec{
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{
@@ -371,7 +380,7 @@ func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, res
 					Name: "shared-scratch",
 					VolumeSource: corev1.VolumeSource{
 						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "fsx-lustre-claim",
+							ClaimName: fc.FSxLustrePVCName,
 						},
 					},
 				},
@@ -380,7 +389,7 @@ func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, res
 					VolumeSource: corev1.VolumeSource{
 						EmptyDir: &corev1.EmptyDirVolumeSource{
 							Medium:    corev1.StorageMediumMemory,
-							SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI),
+							SizeLimit: resource.NewQuantity(int64(shmSize.Value()), resource.BinarySI),
 						},
 					},
 				},
@@ -392,33 +401,7 @@ func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, res
 }
 
 func getFrameworkImage(framework string, gpu bool) string {
-	// Default images - TODO: make configurable
-	images := map[string]map[bool]string{
-		"tensorflow": {
-			true:  "tensorflow/tensorflow:2.15.0-gpu",
-			false: "tensorflow/tensorflow:2.15.0",
-		},
-		"jax": {
-			true:  "ghcr.io/google/jax:latest-gpu",
-			false: "ghcr.io/google/jax:latest",
-		},
-		"xgboost": {
-			true:  "dmlc/xgboost:latest-gpu",
-			false: "dmlc/xgboost:latest",
-		},
-		"mpi": {
-			true:  "mpioperator/mpi-pi:latest-gpu",
-			false: "mpioperator/mpi-pi:latest",
-		},
-	}
-
-	if fwImages, ok := images[framework]; ok {
-		return fwImages[gpu]
-	}
-
-	// Fallback
-	if gpu {
-		return "nvidia/cuda:12.2.0-runtime-ubuntu22.04"
-	}
-	return "ubuntu:22.04"
+	// Use framework config for image selection
+	fc := GetFrameworkConfig()
+	return fc.GetFrameworkImage(framework, gpu)
 }

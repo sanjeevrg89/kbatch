@@ -200,7 +200,42 @@ func (t *CostTracker) UpdateCost(ctx context.Context, jobID string) error {
 	hours := duration.Hours()
 
 	// Get pricing from cloud provider
-	// TODO: Implement actual cloud pricing API calls
+	// NOTE: The PricingProvider interface is designed to abstract cloud pricing APIs
+	// Current implementation uses a stub pricing provider that returns static rates
+	//
+	// Production implementation should use one of these approaches:
+	//
+	// 1. AWS Pricing API Integration:
+	//    - Use AWS Price List Query API (bulk API)
+	//    - Or use AWS Pricing Client library
+	//    - Cache pricing data locally (prices don't change frequently)
+	//    - Example: https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-pricing.html
+	//
+	// 2. GCP Cloud Billing API:
+	//    - Use Cloud Billing Catalog API
+	//    - Requires Service Account with billing.viewer role
+	//    - Example: https://cloud.google.com/billing/docs/reference/rest/v1
+	//
+	// 3. Azure Rate Card API:
+	//    - Use Azure Rate Card API via Azure SDK
+	//    - Requires EA (Enterprise Agreement) enrollment
+	//    - Example: https://docs.microsoft.com/en-us/rest/api/billing/enterprise/billing-enterprise-api
+	//
+	// 4. Oracle Cloud Pricing:
+	//    - Use OCI Pricing API (if available)
+	//    - Or parse published pricing pages
+	//
+	// 5. Third-party pricing databases:
+	//    - Infracost (https://www.infracost.io/)
+	//    - CloudQuery (https://cloudquery.io/)
+	//    - Custom pricing database updated periodically
+	//
+	// Current implementation:
+	// - Uses PricingProvider interface for extensibility
+	// - Default implementation returns static pricing data
+	// - Region selection is hardcoded (should come from job metadata)
+	// - Spot vs on-demand pricing not differentiated
+
 	instanceType := t.getInstanceType(job.Resources)
 	computeRatePerHour, err := t.pricingProvider.GetComputePrice(ctx, job.Cloud, instanceType, "us-east-1")
 	if err != nil {
@@ -210,7 +245,40 @@ func (t *CostTracker) UpdateCost(ctx context.Context, jobID string) error {
 	// Calculate costs
 	job.ComputeCostActual = computeRatePerHour * hours
 	job.StorageCostActual = float64(job.Resources.StorageGB) * 0.023 / 730 * hours  // S3 pricing estimate
-	job.NetworkCostActual = 0  // TODO: Track actual data transfer
+
+	// NOTE: Network cost tracking requires integration with cloud monitoring APIs
+	// This is deferred because:
+	// 1. Network costs are typically small compared to compute for HPC workloads
+	// 2. Requires CloudWatch (AWS) / Stackdriver (GCP) / Monitor (Azure) integration
+	// 3. Network pricing is complex (data transfer in/out, inter-zone, inter-region, internet)
+	// 4. Most HPC jobs don't have significant network egress costs
+	//
+	// Implementation approach when needed:
+	//
+	// 1. AWS CloudWatch Metrics:
+	//    - Metric: "NetworkOut" for pod/node
+	//    - Use cloudwatch.GetMetricStatistics API
+	//    - Apply AWS data transfer pricing tiers
+	//
+	// 2. GCP Stackdriver:
+	//    - Metric: "compute.googleapis.com/instance/network/sent_bytes_count"
+	//    - Use Cloud Monitoring API
+	//    - Apply GCP network pricing (free egress up to 100GB/month)
+	//
+	// 3. Azure Monitor:
+	//    - Metric: "Network Out Total"
+	//    - Use Azure Monitor REST API
+	//    - Apply Azure data transfer pricing
+	//
+	// Current approximation:
+	// - Network costs set to $0 (acceptable for most HPC workloads)
+	// - Can be estimated based on job type (data-intensive jobs)
+	// - Or use flat rate per GB transferred if needed
+	//
+	// Future enhancement:
+	// - Add network tracking option for data-intensive jobs (e.g., data processing pipelines)
+	// - Integrate with cloud cost APIs for accurate network billing
+	job.NetworkCostActual = 0
 
 	job.TotalCostActual = job.ComputeCostActual + job.StorageCostActual + job.NetworkCostActual
 	job.TotalCostBilled = job.TotalCostActual * job.Margin

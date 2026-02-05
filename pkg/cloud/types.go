@@ -2,6 +2,7 @@ package cloud
 
 import (
 	"context"
+	"fmt"
 )
 
 // CloudProvider represents the cloud platform
@@ -163,12 +164,53 @@ type FilestoreConfig struct {
 
 // ClusterStatus represents the current state of a cluster
 type ClusterStatus struct {
-	Phase       string `json:"phase"` // Creating, Active, Deleting, Failed
-	Ready       bool   `json:"ready"`
-	Endpoint    string `json:"endpoint,omitempty"`
-	KubeConfig  string `json:"kubeConfig,omitempty"`
-	NodeCount   int    `json:"nodeCount"`
-	ErrorMessage string `json:"errorMessage,omitempty"`
+	Phase             string `json:"phase"` // Creating, Active, Deleting, Failed
+	Ready             bool   `json:"ready"`
+	Endpoint          string `json:"endpoint,omitempty"`
+	KubeConfig        string `json:"kubeConfig,omitempty"`
+	NodeCount         int    `json:"nodeCount"`
+	ErrorMessage      string `json:"errorMessage,omitempty"`
+	KubernetesVersion string `json:"kubernetesVersion,omitempty"`
+	PlatformVersion   string `json:"platformVersion,omitempty"`
+	CreatedAt         string `json:"createdAt,omitempty"`
+}
+
+// DeprecatedError is returned when a method is deprecated
+type DeprecatedError struct {
+	Method        string
+	Message       string
+	Documentation string
+}
+
+func (e *DeprecatedError) Error() string {
+	if e.Documentation != "" {
+		return fmt.Sprintf("%s is deprecated: %s\nSee: %s", e.Method, e.Message, e.Documentation)
+	}
+	return fmt.Sprintf("%s is deprecated: %s", e.Method, e.Message)
+}
+
+// ClusterNotFoundError is returned when a cluster doesn't exist
+type ClusterNotFoundError struct {
+	ClusterName string
+	Provider    CloudProvider
+	Region      string
+}
+
+func (e *ClusterNotFoundError) Error() string {
+	return fmt.Sprintf("cluster '%s' not found in %s region %s", e.ClusterName, e.Provider, e.Region)
+}
+
+// NotImplementedError is returned when a feature is not yet implemented
+type NotImplementedError struct {
+	Method  string
+	Message string
+}
+
+func (e *NotImplementedError) Error() string {
+	if e.Message != "" {
+		return fmt.Sprintf("%s: %s", e.Method, e.Message)
+	}
+	return fmt.Sprintf("%s is not implemented", e.Method)
 }
 
 // ClusterProvider is the interface for cloud-specific cluster operations

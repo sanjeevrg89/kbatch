@@ -13,6 +13,8 @@ import (
 
 // SlurmToRayJob converts a Slurm JobSpec to a KubeRay RayJob
 func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtime.Object, error) {
+	fc := GetFrameworkConfig()
+
 	// Calculate Ray cluster size
 	workerGroupReplicas := int32(0)
 	if spec.Nodes > 1 {
@@ -25,10 +27,13 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 	// Environment variables for Ray
 	envVars := buildRayEnvironment(spec, workloadType)
 
+	// Get Ray image from framework config
+	rayImage := fc.GetRayImage(spec.GPUsPerNode > 0)
+
 	job := &rayv1.RayJob{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default",
+			Namespace: fc.GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/cost-center":    spec.Account,
@@ -54,7 +59,7 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 							Containers: []corev1.Container{
 								{
 									Name:    "ray-head",
-									Image:   getRayImage(spec),
+									Image:   rayImage,
 									Command: []string{"/bin/bash", "-c"},
 									Args:    []string{spec.Script},
 									Resources: corev1.ResourceRequirements{
@@ -93,7 +98,7 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 								Containers: []corev1.Container{
 									{
 										Name:  "ray-worker",
-										Image: getRayImage(spec),
+										Image: rayImage,
 										Resources: corev1.ResourceRequirements{
 											Requests: resources,
 											Limits:   resources,
@@ -118,9 +123,9 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 					},
 				},
 			},
-			Entrypoint: spec.Script,
-			ShutdownAfterJobFinishes: true,
-			TTLSecondsAfterFinished:  86400, // 24 hours
+			Entrypoint:                  spec.Script,
+			ShutdownAfterJobFinishes:   fc.RayJobShutdownAfterJobFinishes,
+			TTLSecondsAfterFinished:    fc.RayJobTTLSecondsAfterFinished,
 		},
 	}
 
@@ -129,6 +134,8 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 
 // SlurmToRayService converts a Slurm JobSpec to a KubeRay RayService (for Ray Serve)
 func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
+	fc := GetFrameworkConfig()
+
 	// For Ray Serve, we typically want a long-running service
 	workerGroupReplicas := int32(spec.Nodes - 1)
 	if workerGroupReplicas < 1 {
@@ -138,10 +145,13 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 	resources := buildRayResources(spec)
 	envVars := buildRayEnvironment(spec, slurm.WorkloadTypeRayServe)
 
+	// Get Ray image from framework config
+	rayImage := fc.GetRayImage(spec.GPUsPerNode > 0)
+
 	service := &rayv1.RayService{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default",
+			Namespace: fc.GetNamespace(),
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"quantum.io/cost-center":    spec.Account,
@@ -169,7 +179,7 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 							Containers: []corev1.Container{
 								{
 									Name:  "ray-head",
-									Image: getRayImage(spec),
+									Image: rayImage,
 									Ports: []corev1.ContainerPort{
 										{
 											Name:          "client",
@@ -216,7 +226,7 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 								Containers: []corev1.Container{
 									{
 										Name:  "ray-worker",
-										Image: getRayImage(spec),
+										Image: rayImage,
 										Resources: corev1.ResourceRequirements{
 											Requests: resources,
 											Limits:   resources,
@@ -301,12 +311,21 @@ func buildRayEnvironment(spec *slurm.JobSpec, workloadType slurm.WorkloadType) [
 }
 
 func buildRayVolumes() []corev1.Volume {
+	fc := GetFrameworkConfig()
+
+	// Parse shared memory size
+	shmSize, err := resource.ParseQuantity(fc.SharedMemorySize)
+	if err != nil {
+		// Fall back to default if parsing fails
+		shmSize = resource.MustParse("64Gi")
+	}
+
 	return []corev1.Volume{
 		{
 			Name: "shared-scratch",
 			VolumeSource: corev1.VolumeSource{
 				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: "fsx-lustre-claim",
+					ClaimName: fc.FSxLustrePVCName,
 				},
 			},
 		},
@@ -315,18 +334,9 @@ func buildRayVolumes() []corev1.Volume {
 			VolumeSource: corev1.VolumeSource{
 				EmptyDir: &corev1.EmptyDirVolumeSource{
 					Medium:    corev1.StorageMediumMemory,
-					SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI), // 64Gi
+					SizeLimit: resource.NewQuantity(int64(shmSize.Value()), resource.BinarySI),
 				},
 			},
 		},
 	}
-}
-
-func getRayImage(spec *slurm.JobSpec) string {
-	// Default to Ray 2.9.0 with GPU support
-	// TODO: Make this configurable via environment or spec
-	if spec.GPUsPerNode > 0 {
-		return "rayproject/ray:2.9.0-gpu"
-	}
-	return "rayproject/ray:2.9.0"
 }
