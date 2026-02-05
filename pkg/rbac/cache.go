@@ -149,49 +149,52 @@ func (c *PermissionCache) Set(req *AuthorizationRequest, result *AuthorizationRe
 
 // InvalidateUser removes all cache entries for a specific user
 func (c *PermissionCache) InvalidateUser(userID string) {
+	removed := int64(0)
 	for _, shard := range c.shards {
 		shard.Lock()
 		for key := range shard.data {
 			if c.keyBelongsToUser(key, userID) {
 				delete(shard.data, key)
+				removed++
 			}
 		}
 		shard.Unlock()
 	}
-
-	atomic.StoreInt64(&c.stats.Size, int64(c.totalSize()))
+	atomic.AddInt64(&c.stats.Size, -removed)
 }
 
 // InvalidateRole removes all cache entries that involve a specific role
 func (c *PermissionCache) InvalidateRole(roleName string) {
 	// This is expensive - we need to scan all entries
 	// In practice, you might want to track which roles are in which cache entries
+	removed := int64(0)
 	for _, shard := range c.shards {
 		shard.Lock()
 		for key, entry := range shard.data {
 			if c.entryUsesRole(entry, roleName) {
 				delete(shard.data, key)
+				removed++
 			}
 		}
 		shard.Unlock()
 	}
-
-	atomic.StoreInt64(&c.stats.Size, int64(c.totalSize()))
+	atomic.AddInt64(&c.stats.Size, -removed)
 }
 
 // InvalidateResource removes all cache entries for a specific resource
 func (c *PermissionCache) InvalidateResource(resource Resource) {
+	removed := int64(0)
 	for _, shard := range c.shards {
 		shard.Lock()
 		for key := range shard.data {
 			if c.keyHasResource(key, string(resource)) {
 				delete(shard.data, key)
+				removed++
 			}
 		}
 		shard.Unlock()
 	}
-
-	atomic.StoreInt64(&c.stats.Size, int64(c.totalSize()))
+	atomic.AddInt64(&c.stats.Size, -removed)
 }
 
 // Clear removes all entries from the cache
@@ -229,15 +232,17 @@ func (c *PermissionCache) Stats() *CacheStats {
 // Stop stops the cleanup goroutine
 func (c *PermissionCache) Stop() {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 
 	select {
 	case <-c.stopChan:
 		// Already closed
+		c.mu.Unlock()
 		return
 	default:
 		close(c.stopChan)
 	}
+	c.mu.Unlock()
+
 	c.wg.Wait()
 }
 
@@ -373,7 +378,7 @@ func (c *PermissionCache) cleanup() {
 
 	if evicted > 0 {
 		atomic.AddInt64(&c.stats.Evictions, evicted)
-		atomic.StoreInt64(&c.stats.Size, int64(c.totalSize()))
+		atomic.AddInt64(&c.stats.Size, -evicted)
 	}
 }
 

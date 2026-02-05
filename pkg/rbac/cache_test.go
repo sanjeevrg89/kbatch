@@ -23,7 +23,6 @@ func TestNewPermissionCache(t *testing.T) {
 	cache := newTestCache(t)
 
 	assert.NotNil(t, cache)
-	assert.NotNil(t, cache.data)
 	assert.NotNil(t, cache.stopChan)
 	assert.NotNil(t, cache.shards)
 	assert.Equal(t, defaultShards, len(cache.shards))
