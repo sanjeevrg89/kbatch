@@ -270,7 +270,17 @@ func (al *DefaultAuditLogger) Flush() error {
 
 // Close closes the audit logger
 func (al *DefaultAuditLogger) Close() error {
-	close(al.stopChan)
+	al.mu.Lock()
+	defer al.mu.Unlock()
+
+	select {
+	case <-al.stopChan:
+		// Already closed
+		return nil
+	default:
+		close(al.stopChan)
+	}
+
 	al.wg.Wait()
 
 	if al.file != nil {

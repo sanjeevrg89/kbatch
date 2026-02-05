@@ -11,8 +11,16 @@ import (
 // PERMISSION CACHE TESTS
 // ============================================================================
 
-func TestNewPermissionCache(t *testing.T) {
+// newTestCache creates a cache with automatic cleanup
+func newTestCache(t *testing.T) *PermissionCache {
+	t.Helper()
 	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	t.Cleanup(cache.Stop)
+	return cache
+}
+
+func TestNewPermissionCache(t *testing.T) {
+	cache := newTestCache(t)
 
 	assert.NotNil(t, cache)
 	assert.NotNil(t, cache.data)
@@ -22,7 +30,7 @@ func TestNewPermissionCache(t *testing.T) {
 }
 
 func TestPermissionCache_SetAndGet(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -58,7 +66,7 @@ func TestPermissionCache_SetAndGet(t *testing.T) {
 }
 
 func TestPermissionCache_Get_Miss(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -81,6 +89,7 @@ func TestPermissionCache_Get_Miss(t *testing.T) {
 
 func TestPermissionCache_Expiration(t *testing.T) {
 	cache := NewPermissionCache(100*time.Millisecond, 10*time.Minute)
+	t.Cleanup(cache.Stop)
 
 	user := &User{
 		ID:       "user-1",
@@ -115,7 +124,7 @@ func TestPermissionCache_Expiration(t *testing.T) {
 }
 
 func TestPermissionCache_InvalidateUser(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user1 := &User{
 		ID:       "user-1",
@@ -167,7 +176,7 @@ func TestPermissionCache_InvalidateUser(t *testing.T) {
 }
 
 func TestPermissionCache_InvalidateResource(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -213,7 +222,7 @@ func TestPermissionCache_InvalidateResource(t *testing.T) {
 }
 
 func TestPermissionCache_Clear(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -245,7 +254,7 @@ func TestPermissionCache_Clear(t *testing.T) {
 }
 
 func TestPermissionCache_Stats(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -290,7 +299,7 @@ func TestPermissionCache_Stats(t *testing.T) {
 }
 
 func TestPermissionCache_Stop(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	// Should not panic
 	assert.NotPanics(t, func() {
@@ -299,7 +308,7 @@ func TestPermissionCache_Stop(t *testing.T) {
 }
 
 func TestPermissionCache_Sharding(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	// Add many entries
 	for i := 0; i < 1000; i++ {
@@ -330,7 +339,7 @@ func TestPermissionCache_Sharding(t *testing.T) {
 
 func TestPermissionCache_Eviction(t *testing.T) {
 	// Create cache with small shard size
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -362,7 +371,7 @@ func TestPermissionCache_Eviction(t *testing.T) {
 }
 
 func TestPermissionCache_NilRequest(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	// Should not panic
 	assert.NotPanics(t, func() {
@@ -376,7 +385,7 @@ func TestPermissionCache_NilRequest(t *testing.T) {
 }
 
 func TestPermissionCache_NilUserInRequest(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	req := &AuthorizationRequest{
 		User:     nil, // Nil user
@@ -393,7 +402,7 @@ func TestPermissionCache_NilUserInRequest(t *testing.T) {
 // ============================================================================
 
 func TestCacheKey(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -421,7 +430,7 @@ func TestCacheKey(t *testing.T) {
 }
 
 func TestCacheKey_SameRequest_SameKey(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -454,7 +463,7 @@ func TestCacheKey_SameRequest_SameKey(t *testing.T) {
 }
 
 func TestCacheKey_DifferentRequest_DifferentKey(t *testing.T) {
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 
 	user := &User{
 		ID:       "user-1",
@@ -490,7 +499,7 @@ func TestDistributedPermissionCache(t *testing.T) {
 	// This is a placeholder for testing distributed cache functionality
 	// In a real implementation, you would mock the DistributedCacheInterface
 
-	cache := NewPermissionCache(5*time.Minute, 10*time.Minute)
+	cache := newTestCache(t)
 	assert.NotNil(t, cache)
 
 	// Test that basic cache operations work
