@@ -113,13 +113,13 @@ func TestAzureProvider_GetClusterStatus(t *testing.T) {
 	notImplErr, ok := err.(*cloud.NotImplementedError)
 	assert.True(t, ok, "Error should be NotImplementedError")
 	assert.Equal(t, "AzureProvider.GetClusterStatus", notImplErr.Method)
-	assert.Contains(t, notImplErr.Message, "resource group")
+	assert.Contains(t, notImplErr.Message, "Resource group")
 
 	// Status should still be returned with error info
 	assert.NotNil(t, status)
 	assert.Equal(t, "Unknown", status.Phase)
 	assert.False(t, status.Ready)
-	assert.Contains(t, status.ErrorMessage, "resource group")
+	assert.Contains(t, status.ErrorMessage, "Resource group")
 }
 
 func TestAzureProvider_GetKubeConfig(t *testing.T) {
