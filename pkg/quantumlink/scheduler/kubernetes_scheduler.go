@@ -1,5 +1,12 @@
 // Package scheduler provides Native Kubernetes scheduler implementation
-// Uses K8s 1.35+ native gang scheduling with PodGroup/Coscheduling
+//
+// GANG SCHEDULING OPTIONS:
+// 1. Volcano scheduler - Production-ready gang scheduling today
+// 2. K8s 1.35+ native gang scheduling (alpha) - PodGroup/Coscheduling API
+//
+// This implementation supports the K8s 1.35+ native API when available,
+// but for production gang scheduling, deploy Volcano scheduler and
+// set schedulerName: volcano
 package scheduler
 
 import (
@@ -31,8 +38,9 @@ type KubernetesConfig struct {
 	// Pod management
 	DefaultNamespace        string `json:"default_namespace" default:"default"`
 
-	// Gang scheduling (K8s 1.35+)
-	EnableGangScheduling    bool   `json:"enable_gang_scheduling" default:"true"`
+	// Gang scheduling (requires Volcano or K8s 1.35+)
+	// For production: deploy Volcano and use schedulerName: volcano
+	EnableGangScheduling    bool   `json:"enable_gang_scheduling" default:"false"`
 	PodGroupNamespace       string `json:"pod_group_namespace" default:"kube-system"`
 
 	// Priority classes
@@ -326,9 +334,26 @@ func (s *KubernetesScheduler) ensurePriorityClassWithPriority(ctx context.Contex
 }
 
 // requiresGangScheduling determines if a job requires gang scheduling
+// Note: For production gang scheduling, use Volcano scheduler instead
 func (s *KubernetesScheduler) requiresGangScheduling(req *SubmitRequest) bool {
-	// Jobs with multiple containers or specific constraints might need gang scheduling
-	return len(req.PodTemplate.Containers) > 1 || req.ResourceRequirements.GPU != ""
+	// Gang scheduling needed for distributed training (multiple pods), MPI jobs
+	// or any workload requiring all pods to start simultaneously
+	if len(req.PodTemplate.Containers) > 1 {
+		return true
+	}
+
+	// Check for gang scheduling annotation
+	if req.Annotations != nil {
+		if val, ok := req.Annotations["quantumhpc/gang-scheduling"]; ok && val == "true" {
+			return true
+		}
+		// Volcano scheduler request
+		if _, ok := req.Annotations["scheduling.k8s.io/group-name"]; ok {
+			return true
+		}
+	}
+
+	return false
 }
 
 // createPodGroup creates a PodGroup for gang scheduling

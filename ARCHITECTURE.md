@@ -68,12 +68,13 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
                               ↓
 ┌─────────────────────────────────────────────────────────────────┐
 │               QUANTUMLINK SCHEDULER REGISTRY                    │
-│  Intelligent routing based on job size & requirements           │
+│  Intelligent routing based on job type & requirements          │
 │  ┌────────────────────────────────────────────────┐            │
-│  │  Job Size Analysis:                            │            │
-│  │  • Batch/Training/Inference → Kubernetes Native  │            │
-│  │  • Multi-cluster/Fair Sharing → Kueue           │            │
-│  │  • HPC/Simulations/Genomics → QuantumSlurm      │            │
+│  │  Job Type Analysis:                            │            │
+│  │  • Gang Scheduling → Volcano (production-ready) │            │
+│  │  • Multi-cluster/Fair Sharing → Kueue          │            │
+│  │  • Batch/Training/Inference → Kubernetes Native │            │
+│  │  • HPC/Simulations/Genomics → QuantumSlurm     │            │
 │  └────────────────────────────────────────────────┘            │
 └─────────────────────────────────────────────────────────────────┘
                               ↓
@@ -130,12 +131,13 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that enables r
 | Elastic | `pkg/translate/elastic.go` | `elastic train` |
 | Inference | `pkg/translate/inference.go` | custom |
 
-### 4. Scheduler Backends (3)
+### 4. Scheduler Backends (4)
 
 | Scheduler | Use Case | Location |
 |-----------|----------|----------|
-| **Kubernetes Native** | Batch, Training, Inference workloads | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
+| **Volcano** | Gang scheduling (production-ready) | `pkg/quantumlink/scheduler/volcano_scheduler.go` |
 | **Kueue** | Multi-tenant, multi-cluster with fair sharing | `pkg/quantumlink/scheduler/kueue_scheduler.go` |
+| **Kubernetes Native** | Batch, Training, Inference workloads | `pkg/quantumlink/scheduler/kubernetes_scheduler.go` |
 | **QuantumSlurm** | HPC, Simulations, Genomics, Large-scale MPI | `pkg/quantumlink/scheduler/quantumslurm_scheduler.go` |
 
 ### 5. Cloud Providers (3)

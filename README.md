@@ -18,7 +18,7 @@ QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that lets you 
 | Feature | Description |
 |---------|-------------|
 | **Zero-YAML Migration** | Your existing HPC scripts work unchanged |
-| **Multi-Scheduler Support** | Kueue, QuantumSlurm, Native K8s |
+| **Multi-Scheduler Support** | Volcano, Kueue, QuantumSlurm, Native K8s |
 | **13 Framework Translators** | PyTorch, TensorFlow, Ray, MPI, Spark, Dask, and more |
 | **Multi-Cloud** | AWS, Azure, GCP |
 | **HPC-Optimized Scheduling** | NVLink, NVSwitch, NUMA, RDMA, Slurm compatibility |
@@ -134,11 +134,12 @@ The `pkg/orchestration/scheduler_registry.go` intelligently routes jobs:
 
 | Scheduler | Best For | Key Features |
 |-----------|----------|--------------|
-| **Kubernetes Native** | Batch, Training, Inference | Karpenter auto-scaling; Use Volcano for gang scheduling today; K8s 1.35+ adds native gang scheduling (alpha) |
+| **Volcano** | Gang scheduling (distributed training, MPI) | Production-ready gang scheduling, fair sharing, task topology |
 | **Kueue** | Multi-tenant, multi-cluster | MultiKueue (cross-cluster), Fair Sharing, Priority/Preemption, Quota Management |
+| **Kubernetes Native** | Batch, Training, Inference | Karpenter auto-scaling; simple scheduling |
 | **QuantumSlurm** | Large-scale training, HPC, Simulations, Genomics | High-throughput batch (μs decisions), MPI/tightly-coupled jobs, Efficient resource packing |
 
-**Note:** All schedulers can handle 1-N GPUs. The routing decision is based on job type and requirements (batch vs MPI vs multi-cluster), not arbitrary GPU limits. |
+**Note:** All schedulers can handle 1-N GPUs. The routing decision is based on job type and requirements (gang scheduling vs multi-cluster vs HPC/MPI), not arbitrary GPU limits. |
 
 ---
 
