@@ -21,8 +21,7 @@ func newTestAuthorizer(t *testing.T) *Authorizer {
 }
 
 func TestNewAuthorizer(t *testing.T) {
-	config := DefaultAuthorizerConfig()
-	auth := NewAuthorizer(config)
+	auth := newTestAuthorizer(t)
 
 	assert.NotNil(t, auth)
 	assert.NotNil(t, auth.cache)
