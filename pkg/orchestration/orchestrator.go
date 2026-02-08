@@ -429,9 +429,10 @@ func (o *Orchestrator) selectAccelerator(spec *slurm.JobSpec, workloadType slurm
 		accelType, count, err := cloud.ParseSlurmGRES(spec.GRES)
 		if err == nil {
 			decision.Accelerator = accelType
-			decision.AcceleratorCount = count
+			// GRES count is per-node, so multiply by number of nodes
+			decision.AcceleratorCount = count * spec.Nodes
 			decision.K8sResourceName = cloud.GetK8sResourceName(accelType)
-			decision.AcceleratorReason = fmt.Sprintf("Parsed from GRES: %s", spec.GRES)
+			decision.AcceleratorReason = fmt.Sprintf("Parsed from GRES: %s (%d per node × %d nodes)", spec.GRES, count, spec.Nodes)
 			return
 		}
 	}

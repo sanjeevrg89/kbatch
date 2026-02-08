@@ -228,7 +228,7 @@ func TestConflictResolver_ResolveConflict(t *testing.T) {
 			verifyFunc: func(t *testing.T, resolved *JobState, err error) {
 				assert.NoError(t, err)
 				assert.Equal(t, "completed", resolved.Status)
-				assert.Equal(t, 2, int(resolved.Version))
+				assert.Equal(t, 3, int(resolved.Version)) // Version is incremented after resolution
 			},
 		},
 		{

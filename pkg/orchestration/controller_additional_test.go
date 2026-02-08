@@ -22,9 +22,9 @@ func TestController_ParseJobScript_Additional(t *testing.T) {
 			expectError: false, // parseJobScript constructs JobSpec from metadata when no script
 		},
 		{
-			name: "minimal valid script",
-			script: "#!/bin/bash\necho 'hello'",
-			expectError: false,
+			name:        "script path that doesn't exist",
+			script:      "/nonexistent/path/to/script.sh",
+			expectError: true, // Should error when script file doesn't exist
 		},
 	}
 
