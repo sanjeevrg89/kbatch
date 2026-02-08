@@ -106,11 +106,11 @@ type CustomResource struct {
 // InstanceConfig defines service instance configuration.
 type InstanceConfig struct {
 	// MinInstances is minimum number of instances
-	MinInstances int `xml:"min,omitempty"`
+	MinInstances int `xml:"min,attr,omitempty"`
 	// MaxInstances is maximum number of instances
-	MaxInstances int `xml:"max,omitempty"`
+	MaxInstances int `xml:"max,attr,omitempty"`
 	// InitialInstances is starting number of instances
-	InitialInstances int `xml:"initial,omitempty"`
+	InitialInstances int `xml:"initial,attr,omitempty"`
 	// ScalingPolicy defines auto-scaling behavior
 	ScalingPolicy ScalingPolicy `xml:"scalingPolicy"`
 }
@@ -208,11 +208,11 @@ type SchedulingPolicy struct {
 	// Policy name (fifo, fair, priority)
 	Policy string `xml:"policy,attr"`
 	// QueueName is the scheduling queue
-	QueueName string `xml:"queue,omitempty"`
+	QueueName string `xml:"queueName,omitempty"`
 	// Priority level for this application
-	Priority int `xml:"priority,omitempty"`
+	Priority int `xml:"priority,attr,omitempty"`
 	// GangScheduling requires all tasks start together
-	GangScheduling bool `xml:"gangScheduling,attr"`
+	GangScheduling bool `xml:"gangScheduling,omitempty"`
 	// Preemptive allows preemption by higher priority
 	Preemptive bool `xml:"preemptive,attr"`
 	// Deadline for job completion

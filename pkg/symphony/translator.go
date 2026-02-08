@@ -419,7 +419,8 @@ func (t *Translator) generateDeployment(app *SymphonyApplication, svc *Service) 
 
 	for _, cr := range svc.Resources.CustomResources {
 		if strings.ToUpper(cr.Type) == "GPU" {
-			resources += fmt.Sprintf("\n          %s.vendor.com/%s: \"%d\"", cr.Vendor, strings.ToLower(cr.Type), cr.Count)
+			// Standard Kubernetes GPU resource naming: vendor.com/gpu
+			resources += fmt.Sprintf("\n          %s.com/gpu: \"%d\"", strings.ToLower(cr.Vendor), cr.Count)
 		}
 	}
 
@@ -520,7 +521,8 @@ func (t *Translator) generateJob(app *SymphonyApplication, svc *Service) (string
 
 	for _, cr := range svc.Resources.CustomResources {
 		if strings.ToUpper(cr.Type) == "GPU" {
-			resources += fmt.Sprintf("\n          %s.vendor.com/%s: \"%d\"", cr.Vendor, strings.ToLower(cr.Type), cr.Count)
+			// Standard Kubernetes GPU resource naming: vendor.com/gpu
+			resources += fmt.Sprintf("\n          %s.com/gpu: \"%d\"", strings.ToLower(cr.Vendor), cr.Count)
 		}
 	}
 

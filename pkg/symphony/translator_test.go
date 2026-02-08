@@ -1,6 +1,8 @@
 package symphony
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -125,7 +127,7 @@ func TestTranslator_TranslateToKubernetes(t *testing.T) {
 	</service>
 </application>`,
 			validate: func(t *testing.T, app *SymphonyApplication, manifests *GeneratedManifests) {
-				assert.Contains(t, manifests.Workloads[0], "nvidia.vendor.com/gpu: \"4\"")
+				assert.Contains(t, manifests.Workloads[0], "nvidia.com/gpu: \"4\"")
 			},
 		},
 		{
@@ -328,7 +330,7 @@ func TestTranslator_GenerateWorkload(t *testing.T) {
 			kind: "Job",
 			mustContain: []string{
 				"kind: Job",
-				"name: sync-job",
+				"name: testapp-sync-job",
 				"/bin/job",
 				"memory: \"2048Mi\"",
 				"cpu: \"500m\"",
@@ -347,7 +349,7 @@ func TestTranslator_GenerateWorkload(t *testing.T) {
 			kind: "Deployment",
 			mustContain: []string{
 				"kind: Deployment",
-				"name: async-deploy",
+				"name: testapp-async-deploy",
 				"replicas: 3",
 				"/bin/server",
 			},
@@ -496,6 +498,154 @@ func TestTranslator_WithRealProfiles(t *testing.T) {
 			assert.Contains(t, allManifests, "kind:")
 		})
 	}
+}
+
+func TestTranslator_TranslateAll(t *testing.T) {
+	t.Run("multiple applications", func(t *testing.T) {
+		app1 := &SymphonyApplication{
+			Name:     "App1",
+			Consumer: "default",
+			Services: []Service{
+				{Name: "svc1", Executable: "/bin/test",
+					Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
+					Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
+			},
+		}
+		app2 := &SymphonyApplication{
+			Name:     "App2",
+			Consumer: "default",
+			Services: []Service{
+				{Name: "svc2", Executable: "/bin/test",
+					Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
+					Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
+			},
+		}
+
+		trans := NewTranslator()
+		manifests, err := trans.TranslateAll([]*SymphonyApplication{app1, app2})
+		require.NoError(t, err)
+
+		// Should have namespace, configs, services, and workloads for both apps
+		assert.NotEmpty(t, manifests.Namespace)
+		assert.Len(t, manifests.ConfigMaps, 2)
+		assert.Len(t, manifests.Workloads, 2)
+		assert.Contains(t, manifests.Namespace, "name: symphony-migrated")
+	})
+}
+
+func TestParser_ParseDeployment(t *testing.T) {
+	t.Run("deployment descriptor", func(t *testing.T) {
+		// Create a test deployment.xml file
+		tmpDir := t.TempDir()
+		deploymentPath := filepath.Join(tmpDir, "deployment.xml")
+		content := `<?xml version="1.0"?>
+<deployment name="testDeployment">
+	<service name="testService">
+		<executable>/bin/test</executable>
+	</service>
+</deployment>`
+		err := os.WriteFile(deploymentPath, []byte(content), 0644)
+		require.NoError(t, err)
+
+		parser := NewParser()
+		deployment, err := parser.ParseDeployment(deploymentPath)
+		require.NoError(t, err)
+		assert.Equal(t, "testDeployment", deployment.Name)
+		assert.Len(t, deployment.Services, 1)
+	})
+
+	t.Run("non-existent file", func(t *testing.T) {
+		parser := NewParser()
+		_, err := parser.ParseDeployment("/nonexistent/file.xml")
+		assert.Error(t, err)
+	})
+}
+
+func TestParser_ParseServiceDescriptor(t *testing.T) {
+	t.Run("service descriptor", func(t *testing.T) {
+		// Create a test sd.xml file
+		tmpDir := t.TempDir()
+		servicePath := filepath.Join(tmpDir, "sd.xml")
+		content := `<?xml version="1.0"?>
+<service name="testService">
+	<description>Test service</description>
+	<container>
+		<image>test:latest</image>
+	</container>
+</service>`
+		err := os.WriteFile(servicePath, []byte(content), 0644)
+		require.NoError(t, err)
+
+		parser := NewParser()
+		service, err := parser.ParseServiceDescriptor(servicePath)
+		require.NoError(t, err)
+		assert.Equal(t, "testService", service.Name)
+		assert.Equal(t, "Test service", service.Description)
+	})
+
+	t.Run("non-existent file", func(t *testing.T) {
+		parser := NewParser()
+		_, err := parser.ParseServiceDescriptor("/nonexistent/sd.xml")
+		assert.Error(t, err)
+	})
+}
+
+func TestParser_DetectSymphonyVersion(t *testing.T) {
+	t.Run("with version file", func(t *testing.T) {
+		tmpDir := t.TempDir()
+		versionPath := filepath.Join(tmpDir, "version")
+		err := os.WriteFile(versionPath, []byte("1.2.3"), 0644)
+		require.NoError(t, err)
+
+		parser := NewParser()
+		version, err := parser.detectSymphonyVersion(tmpDir)
+		require.NoError(t, err)
+		assert.Equal(t, "1.2.3", version)
+	})
+
+	t.Run("without version file", func(t *testing.T) {
+		tmpDir := t.TempDir()
+
+		parser := NewParser()
+		version, err := parser.detectSymphonyVersion(tmpDir)
+		require.NoError(t, err)
+		assert.Equal(t, "unknown", version)
+	})
+}
+
+func TestParser_ParseBundle(t *testing.T) {
+	t.Run("valid bundle", func(t *testing.T) {
+		tmpDir := t.TempDir()
+
+		// Create profiles directory
+		profilesDir := filepath.Join(tmpDir, "profiles")
+		err := os.Mkdir(profilesDir, 0755)
+		require.NoError(t, err)
+
+		// Create profile in profiles subdirectory
+		profilePath := filepath.Join(profilesDir, "profile.xml")
+		profileContent := `<?xml version="1.0"?>
+<application name="TestApp" version="1.0" consumer="default">
+	<scheduling policy="fair"></scheduling>
+	<service name="svc" containerType="sync">
+		<executable>/bin/test</executable>
+		<instances min="1" max="1" initial="1"/>
+	</service>
+</application>`
+		err = os.WriteFile(profilePath, []byte(profileContent), 0644)
+		require.NoError(t, err)
+
+		parser := NewParser(SkipValidation(true))
+		bundle, err := parser.ParseBundle(tmpDir)
+		require.NoError(t, err)
+		assert.Equal(t, "TestApp", bundle.Applications[0].Name)
+	})
+
+	t.Run("invalid bundle path", func(t *testing.T) {
+		parser := NewParser()
+		_, err := parser.ParseBundle("/nonexistent/bundle")
+		assert.Error(t, err)
+	})
 }
 
 // Helper function for testing
