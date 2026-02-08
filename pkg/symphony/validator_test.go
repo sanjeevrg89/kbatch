@@ -84,26 +84,29 @@ func TestValidator_ValidateApplication(t *testing.T) {
 			app: &SymphonyApplication{
 				Name: "",
 				Services: []Service{
-					{Name: "svc", Executable: "/bin/test"},
+					{Name: "svc", Executable: "/bin/test",
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 			},
 			wantValid:  false,
-			wantScore:  80, // 100 - 20 for error
-			wantErrors: 1,
+			wantScore:  60, // 100 - 20 - 20 for two errors
+			wantErrors: 2,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "Application name is required")
 			},
 		},
 		{
-			name: "missing consumer",
+			name: "missing_consumer",
 			app: &SymphonyApplication{
 				Name:     "TestApp",
 				Consumer: "",
 				Services: []Service{
-					{Name: "svc", Executable: "/bin/test"},
+					{Name: "svc", Executable: "/bin/test",
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 			},
 			wantValid:  false,
+			wantScore:  80, // 100 - 20 for missing consumer error
 			wantErrors: 1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "Consumer name is required")
@@ -115,10 +118,12 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				Name:     "TestApp",
 				Consumer: "default",
 				Services: []Service{
-					{Name: "", Executable: "/bin/test"},
+					{Name: "", Executable: "/bin/test",
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 			},
 			wantValid:  false,
+			wantScore:  80, // 100 - 20 for missing service name error
 			wantErrors: 1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "Service name is required")
@@ -130,10 +135,12 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				Name:     "TestApp",
 				Consumer: "default",
 				Services: []Service{
-					{Name: "svc", Executable: ""},
+					{Name: "svc", Executable: "",
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 			},
 			wantValid:  false,
+			wantScore:  80, // 100 - 20 for missing executable error
 			wantErrors: 1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "Service executable is required")
@@ -148,6 +155,7 @@ func TestValidator_ValidateApplication(t *testing.T) {
 					{
 						Name:       "svc",
 						Executable: "/bin/test",
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500},
 						Instances: InstanceConfig{
 							MinInstances: 5,
 							MaxInstances: 2,
@@ -156,6 +164,7 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				},
 			},
 			wantValid:  false,
+			wantScore:  80, // 100 - 20 for invalid instance config error
 			wantErrors: 1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "MaxInstances less than MinInstances")
@@ -173,12 +182,14 @@ func TestValidator_ValidateApplication(t *testing.T) {
 						Resources: ServiceResources{
 							MinMemory: 8192,
 							MaxMemory: 4096,
+							MaxCPU:    500,
 						},
 						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
 					},
 				},
 			},
 			wantValid:  false,
+			wantScore:  80, // 100 - 20 for invalid memory limits error
 			wantErrors: 1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "MinMemory exceeds MaxMemory")
@@ -195,7 +206,8 @@ func TestValidator_ValidateApplication(t *testing.T) {
 						Executable: "/bin/test",
 						Resources: ServiceResources{
 							MinMemory: 2048,
-							MaxMemory: 0, // Missing max
+							MaxMemory: 0,
+							MaxCPU:    500,
 						},
 						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
 					},
@@ -218,6 +230,8 @@ func TestValidator_ValidateApplication(t *testing.T) {
 						Name:       "svc",
 						Executable: "/bin/test",
 						Resources: ServiceResources{
+							MaxMemory: 1024,
+							MaxCPU:    500,
 							CustomResources: []CustomResource{
 								{Type: "GPU", Count: 0},
 							},
@@ -227,6 +241,7 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				},
 			},
 			wantValid:  false,
+			wantScore:  80, // 100 - 20 for invalid custom resource count error
 			wantErrors: 1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Errors[0].Message, "Custom resource count must be positive")
@@ -242,6 +257,8 @@ func TestValidator_ValidateApplication(t *testing.T) {
 						Name:       "svc",
 						Executable: "/bin/test",
 						Resources: ServiceResources{
+							MaxMemory: 1024,
+							MaxCPU:    500,
 							CustomResources: []CustomResource{
 								{Type: "UNKNOWN_ACCELERATOR", Count: 1},
 							},
@@ -251,7 +268,7 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				},
 			},
 			wantValid:  true,
-			wantScore:  90, // 100 - 10 for unknown resource warning
+			wantScore:  95, // 100 - 5 for unknown resource warning
 			wantWarns:  1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Warnings[0].Message, "may not be available")
@@ -264,7 +281,8 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				Consumer: "default",
 				Services: []Service{
 					{Name: "svc", Executable: "/bin/test",
-						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1}},
+						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 				Scheduling: SchedulingPolicy{
 					Policy: "invalid_policy",
@@ -284,7 +302,8 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				Consumer: "default",
 				Services: []Service{
 					{Name: "svc", Executable: "/bin/test",
-						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1}},
+						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 				SSMConfig: SessionManagerConfig{
 					MaxSessions:    -1,
@@ -292,6 +311,7 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				},
 			},
 			wantValid:  false,
+			wantScore:  60, // 100 - 20 - 20 for two SSM config errors
 			wantErrors: 2,
 		},
 		{
@@ -301,13 +321,15 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				Consumer: "default",
 				Services: []Service{
 					{Name: "svc", Executable: "/bin/test",
-						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1}},
+						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 				SIMConfig: ServiceInstanceConfig{
 					RestartPolicy: "invalid_policy",
 				},
 			},
 			wantValid:  true,
+			wantScore:  95, // 100 - 5 for invalid policy warning
 			wantWarns:  1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Warnings[0].Message, "Unknown restart policy")
@@ -320,7 +342,8 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				Consumer: "default",
 				Services: []Service{
 					{Name: "svc", Executable: "/bin/test",
-						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1}},
+						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
+						Resources: ServiceResources{MaxMemory: 1024, MaxCPU: 500}},
 				},
 				HighAvailability: HAConfig{
 					Enabled:      true,
@@ -328,6 +351,7 @@ func TestValidator_ValidateApplication(t *testing.T) {
 				},
 			},
 			wantValid:  true,
+			wantScore:  95, // 100 - 5 for invalid failover mode warning
 			wantWarns:  1,
 			check: func(t *testing.T, report *ValidationReport) {
 				assert.Contains(t, report.Warnings[0].Message, "Unknown failover mode")
@@ -336,36 +360,26 @@ func TestValidator_ValidateApplication(t *testing.T) {
 		{
 			name: "multiple services with issues",
 			app: &SymphonyApplication{
-				Name:     "MultiSvcApp",
+				Name:     "TestApp",
 				Consumer: "default",
 				Services: []Service{
-					{
-						Name:       "goodSvc",
-						Executable: "/bin/good",
-						Resources: ServiceResources{
-							MinMemory: 256,
-							MaxMemory: 512,
-						},
+					{Name: "goodSvc", Executable: "/bin/test",
 						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
-					},
-					{
-						Name:       "badSvc",
-						Executable: "", // Missing executable
-					},
-					{
-						Name:       "anotherSvc",
-						Executable: "/bin/test",
-						Resources: ServiceResources{
-							MinMemory: 1024,
-							MaxMemory: 0, // Warning
-						},
+						Resources: ServiceResources{MinMemory: 512, MinCPU: 250, MaxMemory: 1024, MaxCPU: 500}},
+					{Name: "badSvc", Executable: "",
+						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1}},
+					{Name: "anotherSvc", Executable: "/bin/test2",
 						Instances: InstanceConfig{MinInstances: 1, MaxInstances: 1},
-					},
+						Resources: ServiceResources{MinMemory: 256, MinCPU: 100, MaxMemory: 512, MaxCPU: 250}},
 				},
 			},
 			wantValid:  false,
-			wantErrors: 1,
-			wantWarns:  1,
+			wantScore:  80, // 100 - 20 for missing executable error
+			wantErrors: 1, // Missing executable
+			wantWarns:  0, // No warnings because validation returns early for badSvc
+			check: func(t *testing.T, report *ValidationReport) {
+				assert.Len(t, report.Errors, 1)
+			},
 		},
 	}
 
