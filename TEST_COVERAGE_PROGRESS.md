@@ -11,19 +11,14 @@ Working toward **85% test coverage across all packages**. Currently have **7 pac
 | Package | Coverage | Status |
 |---------|----------|--------|
 | pkg/cloud/unified | 97.1% | ✅ EXCELLENT |
+| pkg/parser | 95.1% | ✅ PASSED |
+| pkg/cloud | 94.0% | ✅ PASSED |
 | pkg/validate | 87.1% | ✅ PASSED |
 | pkg/cloud/aws | 88.2% | ✅ PASSED |
+| pkg/config | 86.7% | ✅ PASSED |
 | pkg/cloud/lambda | 86.3% | ✅ PASSED |
 | pkg/symphony | 85.8% | ✅ PASSED |
-| pkg/config | 86.7% | ✅ PASSED |
 | pkg/api | 85.8% | ✅ PASSED |
-| pkg/parser | 95.1% | ✅ PASSED |
-
-## Packages Close to 85% (75%+)
-
-| Package | Coverage | Need |
-|---------|----------|------|
-| pkg/cloud | 79.5% | +5.5% |
 
 ## Packages Below 75% (Need More Work)
 
@@ -68,6 +63,13 @@ Working toward **85% test coverage across all packages**. Currently have **7 pac
 - Added SaveConfig directory creation tests
 - Added default image optional configuration tests
 
+### Cloud Package (79.5% → 94.0%) ✅
+- Added error type tests (DeprecatedError, ClusterNotFoundError, NotImplementedError)
+- Added GetDefaultOperatorConfig tests for all providers
+- Added Azure spot provider tests (LaunchInstance, DeployWorkload)
+- Added parseVMState and extractVMNameFromResourceID tests
+- Fixed test expectations for Azure provider behavior
+
 ### Parser Package (84.9% → 95.1%) ✅
 - Added UniversalParser tests for all scheduler types
 - Added DetectSchedulerType tests for Slurm, LSF, PBS, GridEngine
@@ -101,10 +103,11 @@ Working toward **85% test coverage across all packages**. Currently have **7 pac
 
 ## Next Steps
 
-1. **Quick wins** (packages within 10% of target):
-   - pkg/cloud: Add remaining cloud provider tests (+5.5% needed)
+1. **Medium priority** (packages within 20% of target):
+   - pkg/orchestration: Focus on ReconcileMultiCloud, analyzeGPUSharing, analyzeTopology
+   - pkg/translate: Add translator tests for edge cases
 
-2. **Medium priority** (packages within 20% of target):
+2. **Continued focus**:
    - pkg/orchestration: Focus on ReconcileMultiCloud, analyzeGPUSharing, analyzeTopology
    - pkg/translate: Add translator tests for edge cases
 
