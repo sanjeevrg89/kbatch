@@ -1,0 +1,73 @@
+apiVersion: v2
+name: quantumhpc
+description: QuantumHPC - Enterprise-grade HPC scheduling for Kubernetes with intelligent multi-scheduler routing and topology-aware GPU scheduling
+type: application
+
+# This is the chart version. This version number should be incremented each time you make changes
+# to the chart and its templates.
+version: 1.0.0
+
+# This is the version number of the application being deployed. This version number should be
+# incremented each time you make changes to the application.
+appVersion: "1.0.0"
+
+keywords:
+  - hpc
+  - scheduling
+  - gpu
+  - slurm
+  - volcano
+  - kueue
+  - multi-cloud
+  - batch
+  - training
+  - inference
+
+home: https://github.com/quantum/quantumhpc
+sources:
+  - https://github.com/quantum/quantumhpc
+
+# Icon for the Helm chart
+icon: https://quantumhpc.io/logo.png
+
+maintainers:
+  - name: QuantumHPC Team
+    email: support@quantumhpc.io
+    url: https://quantumhpc.io
+
+annotations:
+  artifacthub.io/category: "operator"
+  artifacthub.io/operator: "true"
+  artifacthub.io/operatorCapabilities: "Full Lifecycle"
+  artifacthub.io/prerelease: "false"
+  artifacthub.io/links: |
+    - name: Documentation
+      url: https://docs.quantumhpc.io
+    - name: Support
+      url: https://quantumhpc.io/support
+  artifacthub.io/containsSecurityUpdates: "true"
+  artifacthub.io/recommendations: |
+    - url: https://artifacthub.io/packages/helm/volcano-sh/volcano
+    - url: https://artifacthub.io/packages/helm/kueue-sigs-k8s-io/kueue
+
+dependencies:
+  # Optional: Volcano scheduler for gang scheduling
+  - name: volcano
+    version: "1.8.0"
+    repository: "https://volcano-sh.github.io/helm-charts"
+    condition: volcano.enabled
+    alias: volcano
+
+  # Optional: Kueue for job queueing and quota management
+  - name: kueue
+    version: "0.6.0"
+    repository: "https://kueue.sigs.k8s.io"
+    condition: kueue.enabled
+    alias: kueue
+
+  # Optional: Prometheus monitoring
+  - name: kube-prometheus-stack
+    version: "56.0.0"
+    repository: "https://prometheus-community.github.io/helm-charts"
+    condition: monitoring.enabled
+    alias: monitoring

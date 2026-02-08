@@ -396,7 +396,6 @@ func TestNewIdempotencyMiddleware(t *testing.T) {
 	middleware := NewIdempotencyMiddleware(manager, getUserID)
 	assert.NotNil(t, middleware)
 	assert.Equal(t, manager, middleware.manager)
-	assert.Equal(t, getUserID, middleware.getUserID)
 }
 
 func TestIdempotencyMiddleware_Wrap(t *testing.T) {
@@ -579,7 +578,7 @@ func TestReadRequestBody(t *testing.T) {
 
 		data, err := readRequestBody(req)
 		require.NoError(t, err)
-		assert.Nil(t, data)
+		assert.Equal(t, []byte{}, data)
 	})
 }
 

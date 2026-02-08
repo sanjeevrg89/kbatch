@@ -1,0 +1,221 @@
+{{- if .Values.rbac.create -}}
+{{- if .Values.rbac.clusterRole -}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "quantumhpc.fullname" . }}-manager
+  labels:
+    {{- include "quantumhpc.labels" . | nindent 4 }}
+    rbac.authorization.k8s.io/aggregate-to-admin: "true"
+rules:
+  # QuantumHPC custom resources
+  - apiGroups:
+      - "quantumhpc.io"
+    resources:
+      - "*"
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+
+  # Volcano resources
+  - apiGroups:
+      - "batch.volcano.sh"
+      - "scheduling.volcano.sh"
+    resources:
+      - "*"
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+
+  # Kueue resources
+  - apiGroups:
+      - "kueue.sigs.k8s.io"
+    resources:
+      - "*"
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+
+  # Jobs and batch resources
+  - apiGroups:
+      - "batch"
+      - "batch.volcano.sh"
+    resources:
+      - "*"
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+
+  # Core resources
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - pods/log
+      - pods/status
+      - configmaps
+      - secrets
+      - events
+      - persistentvolumeclaims
+      - services
+      - endpoints
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+
+  # Nodes for topology awareness
+  - apiGroups:
+      - ""
+    resources:
+      - nodes
+      - nodes/status
+    verbs:
+      - get
+      - list
+      - watch
+
+---
+{{- end }}
+
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ include "quantumhpc.fullname" . }}-manager
+  labels:
+    {{- include "quantumhpc.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ include "quantumhpc.fullname" . }}-manager
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "quantumhpc.serviceAccountName" . }}
+    namespace: {{ .Release.Namespace }}
+
+---
+{{- if .Values.rbac.createDefaultRoles -}}
+# Admin role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "quantumhpc.fullname" . }}-admin
+  labels:
+    {{- include "quantumhpc.labels" . | nindent 4 }}
+    quantumhpc.io/built-in: "true"
+rules:
+  - apiGroups:
+      - "quantumhpc.io"
+    resources:
+      - "*"
+    verbs:
+      - "*"
+---
+# Operator role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "quantumhpc.fullname" . }}-operator
+  labels:
+    {{- include "quantumhpc.labels" . | nindent 4 }}
+    quantumhpc.io/built-in: "true"
+rules:
+  - apiGroups:
+      - "quantumhpc.io"
+    resources:
+      - jobs
+      - schedulers
+      - quotas
+      - clouds
+      - configurations
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - pods/log
+      - pods/status
+      - configmaps
+    verbs:
+      - get
+      - list
+      - watch
+---
+# User role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "quantumhpc.fullname" . }}-user
+  labels:
+    {{- include "quantumhpc.labels" . | nindent 4 }}
+    quantumhpc.io/built-in: "true"
+rules:
+  - apiGroups:
+      - "quantumhpc.io"
+    resources:
+      - jobs
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+  - apiGroups:
+      - ""
+    resources:
+      - pods
+      - pods/log
+    verbs:
+      - get
+      - list
+      - watch
+---
+# Viewer role
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ include "quantumhpc.fullname" . }}-viewer
+  labels:
+    {{- include "quantumhpc.labels" . | nindent 4 }}
+    quantumhpc.io/built-in: "true"
+rules:
+  - apiGroups:
+      - "quantumhpc.io"
+    resources:
+      - "*"
+    verbs:
+      - get
+      - list
+      - watch
+{{- end }}
+{{- end }}

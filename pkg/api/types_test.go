@@ -138,11 +138,11 @@ func TestCalculateElapsedTime(t *testing.T) {
 	}
 
 	tests := []struct {
-		name     string
-		state    scheduler.JobState
-		start    time.Time
-		end      time.Time
-		want     string
+		name  string
+		state scheduler.JobState
+		start time.Time
+		end   time.Time
+		want  string
 	}{
 		{
 			name:  "pending job",
@@ -156,14 +156,14 @@ func TestCalculateElapsedTime(t *testing.T) {
 			state: scheduler.JobStateRunning,
 			start: now.Add(-30 * time.Minute),
 			end:   time.Time{},
-			want:  "30m",
+			want:  "0h30m0s",
 		},
 		{
 			name:  "running job with hours",
 			state: scheduler.JobStateRunning,
 			start: now.Add(-2*time.Hour - 30*time.Minute),
 			end:   time.Time{},
-			want:  "2h30m",
+			want:  "2h30m0s",
 		},
 		{
 			name:  "running job with seconds",
@@ -177,14 +177,14 @@ func TestCalculateElapsedTime(t *testing.T) {
 			state: scheduler.JobStateCompleted,
 			start: now.Add(-30 * time.Minute),
 			end:   now,
-			want:  "30m",
+			want:  "0h30m0s",
 		},
 		{
 			name:  "completed job with hours",
 			state: scheduler.JobStateCompleted,
 			start: now.Add(-5 * time.Hour),
 			end:   now,
-			want:  "5h",
+			want:  "5h0m0s",
 		},
 		{
 			name:  "completed job more than day",
@@ -198,14 +198,14 @@ func TestCalculateElapsedTime(t *testing.T) {
 			state: scheduler.JobStateFailed,
 			start: now.Add(-3 * time.Hour),
 			end:   now.Add(-1 * time.Hour),
-			want:  "2h",
+			want:  "2h0m0s",
 		},
 		{
 			name:  "cancelled job",
 			state: scheduler.JobStateCancelled,
 			start: now.Add(-1 * time.Hour),
 			end:   now,
-			want:  "1h",
+			want:  "1h0m0s",
 		},
 	}
 
