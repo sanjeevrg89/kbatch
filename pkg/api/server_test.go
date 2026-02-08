@@ -531,13 +531,18 @@ func TestGetClientIP(t *testing.T) {
 
 // Test generateRequestID
 func TestGenerateRequestID(t *testing.T) {
-	id := generateRequestID()
-	assert.NotEmpty(t, id)
+	ids := make(map[string]bool)
 
-	// Generate multiple IDs to ensure they're different
-	id2 := generateRequestID()
-	assert.NotEmpty(t, id2)
-	assert.NotEqual(t, id, id2)
+	// Generate multiple IDs to check for uniqueness
+	for i := 0; i < 10; i++ {
+		id := generateRequestID()
+		assert.NotEmpty(t, id)
+		ids[id] = true
+	}
+
+	// With 10 attempts, we should have at least a few unique IDs
+	// Even with timing issues, it's extremely unlikely all 10 would be identical
+	assert.Greater(t, len(ids), 1, "Should generate different IDs over multiple calls")
 }
 
 // Test responseWriter

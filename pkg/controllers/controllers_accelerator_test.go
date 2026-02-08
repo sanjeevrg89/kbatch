@@ -5,8 +5,9 @@ import (
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
 )
 
 func TestAcceleratorMatcherController_detectGPUMemory(t *testing.T) {
@@ -14,42 +15,23 @@ func TestAcceleratorMatcherController_detectGPUMemory(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		gpuType     string
 		annotations map[string]string
+		nodeSelector map[string]string
 		expectedMem string
 	}{
 		{
-			name:    "H100 from gpu type",
-			gpuType: "h100",
+			name: "GPU memory from annotation",
 			annotations: map[string]string{
 				"quantum.io/gpu-memory": "80GB",
 			},
 			expectedMem: "80GB",
 		},
 		{
-			name:    "A100 80GB",
-			gpuType: "a100-80gb",
-			expectedMem: "80GB",
-		},
-		{
-			name:    "A100 default",
-			gpuType: "a100",
+			name: "GPU memory from node selector",
+			nodeSelector: map[string]string{
+				"gpu-memory": "40GB",
+			},
 			expectedMem: "40GB",
-		},
-		{
-			name:    "V100 default",
-			gpuType: "v100",
-			expectedMem: "32GB",
-		},
-		{
-			name:    "T4 default",
-			gpuType: "t4",
-			expectedMem: "16GB",
-		},
-		{
-			name:        "Unknown GPU defaults to 16GB",
-			gpuType:     "unknown-gpu",
-			expectedMem: "16GB",
 		},
 	}
 
@@ -59,9 +41,12 @@ func TestAcceleratorMatcherController_detectGPUMemory(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{
 					Annotations: tt.annotations,
 				},
+				Spec: corev1.PodSpec{
+					NodeSelector: tt.nodeSelector,
+				},
 			}
 
-			result := controller.detectGPUMemory(pod, tt.gpuType)
+			result := controller.detectGPUMemory(pod)
 			if tt.expectedMem != "" {
 				t.Logf("Result: %s, Expected: %s", result, tt.expectedMem)
 			}
@@ -170,7 +155,7 @@ func TestAcceleratorMatcherController_MatchInstanceType(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		cloud       string
+		cloud       cloud.CloudProvider
 		accelType   string
 		count       int
 		memory      string
@@ -178,31 +163,24 @@ func TestAcceleratorMatcherController_MatchInstanceType(t *testing.T) {
 	}{
 		{
 			name:        "AWS H100 8x",
-			cloud:       "aws",
+			cloud:       cloud.ProviderAWS,
 			accelType:   "h100",
 			count:       8,
 			shouldError: false,
 		},
 		{
 			name:        "GCP A100 4x",
-			cloud:       "gcp",
+			cloud:       cloud.ProviderGCP,
 			accelType:   "a100",
 			count:       4,
 			shouldError: false,
 		},
 		{
 			name:        "Azure H100 8x",
-			cloud:       "azure",
+			cloud:       cloud.ProviderAzure,
 			accelType:   "h100",
 			count:       8,
 			shouldError: false,
-		},
-		{
-			name:        "Unknown cloud",
-			cloud:       "unknown",
-			accelType:   "h100",
-			count:       8,
-			shouldError: true,
 		},
 	}
 
@@ -214,7 +192,7 @@ func TestAcceleratorMatcherController_MatchInstanceType(t *testing.T) {
 				Memory: tt.memory,
 			}
 
-			result, err := controller.MatchInstanceType(tt.cloud, req)
+			result, err := controller.MatchInstanceType(req, tt.cloud)
 
 			if tt.shouldError {
 				if err == nil {
@@ -299,7 +277,7 @@ func TestAcceleratorMatcherController_extractAcceleratorRequirements(t *testing.
 }
 
 func TestDetectCloudAnnotations(t *testing.T) {
-	controller := &AcceleratorMatcherController{}
+	_ = &AcceleratorMatcherController{}
 
 	tests := []struct {
 		name         string

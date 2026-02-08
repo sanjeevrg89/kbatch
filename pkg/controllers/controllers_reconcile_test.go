@@ -178,8 +178,6 @@ func TestAcceleratorMatcherController_Reconcile_MultiKueueAnnotations(t *testing
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			controller := &AcceleratorMatcherController{}
-
 			// Create a mock workload with the annotation
 			workload := &struct {
 				ObjectMeta metav1.ObjectMeta
@@ -224,9 +222,6 @@ func TestAcceleratorMatcherController_UpdateWorkloadForAccelerator(t *testing.T)
 	}
 
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(workload).Build()
-	_ = &AcceleratorMatcherController{
-		Client: fakeClient,
-	}
 
 	ctx := context.Background()
 
