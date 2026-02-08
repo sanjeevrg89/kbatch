@@ -83,7 +83,7 @@ func TestOracleSpotProvider_GetPricingExtended(t *testing.T) {
 			checkResult: func(t *testing.T, resp *unified.PricingResponse) {
 				assert.Equal(t, "Oracle Cloud", resp.Provider)
 				assert.Equal(t, "us-ashburn-1", resp.Region)
-				assert.Equal(t, "BM.GPU.A100-v2.8", resp.InstanceType)
+				assert.Equal(t, "BM.GPU.A100-v2.8", resp.InstanceType) // Best match (exact GPU type)
 				assert.Equal(t, 24.00, resp.PricePerHour)
 				assert.Equal(t, 0.0, resp.SpotPrice)
 				assert.Equal(t, 0.0, resp.InterruptionRate)

@@ -75,7 +75,7 @@ func TestSlurmClient_ParseSqueueOutput(t *testing.T) {
 		{
 			name:  "valid output",
 			jobID: "12345",
-			output: []byte("12345|RUNNING|0|2024-01-15T10:30:00|node01,node02|32|gpu:4|100"),
+			output: []byte("12345|RUNNING|0|2024-01-15T10:30:00|node01,node02|32|4|100"),
 			expectError: false,
 			verifyFunc: func(t *testing.T, state *JobState) {
 				assert.Equal(t, "12345", state.JobID)

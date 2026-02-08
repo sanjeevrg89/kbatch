@@ -358,7 +358,7 @@ func TestMultiKueueRouterController_findAWSInstanceType_KnownCases(t *testing.T)
 	}{
 		{"8x H100", 8, "h100", "p5.48xlarge"},
 		{"8x A100", 8, "a100", "p4d.24xlarge"},
-		{"8x T4", 8, "t4", "g4dn.metal"},
+			{"8x T4", 8, "t4", "g4dn.24xlarge"},
 		{"Trainium", 0, "trainium", "trn1.32xlarge"},
 	}
 
