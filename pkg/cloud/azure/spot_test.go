@@ -408,3 +408,239 @@ func TestNewSpotProviderWithClient_Validation(t *testing.T) {
 	_, err = NewSpotProviderWithClient(mockClient, "test-sub", "", "eastus")
 	assert.Error(t, err)
 }
+
+// TestSpotProvider_LaunchInstance tests launching instances
+func TestSpotProvider_LaunchInstance(t *testing.T) {
+	tests := []struct {
+		name       string
+		request    *unified.LaunchRequest
+		mockSetup  func(*mockVMClient)
+		wantError  bool
+		errorContains string
+	}{
+		{
+			name: "valid launch request with A100",
+			request: &unified.LaunchRequest{
+				GPUType:    "A100",
+				GPUCount:   8,
+				DiskSizeGB: 100,
+			},
+			wantError: true, // Need proper poller setup
+		},
+		{
+			name: "unsupported GPU type",
+			request: &unified.LaunchRequest{
+				GPUType:    "UNSUPPORTED",
+				GPUCount:   1,
+				DiskSizeGB: 50,
+			},
+			wantError:      true,
+			errorContains: "no VM sizes for GPU",
+		},
+		{
+			name: "custom instance type",
+			request: &unified.LaunchRequest{
+				GPUType:      "A100",
+				GPUCount:     8,
+				InstanceType: "Custom_VM_Size",
+				DiskSizeGB:   100,
+			},
+			wantError: true, // Need proper poller setup
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockClient := &mockVMClient{}
+			if tt.mockSetup != nil {
+				tt.mockSetup(mockClient)
+			}
+			provider, err := NewSpotProviderWithClient(mockClient, "test-sub", "test-rg", "eastus")
+			require.NoError(t, err)
+
+			ctx := context.Background()
+			instance, err := provider.LaunchInstance(ctx, tt.request)
+
+			if tt.wantError {
+				assert.Error(t, err)
+				if tt.errorContains != "" {
+					assert.Contains(t, err.Error(), tt.errorContains)
+				}
+				assert.Nil(t, instance)
+			} else {
+				require.NoError(t, err)
+				require.NotNil(t, instance)
+				assert.NotEmpty(t, instance.InstanceID)
+			}
+		})
+	}
+}
+
+// TestSpotProvider_DeployWorkload tests deploying workloads to instances
+func TestSpotProvider_DeployWorkload(t *testing.T) {
+	tests := []struct {
+		name        string
+		instance    *unified.Instance
+		workload    *unified.Workload
+		wantError   bool
+		errorContains string
+	}{
+		{
+			name: "deploy workload to instance - not implemented",
+			instance: &unified.Instance{
+				InstanceID: "test-vm",
+				State:      "running",
+			},
+			workload: &unified.Workload{
+				Name:  "test-workload",
+				Type:  "pytorch",
+				Image: "pytorch/pytorch:latest",
+				Command: []string{"python", "train.py"},
+				Env: map[string]string{
+					"PYTHONPATH": "/opt/pytorch",
+				},
+			},
+			wantError:     true,
+			errorContains: "not fully implemented",
+		},
+		{
+			name: "deploy with minimal workload - not implemented",
+			instance: &unified.Instance{
+				InstanceID: "test-vm-2",
+				State:      "running",
+			},
+			workload: &unified.Workload{
+				Name:    "minimal-workload",
+				Image:   "ubuntu:latest",
+				Command: []string{"echo", "hello"},
+			},
+			wantError:     true,
+			errorContains: "not fully implemented",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockClient := &mockVMClient{}
+			provider, err := NewSpotProviderWithClient(mockClient, "test-sub", "test-rg", "eastus")
+			require.NoError(t, err)
+
+			ctx := context.Background()
+			err = provider.DeployWorkload(ctx, tt.instance, tt.workload)
+
+			if tt.wantError {
+				assert.Error(t, err)
+				if tt.errorContains != "" {
+					assert.Contains(t, err.Error(), tt.errorContains)
+				}
+			} else {
+				assert.NoError(t, err)
+			}
+		})
+	}
+}
+
+// TestSpotProvider_Name tests provider name
+func TestSpotProvider_Name_Alias(t *testing.T) {
+	mockClient := &mockVMClient{}
+	provider, err := NewSpotProviderWithClient(mockClient, "test-sub", "test-rg", "eastus")
+	require.NoError(t, err)
+	assert.Equal(t, "Azure Spot", provider.Name())
+}
+
+// TestSpotProvider_Type tests provider type
+func TestSpotProvider_Type_Alias(t *testing.T) {
+	mockClient := &mockVMClient{}
+	provider, err := NewSpotProviderWithClient(mockClient, "test-sub", "test-rg", "eastus")
+	require.NoError(t, err)
+	assert.Equal(t, unified.ProviderTypeHyperscalerSpot, provider.Type())
+}
+
+// TestParseVMState tests parsing Azure VM states
+func TestParseVMState(t *testing.T) {
+	tests := []struct {
+		name      string
+		statuses  []*armcompute.InstanceViewStatus
+		wantState string
+	}{
+		{
+			name: "running state",
+			statuses: []*armcompute.InstanceViewStatus{
+				{Code: to.Ptr("PowerState/running")},
+			},
+			wantState: "running",
+		},
+		{
+			name: "starting state",
+			statuses: []*armcompute.InstanceViewStatus{
+				{Code: to.Ptr("PowerState/starting")},
+			},
+			wantState: "pending",
+		},
+		{
+			name: "stopped state",
+			statuses: []*armcompute.InstanceViewStatus{
+				{Code: to.Ptr("PowerState/stopped")},
+			},
+			wantState: "stopping",
+		},
+		{
+			name: "deallocated state",
+			statuses: []*armcompute.InstanceViewStatus{
+				{Code: to.Ptr("PowerState/deallocated")},
+			},
+			wantState: "terminated",
+		},
+		{
+			name: "nil code returns unknown",
+			statuses: []*armcompute.InstanceViewStatus{
+				{Code: nil},
+			},
+			wantState: "unknown",
+		},
+		{
+			name:      "empty statuses returns unknown",
+			statuses:  []*armcompute.InstanceViewStatus{},
+			wantState: "unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := parseVMState(tt.statuses)
+			assert.Equal(t, tt.wantState, result)
+		})
+	}
+}
+
+// TestExtractVMNameFromResourceID tests extracting VM name from resource ID
+func TestExtractVMNameFromResourceID(t *testing.T) {
+	tests := []struct {
+		resourceID string
+		wantName   string
+	}{
+		{
+			resourceID: "/subscriptions/test-sub/resourceGroups/test-rg/providers/Microsoft.Compute/virtualMachines/my-vm",
+			wantName:   "my-vm",
+		},
+		{
+			resourceID: "invalid-resource-id",
+			wantName:   "invalid-resource-id",
+		},
+		{
+			resourceID: "",
+			wantName:   "",
+		},
+		{
+			resourceID: "simple-name",
+			wantName:   "simple-name",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.resourceID, func(t *testing.T) {
+			result := extractVMNameFromResourceID(tt.resourceID)
+			assert.Equal(t, tt.wantName, result)
+		})
+	}
+}

@@ -1025,3 +1025,140 @@ func TestAcceleratorTypeConstants(t *testing.T) {
 		}
 	}
 }
+
+// TestErrorTypes tests cloud error type implementations
+func TestErrorTypes(t *testing.T) {
+	t.Run("DeprecatedError with documentation", func(t *testing.T) {
+		err := &DeprecatedError{
+			Method:        "OldMethod",
+			Message:       "Use NewMethod instead",
+			Documentation: "https://example.com/docs/new-method",
+		}
+
+		errMsg := err.Error()
+		assert.Contains(t, errMsg, "OldMethod")
+		assert.Contains(t, errMsg, "deprecated")
+		assert.Contains(t, errMsg, "Use NewMethod instead")
+		assert.Contains(t, errMsg, "https://example.com/docs/new-method")
+	})
+
+	t.Run("DeprecatedError without documentation", func(t *testing.T) {
+		err := &DeprecatedError{
+			Method:  "OldMethod",
+			Message: "Use NewMethod instead",
+		}
+
+		errMsg := err.Error()
+		assert.Contains(t, errMsg, "OldMethod")
+		assert.Contains(t, errMsg, "deprecated")
+		assert.Contains(t, errMsg, "Use NewMethod instead")
+		assert.NotContains(t, errMsg, "See:")
+	})
+
+	t.Run("ClusterNotFoundError", func(t *testing.T) {
+		err := &ClusterNotFoundError{
+			ClusterName: "my-cluster",
+			Provider:    ProviderAWS,
+			Region:      "us-west-2",
+		}
+
+		errMsg := err.Error()
+		assert.Contains(t, errMsg, "my-cluster")
+		assert.Contains(t, errMsg, "aws") // Provider is lowercased in error
+		assert.Contains(t, errMsg, "us-west-2")
+		assert.Contains(t, errMsg, "not found")
+	})
+
+	t.Run("NotImplementedError with message", func(t *testing.T) {
+		err := &NotImplementedError{
+			Method:  "SomeMethod",
+			Message: "coming soon",
+		}
+
+		errMsg := err.Error()
+		assert.Contains(t, errMsg, "SomeMethod")
+		assert.Contains(t, errMsg, "coming soon")
+	})
+
+	t.Run("NotImplementedError without message", func(t *testing.T) {
+		err := &NotImplementedError{
+			Method: "SomeMethod",
+		}
+
+		errMsg := err.Error()
+		assert.Contains(t, errMsg, "SomeMethod")
+		assert.Contains(t, errMsg, "not implemented")
+	})
+}
+
+// TestGetDefaultOperatorConfig tests default operator configuration
+func TestGetDefaultOperatorConfig(t *testing.T) {
+	tests := []struct {
+		name                 string
+		provider             CloudProvider
+		checkInstallKueue    bool
+		checkInstallKarpenter bool
+		checkInstallCilium    bool
+	}{
+		{
+			name:              "AWS provider",
+			provider:          ProviderAWS,
+			checkInstallKueue: true,
+			checkInstallKarpenter: true,
+			checkInstallCilium: true,
+		},
+		{
+			name:              "Azure provider",
+			provider:          ProviderAzure,
+			checkInstallKueue: true,
+			checkInstallKarpenter: false,
+			checkInstallCilium: true, // Azure also installs Cilium
+		},
+		{
+			name:              "GCP provider",
+			provider:          ProviderGCP,
+			checkInstallKueue: true,
+			checkInstallKarpenter: false,
+			checkInstallCilium: false,
+		},
+		{
+			name:              "unknown provider defaults",
+			provider:          "unknown",
+			checkInstallKueue: true,
+			checkInstallKarpenter: false,
+			checkInstallCilium: false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			config := GetDefaultOperatorConfig(tt.provider)
+
+			// Check core operators (always installed)
+			assert.True(t, config.InstallKueue)
+			assert.True(t, config.InstallTrainingOperator)
+			assert.True(t, config.InstallMPIOperator)
+			assert.True(t, config.InstallKubeRay)
+			assert.True(t, config.InstallDaskOperator)
+			assert.True(t, config.InstallSparkOperator)
+			assert.True(t, config.InstallKServe)
+			assert.True(t, config.InstallNvidiaDevicePlugin)
+			assert.True(t, config.InstallPrometheus)
+			assert.True(t, config.InstallGrafana)
+
+			// Check provider-specific settings
+			if tt.checkInstallKarpenter {
+				assert.True(t, config.InstallKarpenter, "Karpenter should be installed for AWS")
+			} else {
+				assert.False(t, config.InstallKarpenter, "Karpenter should not be installed for non-AWS")
+			}
+
+			if tt.checkInstallCilium {
+				assert.True(t, config.InstallCilium, "Cilium should be installed for AWS")
+			} else {
+				assert.False(t, config.InstallCilium, "Cilium should not be installed for non-AWS")
+			}
+		})
+	}
+}
+
