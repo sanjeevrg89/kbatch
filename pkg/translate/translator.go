@@ -1,7 +1,7 @@
 package translate
 
 import (
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

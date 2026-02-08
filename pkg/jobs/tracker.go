@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quantum/quantum/pkg/scheduler"
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	kueuev1beta1 "sigs.k8s.io/kueue/apis/kueue/v1beta1"

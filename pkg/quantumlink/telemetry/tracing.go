@@ -168,32 +168,32 @@ func WithSpan(ctx context.Context, name string, fn func(context.Context) error, 
 	return nil
 }
 
-// Common attributes
-var (
+// Common attribute keys
+const (
 	// Job attributes
-	AttrJobID          = attribute.String("quantumlink.job.id", "")
-	AttrJobName        = attribute.String("quantumlink.job.name", "")
-	AttrJobNamespace   = attribute.String("quantumlink.job.namespace", "")
-	AttrJobScheduler    = attribute.String("quantumlink.job.scheduler", "")
-	AttrJobPriority    = attribute.Int64("quantumlink.job.priority", 0)
+	AttrJobIDKey          = "quantumlink.job.id"
+	AttrJobNameKey        = "quantumlink.job.name"
+	AttrJobNamespaceKey   = "quantumlink.job.namespace"
+	AttrJobSchedulerKey   = "quantumlink.job.scheduler"
+	AttrJobPriorityKey    = "quantumlink.job.priority"
 
 	// GPU attributes
-	AttrGPUCount       = attribute.Int64("quantumlink.gpus.count", 0)
-	AttrGPUsPerNode    = attribute.Int64("quantumlink.gpus.per_node", 0)
-	AttrNVLinkEnabled  = attribute.Bool("quantumlink.nvlink.enabled", false)
-	AttrNVSwitchID     = attribute.Int64("quantumlink.nvswitch.id", 0)
+	AttrGPUCountKey       = "quantumlink.gpus.count"
+	AttrGPUsPerNodeKey    = "quantumlink.gpus.per_node"
+	AttrNVLinkEnabledKey  = "quantumlink.nvlink.enabled"
+	AttrNVSwitchIDKey     = "quantumlink.nvswitch.id"
 
 	// Node attributes
-	AttrNodeName       = attribute.String("quantumlink.node.name", "")
-	AttrNodeZone       = attribute.String("quantumlink.node.zone", "")
+	AttrNodeNameKey       = "quantumlink.node.name"
+	AttrNodeZoneKey       = "quantumlink.node.zone"
 
 	// Scheduler attributes
-	AttrSchedulerName  = attribute.String("quantumlink.scheduler.name", "")
-	AttrSchedulerDecision = attribute.String("quantumlink.scheduler.decision", "")
+	AttrSchedulerNameKey  = "quantumlink.scheduler.name"
+	AttrSchedulerDecisionKey = "quantumlink.scheduler.decision"
 
 	// Error attributes
-	AttrErrorType      = attribute.String("quantumlink.error.type", "")
-	AttrErrorMessage   = attribute.String("quantumlink.error.message", "")
+	AttrErrorTypeKey      = "quantumlink.error.type"
+	AttrErrorMessageKey   = "quantumlink.error.message"
 )
 
 // Helper functions for common tracing patterns
@@ -202,16 +202,16 @@ var (
 func (t *Tracer) TraceJobSubmission(ctx context.Context, jobID, scheduler string, fn func(context.Context) error) error {
 	ctx, span := t.StartSpan(ctx, "JobSubmission",
 		trace.WithAttributes(
-			AttrJobID.String(jobID),
-			AttrSchedulerName.String(scheduler),
+			attribute.String(AttrJobIDKey, jobID),
+			attribute.String(AttrSchedulerNameKey, scheduler),
 		),
 	)
 	defer span.End()
 
 	if err := fn(ctx); err != nil {
 		span.SetAttributes(
-			AttrErrorType.String("submission_failed"),
-			AttrErrorMessage.String(err.Error()),
+			attribute.String(AttrErrorTypeKey, "submission_failed"),
+			attribute.String(AttrErrorMessageKey, err.Error()),
 		)
 		span.RecordError(err)
 		return err
@@ -225,7 +225,7 @@ func (t *Tracer) TraceJobSubmission(ctx context.Context, jobID, scheduler string
 func (t *Tracer) TraceSchedulerCall(ctx context.Context, scheduler, operation string, fn func(context.Context) error) error {
 	ctx, span := t.StartSpan(ctx, "SchedulerCall",
 		trace.WithAttributes(
-			AttrSchedulerName.String(scheduler),
+			attribute.String(AttrSchedulerNameKey, scheduler),
 			attribute.String("quantumlink.scheduler.operation", operation),
 		),
 	)
@@ -233,8 +233,8 @@ func (t *Tracer) TraceSchedulerCall(ctx context.Context, scheduler, operation st
 
 	if err := fn(ctx); err != nil {
 		span.SetAttributes(
-			AttrErrorType.String("scheduler_error"),
-			AttrErrorMessage.String(err.Error()),
+			attribute.String(AttrErrorTypeKey, "scheduler_error"),
+			attribute.String(AttrErrorMessageKey, err.Error()),
 		)
 		span.RecordError(err)
 		return err
@@ -255,8 +255,8 @@ func (t *Tracer) TraceSyncOperation(ctx context.Context, operation, source strin
 
 	if err := fn(ctx); err != nil {
 		span.SetAttributes(
-			AttrErrorType.String("sync_error"),
-			AttrErrorMessage.String(err.Error()),
+			attribute.String(AttrErrorTypeKey, "sync_error"),
+			attribute.String(AttrErrorMessageKey, err.Error()),
 		)
 		span.RecordError(err)
 		return err
@@ -269,15 +269,15 @@ func (t *Tracer) TraceSyncOperation(ctx context.Context, operation, source strin
 func (t *Tracer) TraceTopologyDiscovery(ctx context.Context, node string, fn func(context.Context) error) error {
 	ctx, span := t.StartSpan(ctx, "TopologyDiscovery",
 		trace.WithAttributes(
-			AttrNodeName.String(node),
+			attribute.String(AttrNodeNameKey, node),
 		),
 	)
 	defer span.End()
 
 	if err := fn(ctx); err != nil {
 		span.SetAttributes(
-			AttrErrorType.String("discovery_error"),
-			AttrErrorMessage.String(err.Error()),
+			attribute.String(AttrErrorTypeKey, "discovery_error"),
+			attribute.String(AttrErrorMessageKey, err.Error()),
 		)
 		span.RecordError(err)
 		return err
@@ -297,8 +297,8 @@ func (t *Tracer) TraceAdmissionRequest(ctx context.Context, operation string, fn
 
 	if err := fn(ctx); err != nil {
 		span.SetAttributes(
-			AttrErrorType.String("admission_error"),
-			AttrErrorMessage.String(err.Error()),
+			attribute.String(AttrErrorTypeKey, "admission_error"),
+			attribute.String(AttrErrorMessageKey, err.Error()),
 		)
 		span.RecordError(err)
 		return err
@@ -346,8 +346,8 @@ func (t *Tracer) GRPCMiddleware(method string) func(ctx context.Context, req int
 
 		if err != nil {
 			span.SetAttributes(
-				AttrErrorType.String("grpc_error"),
-				AttrErrorMessage.String(err.Error()),
+				attribute.String(AttrErrorTypeKey, "grpc_error"),
+				attribute.String(AttrErrorMessageKey, err.Error()),
 			)
 			span.RecordError(err)
 		}
@@ -356,26 +356,52 @@ func (t *Tracer) GRPCMiddleware(method string) func(ctx context.Context, req int
 	}
 }
 
+
 // SpanContextCarrier extracts span context from headers
 type SpanContextCarrier struct {
-	TraceID  string
-	SpanID   string
-	Sampled  string
+	headers map[string]string
+}
+
+// NewSpanContextCarrier creates a new carrier from HTTP headers
+func NewSpanContextCarrier(h http.Header) SpanContextCarrier {
+	c := SpanContextCarrier{headers: make(map[string]string)}
+	for k, v := range h {
+		if len(v) > 0 {
+			c.headers[k] = v[0]
+		}
+	}
+	return c
+}
+
+// Get implements propagation.TextMapCarrier
+func (c SpanContextCarrier) Get(key string) string {
+	return c.headers[key]
+}
+
+// Set implements propagation.TextMapCarrier
+func (c SpanContextCarrier) Set(key string, value string) {
+	c.headers[key] = value
+}
+
+// Keys implements propagation.TextMapCarrier
+func (c SpanContextCarrier) Keys() []string {
+	keys := make([]string, 0, len(c.headers))
+	for k := range c.headers {
+		keys = append(keys, k)
+	}
+	return keys
 }
 
 // GetSpanContext extracts span context from HTTP headers
 func GetSpanContext(r *http.Request) context.Context {
-	carrier := SpanContextCarrier{
-		TraceID: r.Header.Get("Traceparent"),
-		SpanID:  r.Header.Get("Traceparent"),
-		Sampled:  r.Header.Get("Traceparent"),
-	}
-
-	ctx := otel.GetTextMapPropagator().Extract(r.Context(), carrier)
-	return ctx
+	prop := propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})
+	carrier := propagation.HeaderCarrier(r.Header)
+	return prop.Extract(r.Context(), carrier)
 }
 
 // InjectSpanContext injects span context into HTTP headers
 func InjectSpanContext(ctx context.Context, r *http.Request) {
-	otel.GetTextMapPropagator().Inject(ctx, r.Header)
+	prop := propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{})
+	carrier := propagation.HeaderCarrier(r.Header)
+	prop.Inject(ctx, carrier)
 }

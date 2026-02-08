@@ -18,7 +18,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/quantum/quantum/pkg/relay"
+	"github.com/lifeiscrazy/quantumhpc/pkg/relay"
 )
 
 // RelayServer manages connections from Quantum Agents

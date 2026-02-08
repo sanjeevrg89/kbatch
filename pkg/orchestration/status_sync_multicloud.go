@@ -4,31 +4,35 @@ package orchestration
 import (
 	"context"
 	"fmt"
+	"time"
 
-	"github.com/quantum/quantum/pkg/db"
+	"github.com/lifeiscrazy/quantumhpc/pkg/db"
 )
 
-// MultiCloudStatusSyncController extends StatusSyncController for multi-cloud
+// MultiCloudStatusSyncController extends StateSyncController for multi-cloud support
 type MultiCloudStatusSyncController struct {
-	*StatusSyncController
-	oracleClient OracleClient
-	gcpClient    GCPClient
+	*StateSyncController
+	dbRepo        *db.JobRepository
+	coreweaveClient CoreWeaveClient
+	oracleClient  OracleClient
+	gcpClient     GCPClient
 }
 
 // NewMultiCloudStatusSyncController creates a new multi-cloud status sync controller
 func NewMultiCloudStatusSyncController(
 	dbRepo *db.JobRepository,
-	cwClient interface{}, // CoreWeave client
+	cwClient CoreWeaveClient,
 	oracleClient OracleClient,
 	gcpClient GCPClient,
 ) *MultiCloudStatusSyncController {
-	// TODO: Fix type conversion for cwClient
-	// baseController := NewStatusSyncController(dbRepo, cwClient)
+	baseController := NewStateSyncController()
 
 	return &MultiCloudStatusSyncController{
-		// StatusSyncController: baseController,
-		oracleClient: oracleClient,
-		gcpClient:    gcpClient,
+		StateSyncController: baseController,
+		dbRepo:              dbRepo,
+		coreweaveClient:     cwClient,
+		oracleClient:        oracleClient,
+		gcpClient:           gcpClient,
 	}
 }
 
@@ -82,11 +86,11 @@ func (s *MultiCloudStatusSyncController) syncJobStatusMultiCloud(ctx context.Con
 
 	if err != nil {
 		log.Warnf("Failed to get status for job %s on %s: %v", jobName, cloudProvider, err)
-		return s.handleJobNotFound(ctx, job)
+		return s.handleJobNotFoundMultiCloud(ctx, job)
 	}
 
 	// Map Kubernetes status to our status
-	newStatus := s.mapKubernetesStatus(k8sStatus)
+	newStatus := mapKubernetesStatus(k8sStatus)
 
 	// Update database if status changed
 	if newStatus != job.Status {
@@ -94,25 +98,65 @@ func (s *MultiCloudStatusSyncController) syncJobStatusMultiCloud(ctx context.Con
 
 		switch newStatus {
 		case "completed":
-			return s.db.UpdateJobCompleted(ctx, job.ID, 0, 0.0)
+			return s.dbRepo.UpdateJobCompleted(ctx, job.ID, 0, 0.0)
 		case "failed":
-			return s.db.UpdateJobCompleted(ctx, job.ID, 1, 0.0)
+			return s.dbRepo.UpdateJobCompleted(ctx, job.ID, 1, 0.0)
 		case "running":
 			if job.Status == "queued" || job.Status == "submitted" {
-				return s.db.UpdateJobStarted(ctx, job.ID)
+				return s.dbRepo.UpdateJobStarted(ctx, job.ID)
 			}
 		default:
-			return s.db.UpdateJobStatus(ctx, job.ID, newStatus)
+			return s.dbRepo.UpdateJobStatus(ctx, job.ID, newStatus)
 		}
 	}
 
 	return nil
 }
 
+// handleJobNotFoundMultiCloud handles the case where a job is not found in the cloud
+func (s *MultiCloudStatusSyncController) handleJobNotFoundMultiCloud(ctx context.Context, job *db.Job) error {
+	// If the job has been running for less than 1 minute, it might just be starting
+	if job.StartedAt.Valid && job.StartedAt.Time.After(time.Now().Add(-1*time.Minute)) {
+		log.Debugf("Job %s not found but recently started, skipping", job.Name)
+		return nil
+	}
+
+	// Mark as failed
+	log.Warnf("Job %s not found in cloud, marking as failed", job.Name)
+
+	// Update the job with error message
+	if err := s.dbRepo.UpdateJobCompleted(ctx, job.ID, 1, 0.0); err != nil {
+		return err
+	}
+
+	// Set error message
+	errorMsg := fmt.Sprintf("Job not found in %s cluster (may have been deleted)", job.CloudProvider.String)
+	return s.dbRepo.UpdateJobError(ctx, job.ID, errorMsg)
+}
+
+// mapKubernetesStatus maps Kubernetes pod status to our job status
+func mapKubernetesStatus(k8sStatus string) string {
+	// Map Kubernetes status to database status
+	switch k8sStatus {
+	case "Pending":
+		return "queued" // Waiting to be scheduled
+	case "Running":
+		return "running"
+	case "Completed", "Succeeded":
+		return "completed"
+	case "Failed":
+		return "failed"
+	case "Unknown":
+		return "running" // Keep as running, will check again next cycle
+	default:
+		return "running"
+	}
+}
+
 // syncJobsMultiCloud syncs all running jobs across multiple clouds
 func (s *MultiCloudStatusSyncController) syncJobsMultiCloud(ctx context.Context) error {
 	// Get all running jobs
-	jobs, err := s.db.GetRunningJobs(ctx)
+	jobs, err := s.dbRepo.GetRunningJobs(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to get running jobs: %w", err)
 	}
@@ -138,4 +182,32 @@ func (s *MultiCloudStatusSyncController) syncJobsMultiCloud(ctx context.Context)
 	}
 
 	return nil
+}
+
+// StartMultiCloudSync starts the multi-cloud sync loop
+func (s *MultiCloudStatusSyncController) StartMultiCloudSync(ctx context.Context) error {
+	log.Info("Starting multi-cloud status sync controller")
+
+	ticker := time.NewTicker(s.syncInterval)
+	defer ticker.Stop()
+
+	// Do an initial sync immediately
+	if err := s.syncJobsMultiCloud(ctx); err != nil {
+		log.Errorf("Initial multi-cloud sync error: %v", err)
+	}
+
+	for {
+		select {
+		case <-ctx.Done():
+			log.Info("Multi-cloud status sync controller stopped")
+			return ctx.Err()
+		case <-s.stopCh:
+			log.Info("Multi-cloud status sync controller stopped via stop channel")
+			return nil
+		case <-ticker.C:
+			if err := s.syncJobsMultiCloud(ctx); err != nil {
+				log.Errorf("Multi-cloud sync error: %v", err)
+			}
+		}
+	}
 }

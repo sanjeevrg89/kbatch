@@ -15,7 +15,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/quantum/quantum/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
 )
 
 // FaultHandlerController detects failures and auto-retries with adjusted resources

@@ -52,7 +52,7 @@ A comprehensive, production-ready audit logging system for QuantumHPC with suppo
 ### Go Module
 
 ```go
-import "github.com/quantumhpc/quantumhpc/pkg/audit"
+import "github.com/quantum/quantum/pkg/audit"
 ```
 
 ### Kubernetes Deployment
@@ -72,7 +72,7 @@ package main
 
 import (
     "context"
-    "github.com/quantumhpc/quantumhpc/pkg/audit"
+    "github.com/quantum/quantum/pkg/audit"
     "go.uber.org/zap"
 )
 
@@ -135,7 +135,7 @@ func main() {
 ```go
 import (
     "net/http"
-    "github.com/quantumhpc/quantumhpc/pkg/audit"
+    "github.com/quantum/quantum/pkg/audit"
 )
 
 func setupServer(auditLogger *audit.AuditLogger) *http.Server {
@@ -159,7 +159,7 @@ func setupServer(auditLogger *audit.AuditLogger) *http.Server {
 ### Kubernetes Event Watching
 
 ```go
-import "github.com/quantumhpc/quantumhpc/pkg/audit"
+import "github.com/quantum/quantum/pkg/audit"
 
 // Configure Kubernetes watcher
 k8sConfig := &audit.K8sAuditConfig{
@@ -187,7 +187,7 @@ defer watcher.Stop()
 ### SIEM Integration
 
 ```go
-import "github.com/quantumhpc/quantumhpc/pkg/audit"
+import "github.com/quantum/quantum/pkg/audit"
 
 // Configure SIEM integration
 siemConfig := &audit.SIEMConfig{

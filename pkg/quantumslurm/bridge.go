@@ -32,10 +32,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quantum/quantum/pkg/k8s"
-	"github.com/quantum/quantum/pkg/scheduler"
-	"github.com/quantum/quantum/pkg/slurm"
-	"github.com/quantum/quantum/pkg/translate"
+	"github.com/lifeiscrazy/quantumhpc/pkg/k8s"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/translate"
 )
 
 // Bridge is the main QuantumSLURM bridge component

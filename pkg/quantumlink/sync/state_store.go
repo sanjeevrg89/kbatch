@@ -13,7 +13,7 @@ import (
 )
 
 // StateStore stores and retrieves job and node mappings
-type StateStore struct {
+type InMemoryStateStore struct {
 	mu           sync.RWMutex
 	logger       *zap.Logger
 	config       *StateStoreConfig
@@ -45,12 +45,12 @@ type StateStoreConfig struct {
 }
 
 // NewStateStore creates a new state store
-func NewStateStore(config *StateStoreConfig, logger *zap.Logger) *StateStore {
+func NewStateStore(config *StateStoreConfig, logger *zap.Logger) *InMemoryStateStore {
 	if config == nil {
 		config = &StateStoreConfig{}
 	}
 
-	ss := &StateStore{
+	ss := &InMemoryStateStore{
 		config:       config,
 		logger:       logger.Named("state_store"),
 		jobMappings:  make(map[uint32]*JobMapping),
@@ -74,7 +74,7 @@ func NewStateStore(config *StateStoreConfig, logger *zap.Logger) *StateStore {
 }
 
 // GetJobMapping retrieves a job mapping by Slurm job ID
-func (s *StateStore) GetJobMapping(ctx context.Context, jobID uint32) (*JobMapping, error) {
+func (s *InMemoryStateStore) GetJobMapping(ctx context.Context, jobID uint32) (*JobMapping, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -89,7 +89,7 @@ func (s *StateStore) GetJobMapping(ctx context.Context, jobID uint32) (*JobMappi
 }
 
 // SetJobMapping stores a job mapping
-func (s *StateStore) SetJobMapping(ctx context.Context, mapping *JobMapping) error {
+func (s *InMemoryStateStore) SetJobMapping(ctx context.Context, mapping *JobMapping) error {
 	if mapping == nil {
 		return fmt.Errorf("mapping cannot be nil")
 	}
@@ -110,7 +110,7 @@ func (s *StateStore) SetJobMapping(ctx context.Context, mapping *JobMapping) err
 }
 
 // DeleteJobMapping deletes a job mapping
-func (s *StateStore) DeleteJobMapping(ctx context.Context, jobID uint32) error {
+func (s *InMemoryStateStore) DeleteJobMapping(ctx context.Context, jobID uint32) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -121,7 +121,7 @@ func (s *StateStore) DeleteJobMapping(ctx context.Context, jobID uint32) error {
 }
 
 // GetJobMappingByPod retrieves a job mapping by K8s pod UID
-func (s *StateStore) GetJobMappingByPod(ctx context.Context, uid types.UID) (*JobMapping, error) {
+func (s *InMemoryStateStore) GetJobMappingByPod(ctx context.Context, uid types.UID) (*JobMapping, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -136,7 +136,7 @@ func (s *StateStore) GetJobMappingByPod(ctx context.Context, uid types.UID) (*Jo
 }
 
 // ListJobs lists all job mappings
-func (s *StateStore) ListJobs(ctx context.Context) ([]*JobMapping, error) {
+func (s *InMemoryStateStore) ListJobs(ctx context.Context) ([]*JobMapping, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -150,7 +150,7 @@ func (s *StateStore) ListJobs(ctx context.Context) ([]*JobMapping, error) {
 }
 
 // ListJobsByStatus lists job mappings by status
-func (s *StateStore) ListJobsByStatus(ctx context.Context, status string) ([]*JobMapping, error) {
+func (s *InMemoryStateStore) ListJobsByStatus(ctx context.Context, status string) ([]*JobMapping, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -166,7 +166,7 @@ func (s *StateStore) ListJobsByStatus(ctx context.Context, status string) ([]*Jo
 }
 
 // GetNodeMapping retrieves a node mapping by Slurm node name
-func (s *StateStore) GetNodeMapping(ctx context.Context, nodeName string) (*NodeMapping, error) {
+func (s *InMemoryStateStore) GetNodeMapping(ctx context.Context, nodeName string) (*NodeMapping, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -180,7 +180,7 @@ func (s *StateStore) GetNodeMapping(ctx context.Context, nodeName string) (*Node
 }
 
 // SetNodeMapping stores a node mapping
-func (s *StateStore) SetNodeMapping(ctx context.Context, mapping *NodeMapping) error {
+func (s *InMemoryStateStore) SetNodeMapping(ctx context.Context, mapping *NodeMapping) error {
 	if mapping == nil {
 		return fmt.Errorf("mapping cannot be nil")
 	}
@@ -200,7 +200,7 @@ func (s *StateStore) SetNodeMapping(ctx context.Context, mapping *NodeMapping) e
 }
 
 // DeleteNodeMapping deletes a node mapping
-func (s *StateStore) DeleteNodeMapping(ctx context.Context, nodeName string) error {
+func (s *InMemoryStateStore) DeleteNodeMapping(ctx context.Context, nodeName string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -211,7 +211,7 @@ func (s *StateStore) DeleteNodeMapping(ctx context.Context, nodeName string) err
 }
 
 // ListNodes lists all node mappings
-func (s *StateStore) ListNodes(ctx context.Context) ([]*NodeMapping, error) {
+func (s *InMemoryStateStore) ListNodes(ctx context.Context) ([]*NodeMapping, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -225,7 +225,7 @@ func (s *StateStore) ListNodes(ctx context.Context) ([]*NodeMapping, error) {
 }
 
 // GetStats returns statistics about the state store
-func (s *StateStore) GetStats(ctx context.Context) (*StateStoreStats, error) {
+func (s *InMemoryStateStore) GetStats(ctx context.Context) (*StateStoreStats, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -246,8 +246,41 @@ func (s *StateStore) GetStats(ctx context.Context) (*StateStoreStats, error) {
 	return stats, nil
 }
 
+// GetPartitionACL gets ACL for a partition
+func (s *InMemoryStateStore) GetPartitionACL(ctx context.Context, partition string) (*PartitionACL, error) {
+	// TODO: Implement actual ACL lookup from persistent store
+	return &PartitionACL{
+		Partition:     partition,
+		AllowedUsers:  []string{"*"},
+		DeniedUsers:   []string{},
+		AllowedGroups: []string{},
+		DeniedGroups:  []string{},
+	}, nil
+}
+
+// GetUserQuota gets user quota information
+func (s *InMemoryStateStore) GetUserQuota(ctx context.Context, userID string) (*UserQuota, error) {
+	// TODO: Implement actual quota lookup from persistent store
+	return &UserQuota{
+		UserID:         userID,
+		AvailableGPUs:  100,
+		MaxJobs:        100,
+		RunningJobs:    5,
+	}, nil
+}
+
+// GetUserUsage gets user resource usage
+func (s *InMemoryStateStore) GetUserUsage(ctx context.Context, userID string) (*UserUsage, error) {
+	// TODO: Implement actual usage lookup from persistent store
+	return &UserUsage{
+		UserID:       userID,
+		CPUUsage:     10.5,
+		FairShareCPU: 50.0,
+	}, nil
+}
+
 // Shutdown gracefully shuts down the state store
-func (s *StateStore) Shutdown(ctx context.Context) error {
+func (s *InMemoryStateStore) Shutdown(ctx context.Context) error {
 	s.logger.Info("Shutting down state store")
 
 	s.cancel()
@@ -273,7 +306,7 @@ func (s *StateStore) Shutdown(ctx context.Context) error {
 }
 
 // persistLoop periodically persists state to disk
-func (s *StateStore) persistLoop() {
+func (s *InMemoryStateStore) persistLoop() {
 	defer s.wg.Done()
 
 	ticker := time.NewTicker(s.config.PersistInterval)
@@ -290,7 +323,7 @@ func (s *StateStore) persistLoop() {
 }
 
 // persist persists state to disk
-func (s *StateStore) persist() {
+func (s *InMemoryStateStore) persist() {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
@@ -300,7 +333,7 @@ func (s *StateStore) persist() {
 }
 
 // ttlLoop periodically cleans up expired entries
-func (s *StateStore) ttlLoop() {
+func (s *InMemoryStateStore) ttlLoop() {
 	defer s.wg.Done()
 
 	ticker := time.NewTicker(time.Hour)
@@ -317,11 +350,10 @@ func (s *StateStore) ttlLoop() {
 }
 
 // cleanupExpired removes expired job mappings
-func (s *StateStore) cleanupExpired() {
+func (s *InMemoryStateStore) cleanupExpired() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	now := time.Now()
 	var expiredJobs []uint32
 
 	for jobID, mapping := range s.jobMappings {
@@ -357,6 +389,30 @@ type StateStoreStats struct {
 	TotalJobs    int            `json:"total_jobs"`
 	TotalNodes   int            `json:"total_nodes"`
 	JobsByStatus map[string]int `json:"jobs_by_status"`
+}
+
+// PartitionACL represents access control list for a partition
+type PartitionACL struct {
+	Partition     string   `json:"partition"`
+	AllowedUsers  []string `json:"allowed_users"`
+	DeniedUsers   []string `json:"denied_users"`
+	AllowedGroups []string `json:"allowed_groups"`
+	DeniedGroups  []string `json:"denied_groups"`
+}
+
+// UserQuota represents user quota information
+type UserQuota struct {
+	UserID        string `json:"user_id"`
+	AvailableGPUs int64  `json:"available_gpus"`
+	MaxJobs       int    `json:"max_jobs"`
+	RunningJobs   int    `json:"running_jobs"`
+}
+
+// UserUsage represents user resource usage
+type UserUsage struct {
+	UserID       string  `json:"user_id"`
+	CPUUsage     float64 `json:"cpu_usage"`
+	FairShareCPU float64 `json:"fair_share_cpu"`
 }
 
 // PersistentStateStore is a persistent implementation using a database

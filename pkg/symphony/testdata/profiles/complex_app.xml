@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<application name="ComplexMLApp" version="2.0" consumer="ml-team">
+    <description>Complex ML training application with GPU resources and custom scheduling</description>
+
+    <scheduling policy="priority" priority="500">
+        <queueName>gpu-queue</queueName>
+        <gangScheduling>true</gangScheduling>
+        <preemptive>true</preemptive>
+    </scheduling>
+
+    <sessionManager enabled="true" sessionTimeout="4h">
+        <maxSessions>10</maxSessions>
+        <taskRetryCount>5</taskRetryCount>
+        <taskRetryDelay>30000000000</taskRetryDelay>
+    </sessionManager>
+
+    <serviceInstanceManager enabled="true">
+        <healthCheckInterval>30000000000</healthCheckInterval>
+        <healthCheckThreshold>3</healthCheckThreshold>
+        <restartPolicy>on-failure</restartPolicy>
+    </serviceInstanceManager>
+
+    <service name="dataLoader" containerType="async">
+        <description>Data loading and preprocessing service</description>
+        <executable>/usr/bin/python3</executable>
+        <workingDir>/workspace</workingDir>
+
+        <environment>
+            <variable name="PYTHONPATH" value="/workspace:/usr/lib/python3.10"/>
+            <variable name="DATA_DIR" value="/data"/>
+            <variable name="BATCH_SIZE" value="32"/>
+        </environment>
+
+        <resources>
+            <minMemory>4096</minMemory>
+            <maxMemory>8192</maxMemory>
+            <minCPU>500</minCPU>
+            <maxCPU>1000</maxCPU>
+        </resources>
+
+        <instances min="2" max="10" initial="2"/>
+    </service>
+
+    <service name="trainer" containerType="sync">
+        <description>GPU training service</description>
+        <executable>/usr/local/bin/python</executable>
+        <workingDir>/workspace/training</workingDir>
+
+        <environment>
+            <variable name="CUDA_VISIBLE_DEVICES" value="0,1,2,3"/>
+            <variable name="NCCL_DEBUG" value="INFO"/>
+            <variable name="MODEL_PATH" value="/models/resnet50.pth"/>
+        </environment>
+
+        <resources>
+            <minMemory>16384</minMemory>
+            <maxMemory>32768</maxMemory>
+            <minCPU>2000</minCPU>
+            <maxCPU>4000</maxCPU>
+            <customResource type="GPU" vendor="NVIDIA" count="4" minModel="V100"/>
+        </resources>
+
+        <instances min="1" max="4" initial="1"/>
+    </service>
+
+    <service name="evaluator" containerType="sync">
+        <description>Model evaluation service</description>
+        <executable>/usr/bin/python3</executable>
+        <workingDir>/workspace/eval</workingDir>
+
+        <environment>
+            <variable name="EVAL_DATA" value="/data/val"/>
+            <variable name="CHECKPOINT_DIR" value="/checkpoints"/>
+        </environment>
+
+        <resources>
+            <minMemory>8192</minMemory>
+            <maxMemory>16384</maxMemory>
+            <minCPU>1000</minCPU>
+            <maxCPU>2000</maxCPU>
+            <customResource type="GPU" vendor="NVIDIA" count="1"/>
+        </resources>
+
+        <instances min="1" max="2" initial="1"/>
+    </service>
+
+    <highAvailability enabled="true" failoverMode="automatic">
+        <maxFailures>3</maxFailures>
+        <checkpointing>true</checkpointing>
+    </highAvailability>
+</application>

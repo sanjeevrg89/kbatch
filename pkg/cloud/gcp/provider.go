@@ -6,7 +6,7 @@ import (
 
 	"github.com/sirupsen/logrus"
 
-	"github.com/quantum/quantum/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
 )
 
 // GCPProvider implements cloud.ClusterProvider for GCP

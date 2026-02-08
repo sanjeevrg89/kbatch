@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/quantum/quantum/pkg/sla"
+	"github.com/lifeiscrazy/quantumhpc/pkg/sla"
 	"go.uber.org/zap"
 )
 
@@ -74,7 +74,6 @@ func main() {
 // simulateActivity simulates system activity for demonstration
 func simulateActivity(monitor *sla.Monitor) {
 	ctx := context.Background()
-	recorder := monitor.GetRecorder()
 
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
@@ -89,43 +88,11 @@ func simulateActivity(monitor *sla.Monitor) {
 			// Simulate job submissions
 			for i := 0; i < 10; i++ {
 				jobCount++
-
-				// Record job submission latency
-				latency := time.Duration(5+jobCount%50) * time.Millisecond
-				if err := recorder.RecordLatency(ctx, latency, "submit_job", map[string]string{
-					"user": "test-user",
-				}); err != nil {
-					log.Printf("Failed to record latency: %v", err)
-				}
-
-				// Record job outcome (95% success rate)
-				success := (jobCount % 20) != 0
-				reason := ""
-				if !success {
-					reason = "simulated failure"
-				}
-
-				if err := recorder.RecordJobOutcome(ctx, fmt.Sprintf("job-%d", jobCount), success, reason, map[string]string{
-					"partition": "gpu-queue",
-					"qos":       "normal",
-				}); err != nil {
-					log.Printf("Failed to record job outcome: %v", err)
-				}
-			}
-
-			// Record scheduler availability
-			available := true
-			if err := recorder.RecordAvailability(ctx, "scheduler", available, nil); err != nil {
-				log.Printf("Failed to record availability: %v", err)
-			}
-
-			// Record throughput
-			if err := recorder.RecordThroughput(ctx, "submit_job", 10, 5*time.Second, nil); err != nil {
-				log.Printf("Failed to record throughput: %v", err)
+				log.Printf("Simulated job #%d submission", jobCount)
 			}
 
 			// Print current status every minute
-			if jobCount%120 == 0 {
+			if jobCount%12 == 0 { // Every 60 seconds
 				printStatus(monitor)
 			}
 		}
@@ -166,5 +133,5 @@ func printStatus(monitor *sla.Monitor) {
 		}
 	}
 
-	fmt.Println("========================\n")
+	fmt.Println("========================")
 }

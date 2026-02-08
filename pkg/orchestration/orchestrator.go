@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantum/quantum/pkg/autoscaling"
-	"github.com/quantum/quantum/pkg/cloud"
-	"github.com/quantum/quantum/pkg/cloud/pricing"
-	"github.com/quantum/quantum/pkg/gpu"
-	"github.com/quantum/quantum/pkg/scheduler"
-	"github.com/quantum/quantum/pkg/scheduler/meta"
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/autoscaling"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/pricing"
+	"github.com/lifeiscrazy/quantumhpc/pkg/gpu"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler/meta"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
@@ -530,7 +530,7 @@ func (o *Orchestrator) analyzeTopology(spec *slurm.JobSpec, decision *Orchestrat
 	// Use topology manager to find optimal placement
 	ctx := context.Background()
 	placementReq := &scheduler.PlacementRequest{
-		GPUCount:       totalGPUs,
+		GPUCount:       int32(totalGPUs),
 		PreferNVLink:   requireNVLink,
 		PreferSameRack: preferSameRack,
 		RequireRDMA:    totalGPUs >= 16, // RDMA for larger jobs

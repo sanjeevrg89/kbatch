@@ -18,7 +18,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 
-	quantumlinktranslator "github.com/quantum/quantum/pkg/quantumlink/translator"
+	quantumlinktranslator "github.com/lifeiscrazy/quantumhpc/pkg/quantumlink/translator"
 )
 
 // JobSetScheduler implements Scheduler interface using Kubernetes JobSet API

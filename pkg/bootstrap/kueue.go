@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/quantum/quantum/pkg/k8s"
+	"github.com/lifeiscrazy/quantumhpc/pkg/k8s"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"

@@ -411,9 +411,12 @@ func (s *EtcdStateStore) Compact(ctx context.Context) error {
 
 // Defrag defragments the etcd storage
 func (s *EtcdStateStore) Defrag(ctx context.Context) error {
-	err := s.client.Defragment(ctx, s.config.Endpoints...)
-	if err != nil {
-		return fmt.Errorf("failed to defragment: %w", err)
+	// Defragment each endpoint
+	for _, endpoint := range s.config.Endpoints {
+		_, err := s.client.Defragment(ctx, endpoint)
+		if err != nil {
+			return fmt.Errorf("failed to defragment %s: %w", endpoint, err)
+		}
 	}
 
 	s.logger.Info("Defragmented etcd store")

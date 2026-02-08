@@ -3,8 +3,16 @@ package scheduler
 import (
 	"time"
 
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 )
+
+// JobResources represents resource requirements for a job
+type JobResources struct {
+	GPUs      int32 `json:"gpus"`
+	CPU       int32 `json:"cpu"`
+	MemoryMB  int64 `json:"memory_mb"`
+	StorageMB int64 `json:"storage_mb,omitempty"`
+}
 
 // SchedulingPolicy represents HPC scheduling semantics
 type SchedulingPolicy struct {

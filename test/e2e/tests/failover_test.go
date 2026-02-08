@@ -16,7 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	"github.com/quantum/quantum/test/e2e"
+	"github.com/lifeiscrazy/quantumhpc/test/e2e"
 )
 
 // FailoverTestSuite tests failure scenarios and recovery

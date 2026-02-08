@@ -183,7 +183,7 @@ func (c *SlurmRESTClientImpl) SubmitJob(ctx context.Context, job *SlurmJobSpec) 
 	}
 
 	jobID := result.JobID
-	if len(jobID) > 0 {
+	if jobID > 0 {
 		c.logger.Info("Job submitted to Slurm",
 			zap.Uint32("job_id", jobID),
 			zap.String("name", job.Name),
@@ -444,6 +444,46 @@ func loadJWTToken(keyFile string) (string, error) {
 	}
 
 	return token, nil
+}
+
+// SlurmJobSpec defines a Slurm job specification for REST API submission
+type SlurmJobSpec struct {
+	Name            string            `json:"name"`
+	Script          string            `json:"script"`
+	Partition       string            `json:"partition"`
+	NumNodes        int               `json:"num_nodes"`
+	NumCPUs         int               `json:"num_cpus"`
+	NumGPUs         int               `json:"num_gpus"`
+	NumTasks        int               `json:"num_tasks"`
+	MinCPUs         int               `json:"min_cpus,omitempty"`
+	MemoryPerCPU    int               `json:"memory_per_cpu"`
+	MemoryPerGPU    int               `json:"memory_per_gpu"`
+	TimeLimit       time.Duration     `json:"time_limit"`
+	WorkingDir      string            `json:"working_dir"`
+	Environment     map[string]string `json:"environment"`
+	StdOut          string            `json:"std_out"`
+	StdErr          string            `json:"std_err"`
+	Constraints     *SlurmConstraints `json:"constraints,omitempty"`
+	Contiguous      bool              `json:"contiguous,omitempty"`
+	Nodes           []string          `json:"nodes,omitempty"`
+	Exclude         []string          `json:"exclude,omitempty"`
+	GRES            string            `json:"gres,omitempty"`
+}
+
+// SlurmConstraints defines Slurm job constraints
+type SlurmConstraints struct {
+	Contiguous bool     `json:"contiguous,omitempty"`
+	Nodes      []string `json:"nodes,omitempty"`
+	Exclude    []string `json:"exclude,omitempty"`
+	NVLink     bool     `json:"nvlink,omitempty"`
+}
+
+// SlurmJobUpdate defines a Slurm job update request
+type SlurmJobUpdate struct {
+	Priority        *int32         `json:"priority,omitempty"`
+	TimeLimit       *time.Duration `json:"time_limit,omitempty"`
+	NumNodes        *int           `json:"num_nodes,omitempty"`
+	Comment         *string        `json:"comment,omitempty"`
 }
 
 // SlurmJobSubmitRequest represents a job submission request

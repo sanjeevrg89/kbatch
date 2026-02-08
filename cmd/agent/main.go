@@ -10,9 +10,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/quantum/quantum/pkg/agent"
-	"github.com/quantum/quantum/pkg/k8s"
-	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/agent"
+	"github.com/lifeiscrazy/quantumhpc/pkg/k8s"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
 )
 
 const version = "1.0.0"

@@ -15,7 +15,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/quantum/quantum/test/e2e"
+	"github.com/lifeiscrazy/quantumhpc/test/e2e"
 )
 
 // JobSubmissionTestSuite tests job submission and lifecycle management

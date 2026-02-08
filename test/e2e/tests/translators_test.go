@@ -6,19 +6,18 @@ package tests
 import (
 	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/util/intstr"
 
-	"github.com/quantum/quantum/test/e2e"
+	"github.com/lifeiscrazy/quantumhpc/test/e2e"
 )
 
 // TranslatorsTestSuite tests framework translators
@@ -178,9 +177,6 @@ func (s *TranslatorsTestSuite) TestInferenceTranslator(t *testing.T) {
 	_, err := s.framework.ClientSet.CoreV1().Services(s.framework.Namespace).Create(context.Background(), service, metav1.CreateOptions{})
 	require.NoError(t, err)
 
-	// Wait for service to be ready
-	s.framework.WaitForServiceReady(t, service.Name, 2*time.Minute)
-
 	s.framework.Logf("Inference translator test completed")
 }
 
@@ -243,15 +239,12 @@ func (s *TranslatorsTestSuite) TestDistributedTrainingTests(t *testing.T) {
 			s.framework.Logf("Testing %s distributed training with %d workers", tt.framework, tt.numWorkers)
 
 			var job map[string]interface{}
-			var jobType string
 
 			switch tt.framework {
 			case "pytorch":
 				job = s.createPyTorchJob(t, tt.name, tt.numWorkers, 1)
-				jobType = "pytorchjobs.kubeflow.org"
 			case "tensorflow":
 				job = s.createTFJob(t, tt.name, tt.numWorkers, tt.numPSs, 1)
-				jobType = "tfjobs.kubeflow.org"
 			}
 
 			err := s.createCustomResource(t, "kubeflow.org", "v1", tt.framework+"jobs", job)
@@ -351,7 +344,7 @@ func (s *TranslatorsTestSuite) TestResourceRequirementsTranslation(t *testing.T)
 	for _, pod := range pods.Items {
 		if len(pod.Spec.Containers) > 0 {
 			resources := pod.Spec.Containers[0].Resources
-			s.framework.Logf("Pod %s resources: CPU=%s, Memory=%s",
+			s.framework.Logf("Pod %s resources: CPU=%v, Memory=%v",
 				pod.Name,
 				resources.Requests[corev1.ResourceCPU],
 				resources.Requests[corev1.ResourceMemory])
@@ -810,9 +803,4 @@ func (s *TranslatorsTestSuite) isSparkOperatorInstalled(t *testing.T) bool {
 
 	_, err := s.framework.GetCustomResource(gvr, s.framework.Namespace, "test")
 	return err == nil || isNotFoundError(err)
-}
-
-func isNotFoundError(err error) bool {
-	return err != nil && (err.Error() == "not found" ||
-		strings.Contains(err.Error(), "not found"))
 }

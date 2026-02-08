@@ -6,7 +6,7 @@ import (
 	"math"
 	"sort"
 
-	"github.com/quantum/quantum/pkg/virtualkubelet"
+	"github.com/lifeiscrazy/quantumhpc/pkg/virtualkubelet"
 
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"

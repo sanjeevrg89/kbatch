@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<application name="SOAMApplication" version="1.0" consumer="soam-consumer">
+    <description>SOAM-enabled Symphony application with session and service management</description>
+
+    <scheduling policy="fair" priority="200">
+        <queueName>soam-queue</queueName>
+        <gangScheduling>true</gangScheduling>
+    </scheduling>
+
+    <sessionManager enabled="true" sessionTimeout="7200000000000">
+        <maxSessions>50</maxSessions>
+        <taskRetryCount>3</taskRetryCount>
+        <taskRetryDelay>60000000000</taskRetryDelay>
+    </sessionManager>
+
+    <soam>
+        <apiClass>com.ibm.soam.client.api.ServiceAPIClass</apiClass>
+        <sessionClass>com.ibm.soam.client.session.Session</sessionClass>
+        <allowUserImpersonation>true</allowUserImpersonation>
+        <security>
+            <authentication>true</authentication>
+            <authorization>true</authorization>
+            <encryption>true</encryption>
+        </security>
+    </soam>
+
+    <serviceInstanceManager enabled="true">
+        <healthCheckInterval>60000000000</healthCheckInterval>
+        <healthCheckThreshold>5</healthCheckThreshold>
+        <restartPolicy>always</restartPolicy>
+    </serviceInstanceManager>
+
+    <service name="soamComputeService" containerType="sync">
+        <description>SOAM compute service with session management</description>
+        <executable>/usr/local/bin/soam-service</executable>
+        <workingDir>/opt/soam/app</workingDir>
+
+        <environment>
+            <variable name="SOAM_HOME" value="/opt/ibm/soam"/>
+            <variable name="SOAM_SESSION_TIMEOUT" value="7200"/>
+            <variable name="SOAM_LOG_LEVEL" value="DEBUG"/>
+            <variable name="SOAM_SECURITY_ENABLED" value="true"/>
+        </environment>
+
+        <resources>
+            <minMemory>4096</minMemory>
+            <maxMemory>8192</maxMemory>
+            <minCPU>1000</minCPU>
+            <maxCPU>2000</maxCPU>
+        </resources>
+
+        <instances min="2" max="20" initial="5">
+            <scalingPolicy enabled="true" metric="queueDepth" target="10" cooldown="300000000000"/>
+        </instances>
+
+        <inputOutput>
+            <inputDir>/data/input</inputDir>
+            <outputDir>/data/output</outputDir>
+            <workingDir>/data/work</workingDir>
+            <streaming>false</streaming>
+        </inputOutput>
+    </service>
+
+    <service name="soamDataService" containerType="async">
+        <description>SOAM data service for I/O operations</description>
+        <executable>/usr/local/bin/soam-data-service</executable>
+        <workingDir>/opt/soam/data</workingDir>
+
+        <environment>
+            <variable name="SOAM_DATA_SIZE" value="large"/>
+            <variable name="SOAM_CACHE_SIZE" value="4096"/>
+        </environment>
+
+        <resources>
+            <minMemory>2048</minMemory>
+            <maxMemory>4096</maxMemory>
+            <minCPU>500</minCPU>
+            <maxCPU>1000</maxCPU>
+        </resources>
+
+        <instances min="1" max="5" initial="2"/>
+    </service>
+
+    <highAvailability enabled="true" failoverMode="automatic">
+        <maxFailures>5</maxFailures>
+        <checkpointing>true</checkpointing>
+    </highAvailability>
+</application>

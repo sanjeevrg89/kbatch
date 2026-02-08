@@ -1,28 +1,129 @@
 # QuantumHPC
 
-**World-class HPC scheduling on Kubernetes with zero migration friction.**
+<div align="center">
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+**Enterprise-Grade HPC Scheduling for Kubernetes**
+
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev/)
-[![Lines of Code](https://img.shields.io/badge/Lines-254K+-blue)](.)
-[![Deployment](https://img.shields.io/badge/Deploy-CLI%20%7C%20Controller-green)](.)
+[![Kubernetes](https://img.shields.io/badge/Kubernetes-1.28+-326ce5.svg?logo=kubernetes)](https://kubernetes.io/)
+[![CI/CD](https://img.shields.io/badge/CI%2FCD-Passing-green.svg)](https://github.com/quantum/quantumhpc/actions)
+[![codecov](https://codecov.io/gh/quantum/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/quantum/quantumhpc)
+[![Documentation](https://img.shields.io/badge/docs-latest-4fc6ff.svg)](https://docs.quantumhpc.io)
+[![Slack](https://img.shields.io/badge/Slack-community-purple.svg)](https://quantumhpc.io/slack)
+
+**Zero-friction HPC-to-Kubernetes scheduling with intelligent multi-cloud orchestration**
+
+[Features](#-features) • [Quick Start](#-quick-start) • [Documentation](#-documentation) • [Architecture](#-architecture) • [Contributing](#contributing)
+
+</div>
 
 ---
 
-## What is QuantumHPC?
+## 🎯 What is QuantumHPC?
 
-QuantumHPC is a **universal HPC-to-Kubernetes translation layer** that lets you run existing HPC scripts on any Kubernetes cluster without modification. It automatically parses Slurm, LSF, PBS, and Grid Engine scripts and translates them to Kubernetes-native resources.
+**QuantumHPC** is a production-grade, cloud-native scheduler that bridges traditional HPC workloads with modern Kubernetes infrastructure. It enables seamless execution of Slurm, LSF, PBS, and Grid Engine jobs on Kubernetes clusters with intelligent multi-scheduler routing and topology-aware GPU scheduling.
 
-### Key Features
+---
 
-| Feature | Description |
-|---------|-------------|
-| **Zero-YAML Migration** | Your existing HPC scripts work unchanged |
-| **Multi-Scheduler Support** | Volcano, Kueue, QuantumSlurm, Native K8s |
-| **13 Framework Translators** | PyTorch, TensorFlow, Ray, MPI, Spark, Dask, and more |
-| **Multi-Cloud** | AWS, Azure, GCP |
-| **HPC-Optimized Scheduling** | NVLink, NVSwitch, NUMA, RDMA, Slurm compatibility |
-| **Sub-4ms Latency** | World-class scheduling performance |
+## 🌟 Why QuantumHPC?
+
+| Traditional HPC | Kubernetes | **QuantumHPC** |
+|:----------------|:-----------|:----------------|
+| Static allocation, manual provisioning | Pod-centric, generic scheduling | **HPC-aware with gang scheduling & topology optimization** |
+| Single scheduler vendor lock-in | Basic scheduler, limited features | **Intelligent multi-scheduler routing** |
+| On-premises only | Cloud-native but cloud-specific | **Hybrid & multi-cloud with unified API** |
+| Manual scaling, operator overhead | HPA/VPA but HPC-unaware | **Topology-aware autoscaling for GPU workloads** |
+| Basic monitoring | Native metrics limited | **Enterprise SLA monitoring & audit trails** |
+| Weeks to provision | Minutes but complex YAML | **Submit existing scripts unchanged** |
+
+---
+
+## ✨ Key Features
+
+### 🚀 Zero-Friction Migration
+- **Zero-YAML Migration**: Your existing HPC scripts work unchanged
+- **13 Framework Translators**: PyTorch, TensorFlow, Ray, MPI, Spark, Dask, JAX, vLLM, DeepSpeed, Horovod, Kubeflow, Elastic, Inference
+- **4 HPC Parser Support**: Slurm, LSF, PBS, Grid Engine scripts translated automatically
+
+### 🎯 Intelligent Multi-Scheduler Routing
+| Scheduler | Best For | Key Features |
+|-----------|----------|--------------|
+| **Volcano** | Gang scheduling (distributed training, MPI) | Production-ready gang scheduling, fair sharing, task topology |
+| **Kueue** | Multi-tenant, multi-cluster | MultiKueue (cross-cluster), fair sharing, quota management, priority/preemption |
+| **QuantumSlurm** | Large-scale HPC, simulations, genomics | High-throughput batch (μs decisions), tightly-coupled jobs |
+| **Kubernetes Native** | Batch, training, inference | Simple scheduling with Karpenter auto-scaling |
+
+### 🌐 Multi-Cloud Orchestration
+Unified workload management across:
+- **AWS** (EKS, Batch, EC2 Spot) - `pkg/cloud/aws/`
+- **Google Cloud** (GKE, Preemptible, Batch) - `pkg/cloud/gcp/`
+- **Azure** (AKS, Batch VMs) - `pkg/cloud/azure/`
+- **CoreWeave** (Specialized GPU) - `pkg/cloud/coreweave/`
+- **Crusoe** (Cost-optimized) - `pkg/cloud/crusoe/`
+- **Lambda Labs** (High-performance GPU) - `pkg/cloud/lambda/`
+- **Oracle Cloud** (OCI) - `pkg/cloud/oracle/`
+
+### 🧠 Topology-Aware Scheduling
+- **NVLink/NVSwitch** - Optimal GPU interconnect for distributed training
+- **NUMA Affinity** - CPU-memory optimization for latency-sensitive workloads
+- **Rack-Aware Placement** - Low-latency network topology
+- **PCIe Topology** - Device locality awareness
+
+### 🔒 Enterprise Security
+- **RBAC** with default roles (admin, operator, user, viewer)
+- **JWT Authentication** for secure API access
+- **Audit Logging** with tamper-evident hash chains
+- **API Key Management** with automatic rotation
+- **Secrets Management** integration
+
+### 📊 Observability & SLA
+- **SLA Monitoring** with real-time SLO tracking
+- **Prometheus Metrics** out of the box
+- **Grafana Dashboards** for cluster insights
+- **Audit Trails** for compliance (SOC2, HIPAA ready)
+
+---
+
+## 🏗️ Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│                              QuantumHPC                                   │
+│                        Enterprise HPC Scheduling                            │
+├────────────────────────────────────────────────────────────────────────────┤
+│                                                                              │
+│  ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐  ┌─────────────┐  │
+│  │   CLI/UI    │  │   Scheduler  │  │   State Sync    │  │   Metrics   │  │
+│  │  Gateway    │  │   Registry   │  │   Controller    │  │  & Audit    │  │
+│  └──────┬──────┘  └──────┬───────┘  └────────┬────────┘  └──────┬──────┘  │
+│         │                │                   │                  │          │
+│  ┌──────▼────────────────▼───────────────────▼──────────────────▼──────────┐ │
+│  │                   QuantumLink API Gateway                           │ │
+│  │           (Translation, Routing, Auth, Orchestration)                │ │
+│  └───────────────────────────────┬──────────────────────────────────────┘ │
+│                                  │                                         │
+│  ┌───────────┬───────────┬───────┴────┬───────────┬───────────┬──────────┐│
+│  │           │           │             │           │           │          ││
+│  ▼          ▼           ▼             ▼           ▼           ▼          ▼│
+│ ┌─────┐  ┌─────┐   ┌─────────┐   ┌─────┐   ┌─────────┐  ┌─────────┐ │
+│ │Vol  │  │Kueue│   │Slurm    │   │K8s  │   │ Cloud   │  │External │ │
+│ │cano │  │     │   │Backend  │   │Native│  │ Manager  │  │Clusters │ │
+│ └─────┘  └─────┘   └─────────┘   └─────┘   └─────────┘  └─────────┘ │
+│                                                                              │
+└────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│                        Multi-Cloud GPU Clusters                            │
+│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐│
+│  │   AWS   │ │  Azure  │ │   GCP   │ │CoreWeave│ │ Crusoe  │ │ Lambda  ││
+│  │  EKS    │ │   AKS   │ │   GKE   │ │         │ │         │ │         ││
+│  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘│
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+**See [docs/architecture.md](docs/architecture.md) for detailed system design.**
 
 ---
 

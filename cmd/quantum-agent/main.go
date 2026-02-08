@@ -19,7 +19,7 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/quantum/quantum/pkg/relay/agent"
+	"github.com/lifeiscrazy/quantumhpc/pkg/relay/agent"
 )
 
 const (

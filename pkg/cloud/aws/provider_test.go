@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/quantum/quantum/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
 )
 
 // skipIfNoAWS skips the test if AWS provider cannot be created

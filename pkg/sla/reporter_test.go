@@ -343,6 +343,15 @@ func TestReporterCalculateCompliance(t *testing.T) {
 		Logger:   zap.NewNop(),
 	})
 
+	// Helper for approximate float comparison
+	almostEqual := func(a, b float64) bool {
+		diff := a - b
+		if diff < 0 {
+			diff = -diff
+		}
+		return diff < 0.0001
+	}
+
 	// Test threshold below
 	compliance := reporter.calculateCompliance(1.0, 2.0, ThresholdBelow)
 	if compliance != 100 {
@@ -351,7 +360,7 @@ func TestReporterCalculateCompliance(t *testing.T) {
 
 	compliance = reporter.calculateCompliance(3.0, 2.0, ThresholdBelow)
 	expected := (2.0 / 3.0) * 100
-	if compliance != expected {
+	if !almostEqual(compliance, expected) {
 		t.Errorf("Expected %f%% compliance, got %f", expected, compliance)
 	}
 
@@ -363,7 +372,7 @@ func TestReporterCalculateCompliance(t *testing.T) {
 
 	compliance = reporter.calculateCompliance(99.5, 99.9, ThresholdAbove)
 	expected = (99.5 / 99.9) * 100
-	if compliance != expected {
+	if !almostEqual(compliance, expected) {
 		t.Errorf("Expected %f%% compliance, got %f", expected, compliance)
 	}
 }
@@ -623,8 +632,8 @@ func TestReporterGetComplianceTrend(t *testing.T) {
 			t.Error("Report in trend is nil")
 		}
 
-		if report.Period.Type != "24h_interval" {
-			t.Errorf("Expected period type '24h_interval', got '%s'", report.Period.Type)
+		if report.Period.Type != "24h0m0s_interval" {
+			t.Errorf("Expected period type '24h0m0s_interval', got '%s'", report.Period.Type)
 		}
 	}
 }

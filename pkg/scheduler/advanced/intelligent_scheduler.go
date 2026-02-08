@@ -7,8 +7,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/quantum/quantum/pkg/slurm"
-	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
 )
 
 // IntelligentScheduler implements advanced HPC scheduling algorithms

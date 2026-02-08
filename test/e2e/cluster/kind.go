@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"sigs.k8s.io/kind/pkg/apis/config/v1alpha4"
-	kinddefaults "sigs.k8s.io/kind/pkg/apis/config/defaults"
 )
 
 // KindCluster manages a kind cluster for E2E testing
@@ -53,7 +52,7 @@ func NewKindCluster(t *testing.T, cfg KindConfig) *KindCluster {
 	// Create kind cluster config
 	config := &v1alpha4.Cluster{
 		TypeMeta: v1alpha4.TypeMeta{
-			APIVersion: v1alpha4.SchemeGroupVersion.String(),
+			APIVersion: "kind.x-k8s.io/v1alpha4",
 			Kind:       "Cluster",
 		},
 		Name: cfg.Name,
@@ -94,7 +93,7 @@ func (k *KindCluster) Create(ctx context.Context) error {
 
 	// Write config to temp file
 	configFile := filepath.Join(os.TempDir(), fmt.Sprintf("kind-config-%s.yaml", k.name))
-	configData, err := json.Marshal(k.config)
+	_, err := json.Marshal(k.config)
 	if err != nil {
 		return fmt.Errorf("failed to marshal kind config: %w", err)
 	}

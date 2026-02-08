@@ -4,7 +4,6 @@ package topology
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os/exec"
 	"regexp"
@@ -73,8 +72,8 @@ func (d *ExecDiscoverer) DiscoverClusterTopology(ctx context.Context) (*Topology
 		Nodes:    make(map[string]*NodeTopology),
 		Switches: make(map[string]*SwitchInfo),
 		NVLink:   &NVLinkFabric{Domains: make(map[string]*NVLinkDomain)},
-		RDMA:     &RDMAFabric{Controllers: make(map[string]*RDMAController)},
-		NUMA:     &NUMATopology{Nodes: make(map[int]*NUMANode)},
+		RDMA:     &RDMAFabric{Switches: make(map[string]*RDMASwitch), Hosts: make(map[string]*RDMAHost)},
+		NUMA:     &NUMATopology{Nodes: make(map[string]*NUMANodeInfo)},
 	}
 
 	// Discover all nodes
@@ -84,7 +83,7 @@ func (d *ExecDiscoverer) DiscoverClusterTopology(ctx context.Context) (*Topology
 	}
 
 	for _, node := range nodes {
-		topology.Nodes[node.Name] = node
+		topology.Nodes[node.Hostname] = node
 	}
 
 	// Discover GPU topology for each node
@@ -149,10 +148,11 @@ func (d *ExecDiscoverer) discoverNodes(ctx context.Context) (map[string]*NodeTop
 	node := &NodeTopology{
 		Name:     strings.TrimSpace(string(hostname)),
 		Hostname: strings.TrimSpace(string(hostname)),
-		GPUs:     make(map[int]*GPUInfo),
+		GPUs:     []GPUInfo{},
+		GPUsMap:  make(map[int]*GPUInfo),
 	}
 
-	nodes[node.Name] = node
+	nodes[node.Hostname] = node
 
 	return nodes, nil
 }
@@ -160,8 +160,9 @@ func (d *ExecDiscoverer) discoverNodes(ctx context.Context) (map[string]*NodeTop
 // discoverNodeTopology discovers topology for a specific node
 func (d *ExecDiscoverer) discoverNodeTopology(ctx context.Context, nodeName string) (*NodeTopology, error) {
 	node := &NodeTopology{
-		Name: nodeName,
-		GPUs: make(map[int]*GPUInfo),
+		Name:    nodeName,
+		GPUs:    []GPUInfo{},
+		GPUsMap: make(map[int]*GPUInfo),
 	}
 
 	// Discover GPUs
@@ -171,7 +172,8 @@ func (d *ExecDiscoverer) discoverNodeTopology(ctx context.Context, nodeName stri
 	}
 
 	for _, gpu := range gpus {
-		node.GPUs[gpu.ID] = gpu
+		node.GPUs = append(node.GPUs, *gpu)
+		node.GPUsMap[gpu.ID] = gpu
 	}
 
 	// Discover CPU topology
@@ -226,7 +228,7 @@ func (d *ExecDiscoverer) discoverGPUs(ctx context.Context) (map[int]*GPUInfo, er
 			memStr := strings.TrimSpace(fields[5])
 			memStr = strings.TrimSuffix(memStr, " MiB")
 			if memMB, err := strconv.Atoi(memStr); err == nil {
-				gpu.MemoryMB = memMB
+				gpu.MemoryMB = int64(memMB)
 			}
 		}
 
@@ -397,7 +399,7 @@ func (d *ExecDiscoverer) parseNumactlNodeLine(line string, gpus map[int]*GPUInfo
 	for i, field := range fields {
 		if field == "node" && i+1 < len(fields) {
 			// Found node number
-			nodeNum, err := strconv.Atoi(fields[i+1])
+			_, err := strconv.Atoi(fields[i+1])
 			if err != nil {
 				continue
 			}
@@ -467,7 +469,7 @@ func (d *ExecDiscoverer) discoverNVLinkFabric(ctx context.Context, topology *Top
 				if !exists {
 					domain = &NVLinkDomain{
 						ID:       domainKey,
-						SwitchID: gpu.NVSwitchID,
+						SwitchID: fmt.Sprintf("%d", gpu.NVSwitchID),
 						Generation: gpu.NVLinkGeneration,
 						GPUs:     make([]int, 0),
 					}
@@ -485,6 +487,10 @@ func (d *ExecDiscoverer) discoverNVLinkFabric(ctx context.Context, topology *Top
 // discoverRDMAFabric discovers RDMA/InfiniBand fabric
 func (d *ExecDiscoverer) discoverRDMAFabric(ctx context.Context) (*RDMAFabric, error) {
 	fabric := &RDMAFabric{
+		Type:        "Unknown",
+		Subnet:      nil,
+		Switches:    make(map[string]*RDMASwitch),
+		Hosts:       make(map[string]*RDMAHost),
 		Controllers: make(map[string]*RDMAController),
 	}
 
@@ -563,7 +569,7 @@ func (d *ExecDiscoverer) parseSubnetManager(output string, fabric *RDMAFabric) {
 // discoverNUMATopology discovers NUMA topology
 func (d *ExecDiscoverer) discoverNUMATopology(ctx context.Context) (*NUMATopology, error) {
 	topology := &NUMATopology{
-		Nodes: make(map[int]*NUMANode),
+		Nodes: make(map[string]*NUMANodeInfo),
 	}
 
 	// Query NUMA topology
@@ -575,9 +581,10 @@ func (d *ExecDiscoverer) discoverNUMATopology(ctx context.Context) (*NUMATopolog
 	lines := strings.Split(string(output), "\n")
 	for _, line := range lines {
 		if strings.Contains(line, "node") && strings.Contains(line, "cpus:") {
-			node, err := d.parseNumactlNodeLine(line)
+			node, err := d.parseNumactlNodeLineV2(line)
 			if err == nil {
-				topology.Nodes[node.ID] = node
+				// Convert int ID to string key for the map
+				topology.Nodes[fmt.Sprintf("%d", node.ID)] = node
 			}
 		}
 	}
@@ -586,7 +593,7 @@ func (d *ExecDiscoverer) discoverNUMATopology(ctx context.Context) (*NUMATopolog
 }
 
 // parseNumactlNodeLine parses a node line from numactl
-func (d *ExecDiscoverer) parseNumactlNodeLine(line string) (*NUMANode, error) {
+func (d *ExecDiscoverer) parseNumactlNodeLineV2(line string) (*NUMANodeInfo, error) {
 	// Example: "node 0 cpus: 0 1 2 3 4 5 6 7 size: 128 MB"
 	fields := strings.Fields(line)
 
@@ -603,7 +610,7 @@ func (d *ExecDiscoverer) parseNumactlNodeLine(line string) (*NUMANode, error) {
 		return nil, err
 	}
 
-	node := &NUMANode{
+	node := &NUMANodeInfo{
 		ID:   nodeID,
 		CPUs: make([]int, 0),
 	}
@@ -629,7 +636,7 @@ func (d *ExecDiscoverer) parseNumactlNodeLine(line string) (*NUMANode, error) {
 			memStr = strings.TrimSuffix(memStr, "MB")
 			memStr = strings.TrimSpace(memStr)
 			if memMB, err := strconv.Atoi(memStr); err == nil {
-				node.MemoryMB = memMB
+				node.MemoryMB = int64(memMB)
 			}
 			break
 		}

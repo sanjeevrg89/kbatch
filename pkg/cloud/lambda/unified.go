@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantum/quantum/pkg/cloud/unified"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/unified"
 )
 
 const (

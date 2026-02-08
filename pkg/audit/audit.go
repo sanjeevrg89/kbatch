@@ -14,11 +14,9 @@ import (
 	"time"
 )
 
-// EventType categorizes audit events
-type EventType string
-
+// Additional EventType constants beyond those in types.go
 const (
-	// Authentication events
+	// Authentication events (extending types.go)
 	EventTypeLogin          EventType = "auth.login"
 	EventTypeLogout         EventType = "auth.logout"
 	EventTypeLoginFailed    EventType = "auth.login_failed"
@@ -26,7 +24,7 @@ const (
 	EventTypeAPIKeyCreated  EventType = "auth.api_key_created"
 	EventTypeAPIKeyRevoked  EventType = "auth.api_key_revoked"
 
-	// Job lifecycle events
+	// Job lifecycle events (extending types.go)
 	EventTypeJobSubmitted   EventType = "job.submitted"
 	EventTypeJobStarted     EventType = "job.started"
 	EventTypeJobCompleted   EventType = "job.completed"
@@ -46,7 +44,7 @@ const (
 	EventTypeQuotaChanged    EventType = "config.quota_changed"
 	EventTypePolicyChanged   EventType = "config.policy_changed"
 
-	// Access control events
+	// Access control events (extending types.go)
 	EventTypeRoleAssigned    EventType = "rbac.role_assigned"
 	EventTypeRoleRevoked     EventType = "rbac.role_revoked"
 	EventTypePermissionDenied EventType = "rbac.permission_denied"
@@ -71,165 +69,6 @@ const (
 	OutcomeDenied  Outcome = "denied"
 	OutcomeError   Outcome = "error"
 )
-
-// Severity indicates the importance of an audit event
-type Severity string
-
-const (
-	SeverityInfo     Severity = "info"
-	SeverityWarning  Severity = "warning"
-	SeverityCritical Severity = "critical"
-)
-
-// AuditEvent represents an immutable audit log entry
-type AuditEvent struct {
-	// Unique identifier for this event (UUID)
-	ID string `json:"id"`
-
-	// Timestamp in RFC3339Nano format (UTC)
-	Timestamp string `json:"timestamp"`
-
-	// Event classification
-	Type     EventType `json:"type"`
-	Severity Severity  `json:"severity"`
-	Outcome  Outcome   `json:"outcome"`
-
-	// Actor information (who performed the action)
-	Actor Actor `json:"actor"`
-
-	// Target information (what was affected)
-	Target Target `json:"target"`
-
-	// Request context
-	Request RequestContext `json:"request"`
-
-	// Action details
-	Action string                 `json:"action"`
-	Reason string                 `json:"reason,omitempty"`
-	Details map[string]interface{} `json:"details,omitempty"`
-
-	// Change tracking (before/after state for mutations)
-	Changes *ChangeSet `json:"changes,omitempty"`
-
-	// Compliance metadata
-	Compliance ComplianceMetadata `json:"compliance"`
-
-	// Cryptographic integrity
-	Hash         string `json:"hash"`
-	PreviousHash string `json:"previous_hash"`
-}
-
-// Actor represents who performed an action
-type Actor struct {
-	Type       string `json:"type"` // user, service, system
-	ID         string `json:"id"`
-	Name       string `json:"name,omitempty"`
-	Email      string `json:"email,omitempty"`
-	IP         string `json:"ip,omitempty"`
-	UserAgent  string `json:"user_agent,omitempty"`
-	SessionID  string `json:"session_id,omitempty"`
-	ServiceAccount string `json:"service_account,omitempty"`
-}
-
-// Target represents what was affected by an action
-type Target struct {
-	Type      string `json:"type"` // job, cluster, user, config, etc.
-	ID        string `json:"id"`
-	Name      string `json:"name,omitempty"`
-	Namespace string `json:"namespace,omitempty"`
-	Cluster   string `json:"cluster,omitempty"`
-}
-
-// RequestContext provides request-level context
-type RequestContext struct {
-	TraceID   string `json:"trace_id,omitempty"`
-	SpanID    string `json:"span_id,omitempty"`
-	RequestID string `json:"request_id,omitempty"`
-	Method    string `json:"method,omitempty"`
-	Path      string `json:"path,omitempty"`
-	Query     string `json:"query,omitempty"`
-}
-
-// ChangeSet tracks before/after state for mutations
-type ChangeSet struct {
-	Before map[string]interface{} `json:"before,omitempty"`
-	After  map[string]interface{} `json:"after,omitempty"`
-	Fields []string               `json:"fields,omitempty"` // List of changed field names
-}
-
-// ComplianceMetadata tracks compliance-relevant information
-type ComplianceMetadata struct {
-	// Applicable regulations
-	Regulations []string `json:"regulations,omitempty"` // SOC2, HIPAA, FedRAMP, GDPR
-
-	// Data classification
-	DataClassification string `json:"data_classification,omitempty"` // public, internal, confidential, restricted
-
-	// Retention policy
-	RetentionDays int `json:"retention_days"`
-
-	// Legal hold (prevents deletion)
-	LegalHold bool `json:"legal_hold,omitempty"`
-}
-
-// AuditLogger is the main audit logging interface
-type AuditLogger interface {
-	// Log records an audit event
-	Log(ctx context.Context, event *AuditEvent) error
-
-	// Query retrieves audit events based on filters
-	Query(ctx context.Context, filter *AuditFilter) ([]*AuditEvent, error)
-
-	// Verify checks the integrity of the audit trail
-	Verify(ctx context.Context, startID, endID string) (*VerificationResult, error)
-
-	// Export exports audit events for compliance reporting
-	Export(ctx context.Context, filter *AuditFilter, format string, w io.Writer) error
-
-	// Close cleanly shuts down the logger
-	Close() error
-}
-
-// AuditFilter defines query parameters for audit events
-type AuditFilter struct {
-	// Time range
-	StartTime time.Time `json:"start_time,omitempty"`
-	EndTime   time.Time `json:"end_time,omitempty"`
-
-	// Event filters
-	Types      []EventType `json:"types,omitempty"`
-	Severities []Severity  `json:"severities,omitempty"`
-	Outcomes   []Outcome   `json:"outcomes,omitempty"`
-
-	// Actor filters
-	ActorID   string `json:"actor_id,omitempty"`
-	ActorType string `json:"actor_type,omitempty"`
-
-	// Target filters
-	TargetID   string `json:"target_id,omitempty"`
-	TargetType string `json:"target_type,omitempty"`
-	Namespace  string `json:"namespace,omitempty"`
-	Cluster    string `json:"cluster,omitempty"`
-
-	// Correlation
-	TraceID   string `json:"trace_id,omitempty"`
-	RequestID string `json:"request_id,omitempty"`
-
-	// Pagination
-	Limit  int `json:"limit,omitempty"`
-	Offset int `json:"offset,omitempty"`
-}
-
-// VerificationResult contains the result of audit trail verification
-type VerificationResult struct {
-	Valid        bool     `json:"valid"`
-	StartID      string   `json:"start_id"`
-	EndID        string   `json:"end_id"`
-	EventCount   int      `json:"event_count"`
-	InvalidCount int      `json:"invalid_count"`
-	InvalidIDs   []string `json:"invalid_ids,omitempty"`
-	VerifiedAt   string   `json:"verified_at"`
-}
 
 // ============================================================================
 // IN-MEMORY AUDIT LOGGER (for development/testing)
@@ -293,8 +132,8 @@ func (l *InMemoryAuditLogger) Log(ctx context.Context, event *AuditEvent) error 
 	}
 
 	// Set timestamp if not set
-	if event.Timestamp == "" {
-		event.Timestamp = time.Now().UTC().Format(time.RFC3339Nano)
+	if event.Timestamp.IsZero() {
+		event.Timestamp = time.Now().UTC()
 	}
 
 	// Add compliance metadata
@@ -307,7 +146,7 @@ func (l *InMemoryAuditLogger) Log(ctx context.Context, event *AuditEvent) error 
 
 	// Set default severity if not set
 	if event.Severity == "" {
-		event.Severity = severityForEventType(event.Type)
+		event.Severity = severityForEventType(event.EventType)
 	}
 
 	// Chain hash for integrity
@@ -368,7 +207,7 @@ func (l *InMemoryAuditLogger) Verify(ctx context.Context, startID, endID string)
 		Valid:      true,
 		StartID:    startID,
 		EndID:      endID,
-		VerifiedAt: time.Now().UTC().Format(time.RFC3339),
+		VerifiedAt: time.Now().UTC(),
 	}
 
 	inRange := startID == ""
@@ -439,8 +278,9 @@ func (l *InMemoryAuditLogger) Export(ctx context.Context, filter *AuditFilter, f
 		// Write CSV header
 		w.Write([]byte("id,timestamp,type,severity,outcome,actor_id,actor_type,target_id,target_type,action\n"))
 		for _, event := range events {
+			timestamp := event.Timestamp.Format(time.RFC3339Nano)
 			line := fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
-				event.ID, event.Timestamp, event.Type, event.Severity, event.Outcome,
+				event.ID, timestamp, event.EventType, event.Severity, event.Result,
 				event.Actor.ID, event.Actor.Type, event.Target.ID, event.Target.Type, event.Action)
 			w.Write([]byte(line))
 		}
@@ -471,15 +311,16 @@ func generateEventID() string {
 
 func computeEventHash(event *AuditEvent) string {
 	// Hash all fields except Hash itself
+	timestamp := event.Timestamp.Format(time.RFC3339Nano)
 	data := fmt.Sprintf("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
-		event.ID, event.Timestamp, event.Type, event.Severity, event.Outcome,
+		event.ID, timestamp, event.EventType, event.Severity, event.Result,
 		event.Actor.ID, event.Target.ID, event.Action, event.PreviousHash, event.Reason)
 
 	hash := sha256.Sum256([]byte(data))
 	return hex.EncodeToString(hash[:])
 }
 
-func severityForEventType(t EventType) Severity {
+func severityForEventType(t EventType) EventSeverity {
 	switch t {
 	case EventTypeLoginFailed, EventTypePermissionDenied, EventTypeJobFailed:
 		return SeverityWarning
@@ -496,16 +337,16 @@ func matchesFilter(event *AuditEvent, filter *AuditFilter) bool {
 	}
 
 	// Time range
-	eventTime, _ := time.Parse(time.RFC3339Nano, event.Timestamp)
-	if !filter.StartTime.IsZero() && eventTime.Before(filter.StartTime) {
+	eventTime := event.Timestamp
+	if filter.StartTime != nil && eventTime.Before(*filter.StartTime) {
 		return false
 	}
-	if !filter.EndTime.IsZero() && eventTime.After(filter.EndTime) {
+	if filter.EndTime != nil && eventTime.After(*filter.EndTime) {
 		return false
 	}
 
 	// Event type
-	if len(filter.Types) > 0 && !containsEventType(filter.Types, event.Type) {
+	if len(filter.EventTypes) > 0 && !containsEventType(filter.EventTypes, event.EventType) {
 		return false
 	}
 
@@ -515,7 +356,7 @@ func matchesFilter(event *AuditEvent, filter *AuditFilter) bool {
 	}
 
 	// Outcome
-	if len(filter.Outcomes) > 0 && !containsOutcome(filter.Outcomes, event.Outcome) {
+	if len(filter.Results) > 0 && !containsResult(filter.Results, event.Result) {
 		return false
 	}
 
@@ -570,7 +411,7 @@ func containsEventType(slice []EventType, item EventType) bool {
 	return false
 }
 
-func containsSeverity(slice []Severity, item Severity) bool {
+func containsSeverity(slice []EventSeverity, item EventSeverity) bool {
 	for _, s := range slice {
 		if s == item {
 			return true
@@ -579,7 +420,7 @@ func containsSeverity(slice []Severity, item Severity) bool {
 	return false
 }
 
-func containsOutcome(slice []Outcome, item Outcome) bool {
+func containsResult(slice []EventResult, item EventResult) bool {
 	for _, s := range slice {
 		if s == item {
 			return true
@@ -609,7 +450,7 @@ func NewEvent(eventType EventType) *EventBuilder {
 
 // WithActor sets the actor information
 func (b *EventBuilder) WithActor(actorType, actorID, actorName string) *EventBuilder {
-	b.event.Actor = Actor{
+	b.event.Actor = AuditEntity{
 		Type: actorType,
 		ID:   actorID,
 		Name: actorName,
@@ -625,7 +466,7 @@ func (b *EventBuilder) WithActorIP(ip string) *EventBuilder {
 
 // WithTarget sets the target information
 func (b *EventBuilder) WithTarget(targetType, targetID, targetName string) *EventBuilder {
-	b.event.Target = Target{
+	b.event.Target = AuditEntity{
 		Type: targetType,
 		ID:   targetID,
 		Name: targetName,
@@ -647,9 +488,8 @@ func (b *EventBuilder) WithTargetCluster(cluster string) *EventBuilder {
 
 // WithRequest sets the request context
 func (b *EventBuilder) WithRequest(traceID, spanID, requestID string) *EventBuilder {
-	b.event.Request = RequestContext{
+	b.event.Request = &AuditRequest{
 		TraceID:   traceID,
-		SpanID:    spanID,
 		RequestID: requestID,
 	}
 	return b
@@ -663,7 +503,7 @@ func (b *EventBuilder) WithAction(action string) *EventBuilder {
 
 // WithOutcome sets the outcome
 func (b *EventBuilder) WithOutcome(outcome Outcome) *EventBuilder {
-	b.event.Outcome = outcome
+	b.event.Result = EventResult(outcome)
 	return b
 }
 
@@ -690,7 +530,7 @@ func (b *EventBuilder) WithChanges(before, after map[string]interface{}, fields 
 }
 
 // WithSeverity sets the severity
-func (b *EventBuilder) WithSeverity(severity Severity) *EventBuilder {
+func (b *EventBuilder) WithSeverity(severity EventSeverity) *EventBuilder {
 	b.event.Severity = severity
 	return b
 }

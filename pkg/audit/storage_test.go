@@ -1,7 +1,6 @@
 package audit
 
 import (
-	"context"
 	"encoding/csv"
 	"encoding/json"
 	"os"
@@ -10,7 +9,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 )
 
 func TestPostgreSQLStorage_BuildWhereClause(t *testing.T) {
