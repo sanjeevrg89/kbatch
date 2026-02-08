@@ -1,0 +1,61 @@
+# GPU Test - Validates GPU availability and basic operations
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: quantumhpc-gpu-test
+  namespace: quantumhpc-test
+  labels:
+    test: pilot
+    tier: gpu
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      # GPU node selector
+      nodeSelector:
+        nvidia.com/gpu.present: "true"
+      containers:
+      - name: gpu-test
+        image: nvidia/cuda:12.1.0-runtime-ubuntu22.04
+        command:
+        - /bin/bash
+        - -c
+        - |
+          echo "=== QuantumHPC GPU Test ==="
+          echo "Started at: $(date)"
+
+          # Check nvidia-smi
+          echo "Checking GPU availability..."
+          nvidia-smi
+
+          if [ $? -eq 0 ]; then
+            echo "✓ nvidia-smi successful"
+
+            # Get GPU info
+            GPU_COUNT=$(nvidia-smi --query-gpu=count --format=csv,noheader | head -1)
+            echo "Found ${GPU_COUNT} GPU(s)"
+
+            # Run simple CUDA operation
+            echo "Running CUDA operation..."
+            /usr/local/cuda/extras/demo_suite/deviceQuery | head -20
+
+            echo "✓ GPU test completed successfully"
+          else
+            echo "✗ GPU not available or nvidia-smi failed"
+            exit 1
+          fi
+
+          echo "Completed at: $(date)"
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+          requests:
+            cpu: "1000m"
+            memory: "4Gi"
+        volumeMounts:
+        - name: tmp
+          mountPath: /tmp
+      volumes:
+      - name: tmp
+        emptyDir:
+          sizeLimit: 1Gi

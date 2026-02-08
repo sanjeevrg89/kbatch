@@ -1,0 +1,808 @@
+# Default values for QuantumHPC
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+
+global:
+  # Image registry for all images
+  imageRegistry: "ghcr.io/quantum/quantumhpc"
+
+  # Image pull policy
+  imagePullPolicy: IfNotPresent
+
+  # Image pull secrets
+  imagePullSecrets: []
+  # - name: regcred
+
+  # Common labels for all resources
+  labels: {}
+  #  team: platform
+  #  environment: production
+
+  # Storage class for persistent storage
+  storageClass: ""
+
+# Controller configuration
+controller:
+  # Enable the controller
+  enabled: true
+
+  # Replicas
+  replicas: 2
+
+  # Controller image
+  image:
+    repository: controller
+    tag: "v1.0.0"
+    pullPolicy: IfNotPresent
+
+  # Resource requests and limits
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+  # Pod annotations
+  podAnnotations: {}
+  #  prometheus.io/scrape: "true"
+  #  prometheus.io/port: "8080"
+
+  # Pod security context
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+
+  # Container security context
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+  # Node selector
+  nodeSelector: {}
+
+  # Tolerations
+  tolerations: []
+
+  # Affinity rules
+  affinity: {}
+
+  # Priority class
+  priorityClassName: ""
+
+  # Topology spread constraints
+  topologySpreadConstraints: []
+
+  # Environment variables
+  env: []
+  # - name: FEATURE_FLAG
+  #   value: "enabled"
+
+  # ConfigMap mounts
+  configMaps: []
+
+  # Secret mounts
+  secretsFrom: []
+
+# API Server configuration
+apiServer:
+  # Enable the API server
+  enabled: true
+
+  # Service type
+  service:
+    type: ClusterIP
+    port: 443
+    targetPort: 8443
+    annotations: {}
+    #  service.beta.kubernetes.io/aws-load-balancer-type: nlb
+
+  # Ingress configuration
+  ingress:
+    enabled: false
+    className: "nginx"
+    annotations: {}
+    #  cert-manager.io/cluster-issuer: "letsencrypt-prod"
+    #  nginx.ingress.kubernetes.io/auth-type: basic
+    #  nginx.ingress.kubernetes.io/auth-secret: quantumhpc-api-auth
+    hosts:
+      - host: api.quantumhpc.io
+        paths:
+          - path: /
+            pathType: Prefix
+    tls: []
+    #  - secretName: quantumhpc-api-tls
+    #    hosts:
+    #      - api.quantumhpc.io
+
+  # API Server image
+  image:
+    repository: api-server
+    tag: "v1.0.0"
+    pullPolicy: IfNotPresent
+
+  # Replicas
+  replicas: 2
+
+  # Resource requests and limits
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
+  # Pod annotations
+  podAnnotations: {}
+  #  prometheus.io/scrape: "true"
+  #  prometheus.io/port: "8080"
+
+  # Pod security context
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    fsGroup: 1000
+
+  # Container security context
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop:
+        - ALL
+
+  # Node selector
+  nodeSelector: {}
+
+  # Tolerations
+  tolerations: []
+
+  # Affinity rules
+  affinity: {}
+
+  # CORS configuration
+  cors:
+    enabled: true
+    allowedOrigins:
+      - "https://quantumhpc.io"
+      - "https://*.quantumhpc.io"
+    allowedMethods:
+      - GET
+      - POST
+      - PUT
+      - DELETE
+      - OPTIONS
+    allowedHeaders:
+      - "Content-Type"
+      - "Authorization"
+    exposedHeaders:
+      - "X-Job-ID"
+    maxAge: 86400
+    allowCredentials: true
+
+  # Rate limiting
+  rateLimit:
+    enabled: true
+    requestsPerSecond: 100
+    burst: 200
+
+  # Authentication
+  auth:
+    # JWT authentication
+    jwt:
+      enabled: true
+      secretName: quantumhpc-jwt
+      issuer: quantumhpc
+      audience: quantumhpc-api
+      expiry: 24h
+
+    # API key authentication
+    apiKey:
+      enabled: true
+      secretName: quantumhpc-api-keys
+
+    # OAuth/OIDC
+    oidc:
+      enabled: false
+      issuer: ""
+      clientId: ""
+      clientSecret: ""
+
+# Agent configuration
+agent:
+  # Enable the agent
+  enabled: true
+
+  # Agent image
+  image:
+    repository: agent
+    tag: "v1.0.0"
+    pullPolicy: IfNotPresent
+
+  # Resource requests and limits per agent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+  # DaemonSet or Deployment
+  deployment:
+    # Set to true for Deployment, false for DaemonSet
+    useDeployment: true
+    replicas: 1
+
+  # DaemonSet configuration
+  daemonSet:
+    # Run on all nodes by default
+    tolerations:
+      - operator: Exists
+    # Run on control plane nodes
+      - key: CriticalAddonsOnly
+        operator: Equal
+        value: "true"
+        effect: NoSchedule
+
+  # Update strategy
+  updateStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+      maxSurge: 0
+
+# Scheduler configuration
+scheduler:
+  # Scheduler registry configuration
+  registry:
+    defaultScheduler: kubernetes-native
+
+  # Volcano scheduler configuration
+  volcano:
+    enabled: false
+    # Volcano configuration will be managed by the Volcano sub-chart
+
+  # Kueue scheduler configuration
+  kueue:
+    enabled: false
+    # Kueue configuration will be managed by the Kueue sub-chart
+
+  # Scheduler routing rules
+  routing:
+    # Gang scheduling routing
+    gangScheduling:
+      enabled: true
+      scheduler: volcano
+      matchLabels:
+        quantumhpc.io/require-gang-scheduling: "true"
+
+    # Multi-cluster routing
+    multiCluster:
+      enabled: false
+      scheduler: kueue
+      matchLabels:
+        quantumhpc.io/require-multi-cluster: "true"
+
+    # Large batch routing
+    largeBatch:
+      enabled: true
+      threshold: 1000 # jobs
+      scheduler: quantumslurm
+      matchLabels:
+        quantumhpc.io/job-size: "large"
+
+  # QuantumSlurm configuration
+  quantumSlurm:
+    enabled: false
+    # External QuantumSlurm cluster configuration
+    endpoint: ""
+    token: ""
+    certificate: ""
+
+# Cloud provider configuration
+cloudProviders:
+  # AWS configuration
+  aws:
+    enabled: false
+    region: us-west-2
+    # EKS configuration
+    eks:
+      clusterName: ""
+      roleArn: ""
+    # Batch configuration
+    batch:
+      enabled: false
+      computeEnvironments: []
+      jobQueue: ""
+      jobDefinition: ""
+
+  # Azure configuration
+  azure:
+    enabled: false
+    subscriptionId: ""
+    resourceGroup: ""
+    # AKS configuration
+    aks:
+      clusterName: ""
+      resourceGroup: ""
+    # Batch configuration
+    batch:
+      enabled: false
+      accountName: ""
+
+  # GCP configuration
+  gcp:
+    enabled: false
+    project: ""
+    region: us-central1
+    # GKE configuration
+    gke:
+      clusterName: ""
+      location: ""
+    # Batch configuration
+    batch:
+      enabled: false
+      regions: []
+
+  # CoreWeave configuration
+  coreweave:
+    enabled: false
+    apiKey: ""
+    endpoint: https://api.coreweave.com
+
+  # Crusoe configuration
+  crusoe:
+    enabled: false
+    apiKey: ""
+    endpoint: https://api.crusoecloud.com
+
+  # Lambda Labs configuration
+  lambda:
+    enabled: false
+    apiKey: ""
+    endpoint: https://api.lambdalabs.com
+
+  # Oracle Cloud configuration
+  oracle:
+    enabled: false
+    tenancy: ""
+    compartmentId: ""
+    region: us-ashburn-1
+
+# Script parsers
+parsers:
+  # Slurm parser
+  slurm:
+    enabled: true
+    # Default partition if not specified
+    defaultPartition: default
+    # Default QoS if not specified
+    defaultQos: normal
+
+  # LSF parser
+  lsf:
+    enabled: true
+    # Default queue if not specified
+    defaultQueue: normal
+
+  # PBS parser
+  pbs:
+    enabled: true
+    # Default queue if not specified
+    defaultQueue: default
+
+  # Grid Engine parser
+  gridengine:
+    enabled: true
+    # Default queue if not specified
+    defaultQueue: all.q
+
+# Framework translators
+translators:
+  pytorch:
+    enabled: true
+    defaultImage: pytorch/pytorch:latest
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  tensorflow:
+    enabled: true
+    defaultImage: tensorflow/tensorflow:latest-gpu
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  ray:
+    enabled: true
+    defaultImage: rayproject/ray:latest-gpu
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  mpi:
+    enabled: true
+    defaultImage: mpioperator/mpitutorial:latest
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  spark:
+    enabled: true
+    defaultImage: spark:latest
+    defaultResources:
+      cpu: 2
+      memory: 4Gi
+
+  dask:
+    enabled: true
+    defaultImage: daskdev/dask:latest
+    defaultResources:
+      cpu: 2
+      memory: 4Gi
+
+  jax:
+    enabled: true
+    defaultImage: jaxci/cuda:latest
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  vllm:
+    enabled: true
+    defaultImage: vllm/vllm-openai:latest
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  deepspeed:
+    enabled: true
+    defaultImage: microsoft/deepspeed:latest
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  horovod:
+    enabled: true
+    defaultImage: horovod/horovod:latest
+    defaultResources:
+      nvidia.com/gpu: 1
+
+  kubeflow:
+    enabled: true
+    defaultImage: kubeflow/tf-job:latest-gpu
+    defaultResources:
+      nvidia.com/gpu: 1
+
+# Topology manager
+topology:
+  # Enable topology-aware scheduling
+  enabled: true
+
+  # NVLink awareness
+  nvlink:
+    enabled: true
+    # Prefer NVLink-connected GPUs
+    preferNVLink: true
+    # Minimum NVLink generation (1, 2, 3)
+    minGeneration: 2
+
+  # NVSwitch awareness
+  nvswitch:
+    enabled: true
+    # Prefer NVSwitch-connected nodes
+    preferNVSwitch: true
+    # Minimum NVSwitch generation (1, 2)
+    minGeneration: 1
+
+  # NUMA awareness
+  numa:
+    enabled: true
+    # Prefer NUMA-local CPU-GPU pairs
+    preferNUMALocal: true
+
+  # Rack awareness
+  rack:
+    enabled: true
+    # Prefer rack-local placement
+    preferRackLocal: false
+
+# State synchronization
+stateSync:
+  # Enable state synchronization
+  enabled: true
+
+  # Sync interval
+  interval: 30s
+
+  # Database configuration
+  database:
+    # PostgreSQL configuration
+    postgresql:
+      enabled: true
+      host: ""
+      port: 5432
+      database: quantumhpc
+      user: quantumhpc
+      # Use existing secret
+      existingSecret: ""
+      # SSL mode
+      sslMode: require
+
+  # Redis cache
+  redis:
+    enabled: true
+    host: ""
+    port: 6379
+    database: 0
+    # Use existing secret
+    existingSecret: ""
+    # TLS
+    tls:
+      enabled: false
+
+# Security configuration
+security:
+  # RBAC
+  rbac:
+    enabled: true
+    # Create default roles
+    createDefaultRoles: true
+    # Default roles to create
+    defaultRoles:
+      - admin
+      - operator
+      - user
+      - viewer
+
+  # Pod Security Standards
+  podSecurity:
+    # Pod Security Admission
+    enabled: true
+    # Policy to apply
+    policy: baseline
+    # Options: privileged, baseline, restricted
+
+  # Network policies
+  networkPolicy:
+    enabled: true
+    # Allow ingress from namespaces
+    ingressNamespaces: []
+    # Allow egress to namespaces
+    egressNamespaces: []
+
+# Audit logging
+audit:
+  enabled: true
+
+  # Audit log storage
+  storage:
+    # Local file storage
+    local:
+      enabled: true
+      path: /var/log/quantumhpc/audit
+      maxSize: 100Mi
+      maxFiles: 10
+
+    # S3 storage
+    s3:
+      enabled: false
+      bucket: ""
+      region: ""
+      prefix: audit/
+
+    # GCS storage
+    gcs:
+      enabled: false
+      bucket: ""
+      prefix: audit/
+
+  # Hash chain for tamper evidence
+  hashChain:
+    enabled: true
+
+  # Event retention
+  retention:
+    days: 90
+
+# Monitoring configuration
+monitoring:
+  # Enable monitoring
+  enabled: true
+
+  # Service monitor for Prometheus
+  serviceMonitor:
+    enabled: true
+    namespace: monitoring
+    interval: 30s
+    scrapeTimeout: 10s
+
+  # Prometheus rules
+  prometheusRules:
+    enabled: true
+    namespace: monitoring
+    rules:
+      - QuantumHPCAlerts
+
+  # Grafana dashboards
+  grafanaDashboards:
+    enabled: true
+    namespace: monitoring
+
+# Metrics
+metrics:
+  # Enable metrics export
+  enabled: true
+
+  # Prometheus endpoint
+  port: 9090
+  path: /metrics
+
+  # Metrics to collect
+  collectors:
+    - scheduler
+    - jobs
+    - cloud
+    - topology
+    - audit
+
+# SLA monitoring
+sla:
+  enabled: true
+
+  # SLA definition
+  definition:
+    name: quantumhpc-standard
+    version: "1.0"
+
+  # SLOs
+  slos:
+    - name: job-submission-latency
+      metricType: latency
+      target: 100
+      threshold: 500
+      unit: ms
+      measurementWindow: 5m
+
+    - name: job-success-rate
+      metricType: success_rate
+      target: 99.9
+      threshold: 99.0
+      unit: "%"
+      measurementWindow: 24h
+
+    - name: scheduler-throughput
+      metricType: throughput
+      target: 1000
+      threshold: 500
+      unit: jobs/min
+      measurementWindow: 5m
+
+  # Alerting
+  alerting:
+    enabled: true
+    # Alert channels
+    channels:
+      - type: slack
+        webhook: ""
+        channel: "#quantumhpc-alerts"
+      - type: pagerduty
+        integrationKey: ""
+      - type: email
+        recipients:
+          - ops@quantumhpc.io
+
+# Service configuration
+service:
+  # CLI service
+  cli:
+    enabled: true
+    type: ClusterIP
+    port: 8080
+
+  # gRPC service
+  grpc:
+    enabled: true
+    type: ClusterIP
+    port: 9090
+
+# Resource quotas
+resourceQuotas:
+  enabled: false
+
+  # Default resource quotas
+  quotas:
+    - name: default-quota
+      namespace: default
+      hard:
+        requests.cpu: "100"
+        requests.memory: 200Gi
+        requests.nvidia.com/gpu: "50"
+        persistentvolumeclaims: "20"
+      scopeSelector:
+        matchExpressions:
+          - operator: NotIn
+            values: ["system", "kube-system"]
+
+# Network policies
+networkPolicies:
+  enabled: false
+
+  # Default policies
+  policies:
+    - name: allow-from-control-plane
+      podSelector:
+        matchLabels:
+          app: quantumhpc-controller
+      policyTypes:
+        - Ingress
+        - Egress
+      ingress:
+        - from:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: kube-system
+        ports:
+          - protocol: TCP
+            port: 443
+
+# Pod disruption budget
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+  # maxUnavailable: 1
+
+# Priority class
+priorityClass:
+  enabled: true
+  name: quantumhpc-system
+  value: 1000000
+
+# Service account
+serviceAccount:
+  # Create service account
+  create: true
+  # Automount service account token
+  automountToken: true
+  # Annotations
+  annotations: {}
+
+# RBAC
+rbac:
+  # Create RBAC resources
+  create: true
+  # Cluster-wide resources
+  clusterRole: true
+
+# ConfigMap configuration
+configMaps:
+  # Main configuration
+  config:
+    create: true
+    # Configuration data
+    data: {}
+
+# Secret configuration
+secrets:
+  # API TLS secret
+  apiTls:
+    create: false
+    # Use existing secret
+    existingSecret: ""
+
+  # Database secret
+  database:
+    create: false
+    # Use existing secret
+    existingSecret: ""
+
+# Extra manifests
+extraManifests: []
+# - |
+#   apiVersion: v1
+#   kind: ConfigMap
+#   metadata:
+#     name: extra-config
+#     namespace: quantumhpc-system
+#   data:
+#     key: value

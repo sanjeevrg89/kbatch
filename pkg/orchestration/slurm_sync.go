@@ -468,22 +468,25 @@ func (s *SlurmClient) parseJobInfo(jobID string, output []byte) (*SlurmJobState,
 func (s *SlurmClient) parseGPUsFromTRES(output []byte) int32 {
 	outputStr := string(output)
 	// Look for billing=TRES or AllocTRES pattern
-	if strings.Contains(outputStr, "gres/gpu=") {
-		// Extract GPU count
-		idx := strings.Index(outputStr, "gres/gpu=")
-		if idx >= 0 {
-			remaining := outputStr[idx+9:]
-			var countStr strings.Builder
-			for i, c := range remaining {
-				if c >= '0' && c <= '9' {
-					countStr.WriteRune(c)
-				} else if i > 0 {
-					break
+	// Handle both "gres/gpu:1" and "gres/gpu=1" formats
+	for _, prefix := range []string{"gres/gpu:", "gres/gpu="} {
+		if strings.Contains(outputStr, prefix) {
+			// Extract GPU count
+			idx := strings.Index(outputStr, prefix)
+			if idx >= 0 {
+				remaining := outputStr[idx+len(prefix):]
+				var countStr strings.Builder
+				for i, c := range remaining {
+					if c >= '0' && c <= '9' {
+						countStr.WriteRune(c)
+					} else if i > 0 {
+						break
+					}
 				}
-			}
-			if countStr.Len() > 0 {
-				if count, err := strconv.ParseInt(countStr.String(), 10, 32); err == nil {
-					return int32(count)
+				if countStr.Len() > 0 {
+					if count, err := strconv.ParseInt(countStr.String(), 10, 32); err == nil {
+						return int32(count)
+					}
 				}
 			}
 		}

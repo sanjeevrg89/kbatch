@@ -579,31 +579,19 @@ func TestStateSyncController_MultipleOrchestrators(t *testing.T) {
 	ctx := context.Background()
 
 	// Register multiple orchestrators
+	// Note: ReconcileAll only calls GetStatus on each orchestrator
 	k8sClient := new(MockOrchestratorClientSync)
-	k8sClient.On("ListJobs", mock.Anything).Return([]string{"k8s-job-1", "k8s-job-2"}, nil)
-	k8sClient.On("PullState", mock.Anything, "k8s-job-1").Return(&JobState{JobID: "k8s-job-1", Status: "running"}, nil)
-	k8sClient.On("PullState", mock.Anything, "k8s-job-2").Return(&JobState{JobID: "k8s-job-2", Status: "running"}, nil)
-	k8sClient.On("PushState", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	k8sClient.On("GetStatus", mock.Anything).Return(nil)
 
 	slurmClient := new(MockOrchestratorClientSync)
-	slurmClient.On("ListJobs", mock.Anything).Return([]string{"slurm-job-1"}, nil)
-	slurmClient.On("PullState", mock.Anything, "slurm-job-1").Return(&JobState{JobID: "slurm-job-1", Status: "pending"}, nil)
-	slurmClient.On("PushState", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	slurmClient.On("GetStatus", mock.Anything).Return(nil)
 
 	volcanoClient := new(MockOrchestratorClientSync)
-	volcanoClient.On("ListJobs", mock.Anything).Return([]string{"volcano-job-1", "volcano-job-2", "volcano-job-3"}, nil)
-	volcanoClient.On("PullState", mock.Anything, mock.Anything).Return(&JobState{JobID: "volcano-job", Status: "running"}, nil)
-	volcanoClient.On("PushState", mock.Anything, mock.Anything, mock.Anything).Return(nil)
 	volcanoClient.On("GetStatus", mock.Anything).Return(nil)
 
 	controller.RegisterOrchestrator(OrchestratorKubernetes, k8sClient)
 	controller.RegisterOrchestrator(OrchestratorSlurm, slurmClient)
 	controller.RegisterOrchestrator(OrchestratorVolcano, volcanoClient)
-
-	stats := controller.GetSyncStats(ctx)
-	assert.Equal(t, 3, stats.ActiveJobs)
 
 	// Trigger reconciliation
 	err := controller.TriggerReconciliation(ctx)

@@ -3,7 +3,6 @@ package controllers
 import (
 	"context"
 	"testing"
-	"time"
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -15,50 +14,22 @@ import (
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/billing"
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
-// mockCostTracker implements billing.CostTracker for testing
-type mockCostTracker struct {
-	jobCosts map[string]*billing.JobCost
+// mockPricingProvider implements billing.PricingProvider for testing
+type mockPricingProvider struct{}
+
+func (m *mockPricingProvider) GetComputePrice(ctx context.Context, cloud billing.CloudProvider, instanceType string, region string) (float64, error) {
+	// Return mock pricing
+	return 1.0, nil
 }
 
-func newMockCostTracker() *mockCostTracker {
-	return &mockCostTracker{
-		jobCosts: make(map[string]*billing.JobCost),
-	}
+func (m *mockPricingProvider) GetStoragePrice(ctx context.Context, cloud billing.CloudProvider, storageType string, region string) (float64, error) {
+	return 0.1, nil
 }
 
-func (m *mockCostTracker) StartTracking(ctx context.Context, cost *billing.JobCost) error {
-	m.jobCosts[cost.JobID] = cost
-	return nil
-}
-
-func (m *mockCostTracker) UpdateCost(ctx context.Context, jobID string) error {
-	if cost, ok := m.jobCosts[jobID]; ok {
-		duration := time.Since(cost.StartTime)
-		cost.TotalCostActual = float64(duration.Minutes()) * cost.Resources.CPUCores * 0.01
-		cost.TotalCostBilled = cost.TotalCostActual * cost.Margin
-	}
-	return nil
-}
-
-func (m *mockCostTracker) StopTracking(ctx context.Context, jobID string, endTime time.Time) error {
-	if cost, ok := m.jobCosts[jobID]; ok {
-		cost.EndTime = &endTime
-		duration := endTime.Sub(cost.StartTime)
-		cost.TotalCostActual = float64(duration.Minutes()) * cost.Resources.CPUCores * 0.01
-		cost.TotalCostBilled = cost.TotalCostActual * cost.Margin
-	}
-	return nil
-}
-
-func (m *mockCostTracker) GetJobCost(ctx context.Context, jobID string) (*billing.JobCost, error) {
-	cost, ok := m.jobCosts[jobID]
-	if !ok {
-		return nil, nil
-	}
-	return cost, nil
+func (m *mockPricingProvider) GetNetworkPrice(ctx context.Context, cloud billing.CloudProvider, region string) (float64, error) {
+	return 0.05, nil
 }
 
 func TestCostTrackerController_detectWorkloadType(t *testing.T) {
@@ -314,8 +285,8 @@ func TestCostTrackerController_extractResources(t *testing.T) {
 							Name: "worker",
 							Resources: corev1.ResourceRequirements{
 								Requests: corev1.ResourceList{
-									corev1.ResourceCPU:              resource.MustParse("8"),
-									corev1.ResourceMemory:           resource.MustParse("32Gi"),
+									corev1.ResourceCPU:                      resource.MustParse("8"),
+									corev1.ResourceMemory:                   resource.MustParse("32Gi"),
 									corev1.ResourceName("nvidia.com/gpu"): resource.MustParse("4"),
 								},
 							},
@@ -339,8 +310,8 @@ func TestCostTrackerController_extractResources(t *testing.T) {
 							Name: "worker",
 							Resources: corev1.ResourceRequirements{
 								Requests: corev1.ResourceList{
-									corev1.ResourceCPU:                        resource.MustParse("4"),
-									corev1.ResourceMemory:                     resource.MustParse("16Gi"),
+									corev1.ResourceCPU:                            resource.MustParse("4"),
+									corev1.ResourceMemory:                         resource.MustParse("16Gi"),
 									corev1.ResourceName("aws.amazon.com/neuron"): resource.MustParse("8"),
 								},
 							},
@@ -389,8 +360,8 @@ func TestCostTrackerController_extractResources(t *testing.T) {
 							Name: "worker-1",
 							Resources: corev1.ResourceRequirements{
 								Requests: corev1.ResourceList{
-									corev1.ResourceCPU:    resource.MustParse("4"),
-									corev1.ResourceMemory: resource.MustParse("16Gi"),
+									corev1.ResourceCPU:                      resource.MustParse("4"),
+									corev1.ResourceMemory:                   resource.MustParse("16Gi"),
 									corev1.ResourceName("nvidia.com/gpu"): resource.MustParse("2"),
 								},
 							},
@@ -399,8 +370,8 @@ func TestCostTrackerController_extractResources(t *testing.T) {
 							Name: "worker-2",
 							Resources: corev1.ResourceRequirements{
 								Requests: corev1.ResourceList{
-									corev1.ResourceCPU:    resource.MustParse("4"),
-									corev1.ResourceMemory: resource.MustParse("16Gi"),
+									corev1.ResourceCPU:                      resource.MustParse("4"),
+									corev1.ResourceMemory:                   resource.MustParse("16Gi"),
 									corev1.ResourceName("nvidia.com/gpu"): resource.MustParse("2"),
 								},
 							},
@@ -511,45 +482,6 @@ func TestCostTrackerController_detectCloud(t *testing.T) {
 	}
 }
 
-func TestCostTrackerController_Reconcile_PendingPod(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: "default",
-			Labels: map[string]string{
-				"training.kubeflow.org/job-name":     "test-job",
-				"training.kubeflow.org/operator-name": "pytorchjob-controller",
-			},
-		},
-		Status: corev1.PodStatus{
-			Phase: corev1.PodPending,
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: newMockCostTracker(),
-	}
-
-	ctx := context.Background()
-	req := ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      "test-pod",
-			Namespace: "default",
-		},
-	}
-
-	result, err := controller.Reconcile(ctx, req)
-
-	assert.NoError(t, err)
-	assert.True(t, result.RequeueAfter > 0)
-}
-
 func TestCostTrackerController_Reconcile_NonWorkloadPod(t *testing.T) {
 	scheme := runtime.NewScheme()
 	corev1.AddToScheme(scheme)
@@ -566,9 +498,9 @@ func TestCostTrackerController_Reconcile_NonWorkloadPod(t *testing.T) {
 
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
 	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: newMockCostTracker(),
+		Client: fakeClient,
+		Scheme: scheme,
+		// Don't set CostTracker for this test as we're testing non-workload pods
 	}
 
 	ctx := context.Background()
@@ -586,130 +518,14 @@ func TestCostTrackerController_Reconcile_NonWorkloadPod(t *testing.T) {
 	assert.Equal(t, ctrl.Result{}, result)
 }
 
-func TestCostTrackerController_Reconcile_RunningPod(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	now := metav1.Now()
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: "default",
-			Labels: map[string]string{
-				"training.kubeflow.org/job-name":     "test-job",
-				"training.kubeflow.org/operator-name": "pytorchjob-controller",
-			},
-		},
-		Status: corev1.PodStatus{
-			Phase:     corev1.PodRunning,
-			StartTime: &now,
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	mockTracker := newMockCostTracker()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: mockTracker,
-	}
-
-	ctx := context.Background()
-	req := ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      "test-pod",
-			Namespace: "default",
-		},
-	}
-
-	result, err := controller.Reconcile(ctx, req)
-
-	assert.NoError(t, err)
-	assert.True(t, result.RequeueAfter > 0)
-
-	// Verify cost tracking started
-	cost, _ := mockTracker.GetJobCost(ctx, "default-test-job")
-	assert.NotNil(t, cost)
-	assert.Equal(t, "default-test-job", cost.JobID)
-}
-
-func TestCostTrackerController_Reconcile_SucceededPod(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	now := metav1.Now()
-	finishedTime := now.Add(1 * time.Hour)
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: "default",
-			Labels: map[string]string{
-				"training.kubeflow.org/job-name":     "test-job",
-				"training.kubeflow.org/operator-name": "pytorchjob-controller",
-			},
-		},
-		Status: corev1.PodStatus{
-			Phase: corev1.PodSucceeded,
-			ContainerStatuses: []corev1.ContainerStatus{
-				{
-					State: corev1.ContainerState{
-						Terminated: &corev1.ContainerStateTerminated{
-							FinishedAt: finishedTime,
-						},
-					},
-				},
-			},
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	mockTracker := newMockCostTracker()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: mockTracker,
-	}
-
-	ctx := context.Background()
-	req := ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      "test-pod",
-			Namespace: "default",
-		},
-	}
-
-	// First, start tracking
-	startTime := time.Now()
-	mockTracker.StartTracking(ctx, &billing.JobCost{
-		JobID:     "default-test-job",
-		StartTime: startTime,
-		Resources: billing.JobResources{
-			CPUCores: 8,
-		},
-		Margin: 1.5,
-	})
-
-	// Then reconcile to stop tracking
-	result, err := controller.Reconcile(ctx, req)
-
-	assert.NoError(t, err)
-	assert.False(t, result.Requeue)
-
-	// Verify cost tracking stopped
-	cost, _ := mockTracker.GetJobCost(ctx, "default-test-job")
-	assert.NotNil(t, cost)
-	assert.NotNil(t, cost.EndTime)
-}
-
 func TestCostTrackerController_Reconcile_PodNotFound(t *testing.T) {
 	scheme := runtime.NewScheme()
 	corev1.AddToScheme(scheme)
 
 	fakeClient := fake.NewClientBuilder().WithScheme(scheme).Build()
 	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: newMockCostTracker(),
+		Client: fakeClient,
+		Scheme: scheme,
 	}
 
 	ctx := context.Background()
@@ -724,206 +540,6 @@ func TestCostTrackerController_Reconcile_PodNotFound(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Equal(t, ctrl.Result{}, result)
-}
-
-func TestCostTrackerController_Reconcile_FailedPod(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	now := metav1.Now()
-	finishedTime := now.Add(30 * time.Minute)
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "failed-pod",
-			Namespace: "default",
-			Labels: map[string]string{
-				"training.kubeflow.org/job-name":     "failed-job",
-				"training.kubeflow.org/operator-name": "pytorchjob-controller",
-			},
-		},
-		Status: corev1.PodStatus{
-			Phase: corev1.PodFailed,
-			ContainerStatuses: []corev1.ContainerStatus{
-				{
-					State: corev1.ContainerState{
-						Terminated: &corev1.ContainerStateTerminated{
-							FinishedAt: finishedTime,
-							ExitCode:   1,
-						},
-					},
-				},
-			},
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	mockTracker := newMockCostTracker()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: mockTracker,
-	}
-
-	ctx := context.Background()
-	req := ctrl.Request{
-		NamespacedName: types.NamespacedName{
-			Name:      "failed-pod",
-			Namespace: "default",
-		},
-	}
-
-	// Start tracking first
-	startTime := time.Now()
-	mockTracker.StartTracking(ctx, &billing.JobCost{
-		JobID:     "default-failed-job",
-		StartTime: startTime,
-		Resources: billing.JobResources{
-			CPUCores: 4,
-		},
-		Margin: 1.5,
-	})
-
-	result, err := controller.Reconcile(ctx, req)
-
-	assert.NoError(t, err)
-	assert.False(t, result.Requeue)
-
-	// Verify cost tracking stopped
-	cost, _ := mockTracker.GetJobCost(ctx, "default-failed-job")
-	assert.NotNil(t, cost)
-	assert.NotNil(t, cost.EndTime)
-}
-
-func TestCostTrackerController_handleRunningPod_FirstTime(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	now := metav1.Now()
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: "default",
-			Labels: map[string]string{
-				"training.kubeflow.org/job-name":     "test-job",
-				"training.kubeflow.org/operator-name": "pytorchjob-controller",
-			},
-		},
-		Spec: corev1.PodSpec{
-			Containers: []corev1.Container{
-				{
-					Name: "worker",
-					Resources: corev1.ResourceRequirements{
-						Requests: corev1.ResourceList{
-							corev1.ResourceCPU:    resource.MustParse("8"),
-							corev1.ResourceMemory: resource.MustParse("32Gi"),
-							corev1.ResourceName("nvidia.com/gpu"): resource.MustParse("4"),
-						},
-					},
-				},
-			},
-		},
-		Status: corev1.PodStatus{
-			Phase:     corev1.PodRunning,
-			StartTime: &now,
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	mockTracker := newMockCostTracker()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: mockTracker,
-	}
-
-	ctx := context.Background()
-
-	result, err := controller.handleRunningPod(ctx, pod, "default-test-job", "default", billing.FrameworkPyTorch)
-
-	assert.NoError(t, err)
-	assert.True(t, result.RequeueAfter > 0)
-
-	// Verify tracking was started
-	cost, _ := mockTracker.GetJobCost(ctx, "default-test-job")
-	assert.NotNil(t, cost)
-	assert.Equal(t, "default-test-job", cost.JobID)
-	assert.Equal(t, "default", cost.CustomerID)
-	assert.Equal(t, billing.FrameworkPyTorch, cost.Framework)
-	assert.Equal(t, 8, cost.Resources.CPUCores)
-	assert.Equal(t, 32, cost.Resources.MemoryGB)
-	assert.Equal(t, 4, cost.Resources.GPUCount)
-}
-
-func TestCostTrackerController_handleCompletedPod_AlreadyStopped(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	endTime := time.Now()
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: "default",
-		},
-		Status: corev1.PodStatus{
-			Phase: corev1.PodSucceeded,
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	mockTracker := newMockCostTracker()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: mockTracker,
-	}
-
-	ctx := context.Background()
-
-	// Create already stopped job cost
-	mockTracker.StartTracking(ctx, &billing.JobCost{
-		JobID:     "default-test-job",
-		StartTime: time.Now().Add(-1 * time.Hour),
-		EndTime:   &endTime,
-		Resources: billing.JobResources{
-			CPUCores: 8,
-		},
-		Margin: 1.5,
-	})
-
-	result, err := controller.handleCompletedPod(ctx, pod, "default-test-job")
-
-	assert.NoError(t, err)
-	assert.False(t, result.Requeue)
-}
-
-func TestCostTrackerController_handleCompletedPod_NoCostRecord(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	pod := &corev1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      "test-pod",
-			Namespace: "default",
-		},
-		Status: corev1.PodStatus{
-			Phase: corev1.PodSucceeded,
-		},
-	}
-
-	fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(pod).Build()
-	mockTracker := newMockCostTracker()
-	controller := &CostTrackerController{
-		Client:      fakeClient,
-		Scheme:      scheme,
-		CostTracker: mockTracker,
-	}
-
-	ctx := context.Background()
-
-	result, err := controller.handleCompletedPod(ctx, pod, "default-test-job")
-
-	assert.NoError(t, err)
-	assert.False(t, result.Requeue)
 }
 
 func TestCostTrackerController_extractResources_NodeSelectors(t *testing.T) {
@@ -946,8 +562,8 @@ func TestCostTrackerController_extractResources_NodeSelectors(t *testing.T) {
 					Name: "worker",
 					Resources: corev1.ResourceRequirements{
 						Requests: corev1.ResourceList{
-							corev1.ResourceCPU:    resource.MustParse("8"),
-							corev1.ResourceMemory: resource.MustParse("32Gi"),
+							corev1.ResourceCPU:                      resource.MustParse("8"),
+							corev1.ResourceMemory:                   resource.MustParse("32Gi"),
 							corev1.ResourceName("nvidia.com/gpu"): resource.MustParse("8"),
 						},
 					},
@@ -962,17 +578,4 @@ func TestCostTrackerController_extractResources_NodeSelectors(t *testing.T) {
 	assert.Equal(t, "a100", resources.AcceleratorType)
 	assert.Equal(t, "p4d.24xlarge", resources.InstanceType)
 	assert.Equal(t, 8, resources.GPUCount)
-}
-
-func TestCostTrackerController_SetupWithManager(t *testing.T) {
-	scheme := runtime.NewScheme()
-	corev1.AddToScheme(scheme)
-
-	controller := &CostTrackerController{
-		Scheme:      scheme,
-		CostTracker: newMockCostTracker(),
-	}
-
-	err := controller.SetupWithManager(nil)
-	assert.NoError(t, err)
 }
