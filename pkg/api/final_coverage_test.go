@@ -1,10 +1,13 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -290,5 +293,183 @@ func TestRouteJobByID_Additional(t *testing.T) {
 		server.routeJobByID(w, r)
 
 		assert.Equal(t, http.StatusMethodNotAllowed, w.Code)
+	})
+}
+
+// TestServer_StartWithGracefulShutdown tests graceful shutdown functionality
+func TestServer_StartWithGracefulShutdown(t *testing.T) {
+	t.Run("shutdown on interrupt signal", func(t *testing.T) {
+		handler := NewAPIHandler(nil, nil, nil, "1.0.0")
+		cfg := &ServerConfig{
+			Host:            "localhost",
+			Port:            0, // Use random port
+			ShutdownTimeout: 5 * time.Second,
+		}
+
+		server := NewServer(cfg, handler)
+
+		// Start server in background with graceful shutdown
+		errChan := make(chan error, 1)
+		go func() {
+			errChan <- server.StartWithGracefulShutdown()
+		}()
+
+		// Give server time to start
+		time.Sleep(100 * time.Millisecond)
+
+		// Send interrupt signal
+		process, err := os.FindProcess(os.Getpid())
+		require.NoError(t, err)
+		err = process.Signal(os.Interrupt)
+		require.NoError(t, err)
+
+		// Wait for shutdown
+		select {
+		case err := <-errChan:
+			assert.NoError(t, err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("Server did not shutdown in time")
+		}
+	})
+
+	t.Run("shutdown on SIGTERM", func(t *testing.T) {
+		handler := NewAPIHandler(nil, nil, nil, "1.0.0")
+		cfg := &ServerConfig{
+			Host:            "localhost",
+			Port:            0, // Use random port
+			ShutdownTimeout: 5 * time.Second,
+		}
+
+		server := NewServer(cfg, handler)
+
+		errChan := make(chan error, 1)
+		go func() {
+			errChan <- server.StartWithGracefulShutdown()
+		}()
+
+		time.Sleep(100 * time.Millisecond)
+
+		// Send SIGTERM
+		process, err := os.FindProcess(os.Getpid())
+		require.NoError(t, err)
+		err = process.Signal(syscall.SIGTERM)
+		require.NoError(t, err)
+
+		select {
+		case err := <-errChan:
+			assert.NoError(t, err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("Server did not shutdown in time")
+		}
+	})
+}
+
+// TestServer_Shutdown tests server shutdown
+func TestServer_Shutdown(t *testing.T) {
+	t.Run("successful shutdown", func(t *testing.T) {
+		handler := NewAPIHandler(nil, nil, nil, "1.0.0")
+		cfg := &ServerConfig{
+			Host:            "localhost",
+			Port:            0,
+			ShutdownTimeout: 5 * time.Second,
+		}
+
+		server := NewServer(cfg, handler)
+
+		// Start server
+		go func() {
+			_ = server.Start()
+		}()
+
+		time.Sleep(100 * time.Millisecond)
+
+		// Shutdown
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		err := server.Shutdown(ctx)
+		assert.NoError(t, err)
+	})
+
+	t.Run("shutdown with timeout context", func(t *testing.T) {
+		handler := NewAPIHandler(nil, nil, nil, "1.0.0")
+		cfg := &ServerConfig{
+			Host:            "localhost",
+			Port:            0,
+			ShutdownTimeout: 1 * time.Nanosecond,
+		}
+
+		server := NewServer(cfg, handler)
+
+		go func() {
+			_ = server.Start()
+		}()
+
+		time.Sleep(100 * time.Millisecond)
+
+		// This should timeout but not error
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+		defer cancel()
+		_ = server.Shutdown(ctx)
+	})
+}
+
+// TestRateLimitMiddleware_Advanced tests rate limiting functionality
+func TestRateLimitMiddleware_Advanced(t *testing.T) {
+	t.Run("request allowed under limit", func(t *testing.T) {
+		handler := NewAPIHandler(nil, nil, nil, "1.0.0")
+		cfg := &ServerConfig{
+			Host:            "localhost",
+			Port:            0,
+			GlobalRateLimit: 10,
+			GlobalBurst:     10,
+			ShutdownTimeout: 5 * time.Second,
+		}
+
+		server := NewServer(cfg, handler)
+
+		// Create a test handler that returns OK
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+
+		middleware := server.rateLimitMiddleware(next)
+
+		// Make a request
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/test", nil)
+		middleware.ServeHTTP(w, r)
+
+		assert.Equal(t, http.StatusOK, w.Code)
+	})
+}
+
+// TestTracingMiddleware_Advanced tests distributed tracing middleware
+func TestTracingMiddleware_Advanced(t *testing.T) {
+	t.Run("tracing middleware adds trace ID header", func(t *testing.T) {
+		handler := NewAPIHandler(nil, nil, nil, "1.0.0")
+		cfg := &ServerConfig{
+			Host:            "localhost",
+			Port:            0,
+			ShutdownTimeout: 5 * time.Second,
+		}
+
+		server := NewServer(cfg, handler)
+
+		next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
+
+		middleware := server.tracingMiddleware(next)
+
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "/test", nil)
+		r.Header.Set("User-Agent", "test-agent")
+		r.RemoteAddr = "192.168.1.1:1234"
+
+		middleware.ServeHTTP(w, r)
+
+		// Check that trace ID header is set
+		traceID := w.Header().Get("X-Trace-ID")
+		assert.NotEmpty(t, traceID)
 	})
 }
