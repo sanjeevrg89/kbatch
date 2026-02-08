@@ -11,12 +11,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/quantum/quantum/pkg/api"
-	"github.com/quantum/quantum/pkg/bootstrap"
-	"github.com/quantum/quantum/pkg/db"
-	"github.com/quantum/quantum/pkg/jobs"
-	"github.com/quantum/quantum/pkg/k8s"
-	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/api"
+	"github.com/lifeiscrazy/quantumhpc/pkg/bootstrap"
+	"github.com/lifeiscrazy/quantumhpc/pkg/db"
+	"github.com/lifeiscrazy/quantumhpc/pkg/jobs"
+	"github.com/lifeiscrazy/quantumhpc/pkg/k8s"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
 	"golang.org/x/time/rate"
 )
 

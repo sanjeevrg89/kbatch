@@ -189,16 +189,16 @@ func (m *TopologyManager) GetTopologyDistance(gpu1UUID, gpu2UUID string) Topolog
 
 	// Same node
 	if node1.NodeName == node2.NodeName {
+		// Check NVSwitch first (DGX systems - highest bandwidth)
+		if gpu1.NVSwitchID != "" && gpu1.NVSwitchID == gpu2.NVSwitchID {
+			return TopologyNVSwitch
+		}
+
 		// Check NVLink connection
 		for _, peer := range gpu1.NVLinkPeers {
 			if peer == gpu2UUID {
 				return TopologyNVLink
 			}
-		}
-
-		// Check NVSwitch (DGX systems - all GPUs connected via NVSwitch)
-		if gpu1.NVSwitchID != "" && gpu1.NVSwitchID == gpu2.NVSwitchID {
-			return TopologyNVSwitch
 		}
 
 		return TopologySameNode
@@ -314,8 +314,9 @@ func (m *TopologyManager) FindOptimalPlacement(ctx context.Context, request *Pla
 
 	// Collect all available GPUs
 	availableGPUs := m.collectAvailableGPUs(request)
-	if len(availableGPUs) < request.GPUCount {
-		return nil, fmt.Errorf("not enough GPUs available: need %d, have %d", request.GPUCount, len(availableGPUs))
+	gpuCount := int(request.GPUCount)
+	if len(availableGPUs) < gpuCount {
+		return nil, fmt.Errorf("not enough GPUs available: need %d, have %d", gpuCount, len(availableGPUs))
 	}
 
 	// Generate placement candidates
@@ -354,7 +355,7 @@ func (m *TopologyManager) FindOptimalPlacement(ctx context.Context, request *Pla
 
 // PlacementRequest represents a request for GPU placement
 type PlacementRequest struct {
-	GPUCount       int      `json:"gpu_count"`
+	GPUCount       int32    `json:"gpu_count"`
 	GPUType        string   `json:"gpu_type,omitempty"`
 	PreferNVLink   bool     `json:"prefer_nvlink"`
 	PreferSameRack bool     `json:"prefer_same_rack"`
@@ -404,9 +405,11 @@ func (m *TopologyManager) collectAvailableGPUs(request *PlacementRequest) []*GPU
 func (m *TopologyManager) generateCandidates(gpus []*GPUTopology, request *PlacementRequest) []*PlacementCandidate {
 	candidates := make([]*PlacementCandidate, 0)
 
+	gpuCount := int(request.GPUCount)
+
 	// Strategy 1: Pack on fewest nodes (prefer NVLink)
 	if request.PreferNVLink {
-		candidate := m.packOnFewestNodes(gpus, request.GPUCount)
+		candidate := m.packOnFewestNodes(gpus, gpuCount)
 		if candidate != nil {
 			candidates = append(candidates, candidate)
 		}
@@ -414,14 +417,14 @@ func (m *TopologyManager) generateCandidates(gpus []*GPUTopology, request *Place
 
 	// Strategy 2: Same rack spread
 	if request.PreferSameRack {
-		candidate := m.spreadInSameRack(gpus, request.GPUCount)
+		candidate := m.spreadInSameRack(gpus, gpuCount)
 		if candidate != nil {
 			candidates = append(candidates, candidate)
 		}
 	}
 
 	// Strategy 3: Balanced spread
-	candidate := m.balancedSpread(gpus, request.GPUCount)
+	candidate := m.balancedSpread(gpus, gpuCount)
 	if candidate != nil {
 		candidates = append(candidates, candidate)
 	}
@@ -585,17 +588,8 @@ func (m *TopologyManager) GetClusterTopology(ctx context.Context) *ClusterTopolo
 	return m.topology
 }
 
-// DetectNVLinkTopology detects NVLink topology on a node (stub - would use nvidia-smi)
+// DetectNVLinkTopology detects NVLink topology on a node using nvidia-smi
 func DetectNVLinkTopology(nodeName string) (*NodeTopology, error) {
-	// In production, this would:
-	// 1. Run nvidia-smi topo -m on the node
-	// 2. Parse NVLink connections
-	// 3. Detect NVSwitch domains
-	// 4. Return topology information
-
-	return &NodeTopology{
-		NodeName:  nodeName,
-		GPUs:      []*GPUTopology{},
-		TotalGPUs: 0,
-	}, nil
+	detector := NewTopologyDetector(nodeName)
+	return detector.DetectLocalTopology(context.Background())
 }

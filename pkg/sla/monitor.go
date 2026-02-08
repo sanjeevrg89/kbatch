@@ -31,10 +31,11 @@ type Monitor struct {
 	stopChan         chan struct{}
 	checkInterval    time.Duration
 
-	// Prometheus metrics
+	// Prometheus metrics and registry
 	sloCompliance   *prometheus.GaugeVec
 	sloCurrentValue *prometheus.GaugeVec
 	sloBreaches     *prometheus.CounterVec
+	registry        prometheus.Registerer
 }
 
 // MonitorConfig configures the SLA monitor
@@ -45,6 +46,7 @@ type MonitorConfig struct {
 	RedisDB        int
 	CheckInterval  time.Duration
 	Logger         *zap.Logger
+	Registry       prometheus.Registerer // Optional, defaults to prometheus.DefaultRegisterer
 }
 
 // NewMonitor creates a new SLA monitor
@@ -93,6 +95,12 @@ func NewMonitor(cfg *MonitorConfig) (*Monitor, error) {
 		Logger: cfg.Logger,
 	})
 
+	// Use provided registry or default
+	registry := cfg.Registry
+	if registry == nil {
+		registry = prometheus.DefaultRegisterer
+	}
+
 	monitor := &Monitor{
 		sla:             cfg.SLA,
 		recorder:        recorder,
@@ -105,6 +113,7 @@ func NewMonitor(cfg *MonitorConfig) (*Monitor, error) {
 		stopChan:        make(chan struct{}),
 		checkInterval:   cfg.CheckInterval,
 		monitoringActive: false,
+		registry:        registry,
 	}
 
 	// Initialize Prometheus metrics
@@ -141,28 +150,28 @@ func (m *Monitor) initPrometheusMetrics() {
 		append(labels, "level"),
 	)
 
-	// Register metrics
-	prometheus.MustRegister(m.sloCompliance)
-	prometheus.MustRegister(m.sloCurrentValue)
-	prometheus.MustRegister(m.sloBreaches)
+	// Register metrics with the configured registry
+	m.registry.MustRegister(m.sloCompliance)
+	m.registry.MustRegister(m.sloCurrentValue)
+	m.registry.MustRegister(m.sloBreaches)
 }
 
 // Start begins monitoring SLOs
 func (m *Monitor) Start(ctx context.Context) error {
 	m.mu.Lock()
-	defer m.mu.Unlock()
-
 	if m.monitoringActive {
+		m.mu.Unlock()
 		return fmt.Errorf("monitoring already active")
 	}
-
 	m.monitoringActive = true
+	m.mu.Unlock()
+
 	m.logger.Info("Starting SLA monitoring",
 		zap.String("sla", m.sla.Name),
 		zap.Int("slos", len(m.sla.Objectives)),
 	)
 
-	// Initial evaluation
+	// Initial evaluation (must be done outside the write lock to avoid deadlock)
 	if err := m.evaluateSLOs(ctx); err != nil {
 		m.logger.Error("Initial SLO evaluation failed", zap.Error(err))
 	}
@@ -474,7 +483,7 @@ func (m *Monitor) checkAndAlert(slo *SLO, status *SLOStatus) error {
 			// Send escalation alert
 			alert := Alert{
 				AlertID:     fmt.Sprintf("slo-%s-escalate-%d", slo.ID, time.Now().Unix()),
-				SLOId:       slo.Id,
+				SLOId:       slo.ID,
 				SLOName:     slo.Name,
 				Level:       BreachMajor,
 				Status:      status.Status,
@@ -665,6 +674,13 @@ func (m *Monitor) ExportMetrics(ctx context.Context) ([]byte, error) {
 // Close closes the monitor and releases resources
 func (m *Monitor) Close() error {
 	m.Stop()
+
+	// Unregister Prometheus metrics
+	if m.registry != nil {
+		m.registry.Unregister(m.sloCompliance)
+		m.registry.Unregister(m.sloCurrentValue)
+		m.registry.Unregister(m.sloBreaches)
+	}
 
 	if m.redisClient != nil {
 		return m.redisClient.Close()

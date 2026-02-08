@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quantum/quantum/pkg/agent"
+	"github.com/lifeiscrazy/quantumhpc/pkg/agent"
 )
 
 // RoutingEngine routes jobs across multiple clusters with cost awareness

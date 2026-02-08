@@ -8,11 +8,13 @@ import (
 	"sync"
 	"time"
 
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/watch"
 	"go.uber.org/zap"
-	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/cache"
+	corev1 "k8s.io/api/core/v1"
 )
 
 // ResilientWatcher wraps informers with automatic reconnection
@@ -227,8 +229,8 @@ func (w *ResilientWatcher) runPodInformer(eventChan chan<- *K8sEvent) error {
 	go podInformer.Run(w.ctx.Done())
 
 	// Wait for cache to sync
-	if err := wait.PollUntilContextSync(w.ctx, 100*time.Millisecond, time.Minute, podInformer.HasSynced); err != nil {
-		return fmt.Errorf("pod informer cache sync failed: %w", err)
+	if !cache.WaitForCacheSync(w.ctx.Done(), podInformer.HasSynced) {
+		return fmt.Errorf("pod informer cache sync failed")
 	}
 
 	w.logger.Info("Pod informer started successfully")
@@ -271,8 +273,8 @@ func (w *ResilientWatcher) runNodeInformer(eventChan chan<- *K8sEvent) error {
 	go nodeInformer.Run(w.ctx.Done())
 
 	// Wait for cache to sync
-	if err := wait.PollUntilContextSync(w.ctx, 100*time.Millisecond, time.Minute, nodeInformer.HasSynced); err != nil {
-		return fmt.Errorf("node informer cache sync failed: %w", err)
+	if !cache.WaitForCacheSync(w.ctx.Done(), nodeInformer.HasSynced) {
+		return fmt.Errorf("node informer cache sync failed")
 	}
 
 	w.logger.Info("Node informer started successfully")
@@ -334,4 +336,120 @@ func (w *ResilientWatcher) SetDisconnectCallback(cb func(error)) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.onDisconnect = cb
+}
+
+// Pod event handlers
+
+// Pod event handlers
+func (w *ResilientWatcher) handlePodAdd(eventChan chan<- *K8sEvent) func(obj interface{}) {
+	return func(obj interface{}) {
+		pod := obj.(*corev1.Pod)
+		eventChan <- &K8sEvent{
+			EventType: K8sEventPodAdded,
+			Timestamp: time.Now(),
+			Pod:       w.convertPod(pod),
+		}
+	}
+}
+
+func (w *ResilientWatcher) handlePodUpdate(eventChan chan<- *K8sEvent) func(oldObj, newObj interface{}) {
+	return func(oldObj, newObj interface{}) {
+		newPod := newObj.(*corev1.Pod)
+		eventChan <- &K8sEvent{
+			EventType: K8sEventPodUpdated,
+			Timestamp: time.Now(),
+			Pod:       w.convertPod(newPod),
+		}
+	}
+}
+
+func (w *ResilientWatcher) handlePodDelete(eventChan chan<- *K8sEvent) func(obj interface{}) {
+	return func(obj interface{}) {
+		pod := obj.(*corev1.Pod)
+		eventChan <- &K8sEvent{
+			EventType: K8sEventPodDeleted,
+			Timestamp: time.Now(),
+			Pod:       w.convertPod(pod),
+		}
+	}
+}
+
+// Node event handlers
+func (w *ResilientWatcher) handleNodeAdd(eventChan chan<- *K8sEvent) func(obj interface{}) {
+	return func(obj interface{}) {
+		node := obj.(*corev1.Node)
+		eventChan <- &K8sEvent{
+			EventType: K8sEventNodeAdded,
+			Timestamp: time.Now(),
+			Node:      w.convertNode(node),
+		}
+	}
+}
+
+func (w *ResilientWatcher) handleNodeUpdate(eventChan chan<- *K8sEvent) func(oldObj, newObj interface{}) {
+	return func(oldObj, newObj interface{}) {
+		newNode := newObj.(*corev1.Node)
+		eventChan <- &K8sEvent{
+			EventType: K8sEventNodeUpdated,
+			Timestamp: time.Now(),
+			Node:      w.convertNode(newNode),
+		}
+	}
+}
+
+func (w *ResilientWatcher) handleNodeDelete(eventChan chan<- *K8sEvent) func(obj interface{}) {
+	return func(obj interface{}) {
+		node := obj.(*corev1.Node)
+		eventChan <- &K8sEvent{
+			EventType: K8sEventNodeDeleted,
+			Timestamp: time.Now(),
+			Node:      w.convertNode(node),
+		}
+	}
+}
+
+// Helper function to convert corev1.Pod to K8sPod
+func (w *ResilientWatcher) convertPod(pod *corev1.Pod) *K8sPod {
+	k8sPod := &K8sPod{
+		Name:      pod.Name,
+		Namespace: pod.Namespace,
+		UID:       pod.UID,
+		Status:    string(pod.Status.Phase),
+		Phase:     string(pod.Status.Phase),
+		NodeName:  pod.Spec.NodeName,
+		Labels:    pod.Labels,
+		Annotations: pod.Annotations,
+	}
+	if pod.Status.StartTime != nil {
+		t := pod.Status.StartTime.Time
+		k8sPod.StartTime = &t
+	}
+	for _, cs := range pod.Status.ContainerStatuses {
+		k8sPod.ContainerStatuses = append(k8sPod.ContainerStatuses, ContainerStatus{
+			Name:  cs.Name,
+			State: getContainerState(cs),
+		})
+	}
+	return k8sPod
+}
+
+// Helper function to convert corev1.Node to K8sNode
+func (w *ResilientWatcher) convertNode(node *corev1.Node) *K8sNode {
+	return &K8sNode{
+		Name:   node.Name,
+		Labels: node.Labels,
+	}
+}
+
+func getContainerState(cs corev1.ContainerStatus) string {
+	if cs.State.Running != nil {
+		return "running"
+	}
+	if cs.State.Terminated != nil {
+		return "terminated"
+	}
+	if cs.State.Waiting != nil {
+		return "waiting"
+	}
+	return "unknown"
 }

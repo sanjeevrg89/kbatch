@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"go.uber.org/zap"
-	"k8s.io/apimachinery/pkg/apis/meta/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/tools/leaderelection"
 	"k8s.io/client-go/tools/leaderelection/resourcelock"
@@ -108,7 +108,7 @@ func NewLeaderElection(config *LeaderConfig, k8sClient kubernetes.Interface, cal
 		},
 	}
 
-	le, err := leaderelection.NewLeaderElector(lec)
+	le, err := leaderelection.NewLeaderElector(*lec)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create leader elector: %w", err)
 	}
@@ -130,7 +130,8 @@ func (l *LeaderElection) Run(ctx context.Context) error {
 	)
 
 	// Run leader election
-	return l.leaser.Run(ctx)
+	l.leaser.Run(ctx)
+	return nil
 }
 
 // IsLeader returns whether this instance is the leader

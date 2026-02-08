@@ -12,12 +12,12 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/quantum/quantum/pkg/cloud"
-	"github.com/quantum/quantum/pkg/jobs"
-	"github.com/quantum/quantum/pkg/k8s"
-	"github.com/quantum/quantum/pkg/parser"
-	"github.com/quantum/quantum/pkg/scheduler"
-	"github.com/quantum/quantum/pkg/translate"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/jobs"
+	"github.com/lifeiscrazy/quantumhpc/pkg/k8s"
+	"github.com/lifeiscrazy/quantumhpc/pkg/parser"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/translate"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )

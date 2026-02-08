@@ -12,10 +12,9 @@ import (
 
 	"go.uber.org/zap"
 	batchv1alpha1 "volcano.sh/apis/pkg/apis/batch/v1alpha1"
+	busv1alpha1 "volcano.sh/apis/pkg/apis/bus/v1alpha1"
 	volcanoclient "volcano.sh/apis/pkg/client/clientset/versioned"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/errors"
-	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 )
@@ -158,12 +157,12 @@ func (s *VolcanoScheduler) Status(ctx context.Context, jobID string) (*JobStatus
 		status.Status = JobStatusSucceeded
 	}
 
-	// Set assigned nodes from task status
-	for _, taskStatus := range job.Status.TaskStatusIndex {
-		for _, status := range taskStatus {
-			if status.HostIP != "" {
-				status.AssignedNodes = append(status.AssignedNodes, status.HostIP)
-			}
+	// Set assigned nodes from task status (API changed to TaskStatusCount)
+	for taskName, taskState := range job.Status.TaskStatusCount {
+		s.logger.Debug("Task status", zap.String("task", taskName))
+		// TaskStatusCount now provides count per PodPhase
+		for phase, count := range taskState.Phase {
+			s.logger.Debug("Task phase", zap.String("phase", string(phase)), zap.Int32("count", count))
 		}
 	}
 
@@ -312,23 +311,23 @@ func (s *VolcanoScheduler) createVolcanoJob(ctx context.Context, req *SubmitRequ
 				},
 			},
 
-			// Task policies - gang scheduling
-			Policies: []batchv1alpha1.RestartPolicy{
+			// Task policies - gang scheduling (API changed to LifecyclePolicy)
+			Policies: []batchv1alpha1.LifecyclePolicy{
 				{
-					Event: batchv1alpha1.PodEvictedEvent,
-					Action: batchv1alpha1.RestartPolicyRestartJob,
+					Event:  busv1alpha1.PodEvictedEvent,
+					Action: busv1alpha1.RestartJobAction,
 				},
 			},
 
-			// Plugins - enable gang scheduling
-			Plugins: map[string][]batchv1alpha1.Plugin{
-				"svc":     {},
-				"env":     {},
-				"ssh":     {},
-				"gang":    {}, // Enable gang scheduling plugin
-				"fair":    {}, // Enable fair sharing
-				"task":    {},
-				"priority":{},
+			// Plugins - enable gang scheduling (API changed to []string)
+			Plugins: map[string][]string{
+				"svc":      {},
+				"env":      {},
+				"ssh":      {},
+				"gang":     {}, // Enable gang scheduling plugin
+				"fair":     {}, // Enable fair sharing
+				"task":     {},
+				"priority": {},
 			},
 		},
 	}
@@ -440,11 +439,13 @@ func mapVolcanoPhaseToJobStatus(phase batchv1alpha1.JobPhase) JobStatusCode {
 		return JobStatusPending
 	case batchv1alpha1.Running:
 		return JobStatusRunning
-	case batchv1alpha1.Succeeded:
+	case batchv1alpha1.Completed:
 		return JobStatusSucceeded
 	case batchv1alpha1.Failed:
 		return JobStatusFailed
 	case batchv1alpha1.Aborted:
+		return JobStatusCancelled
+	case batchv1alpha1.Terminated:
 		return JobStatusCancelled
 	default:
 		return JobStatusUnknown

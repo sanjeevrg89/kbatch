@@ -60,13 +60,27 @@ func (m *Middleware) Handler(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		startTime := time.Now()
 
-		// Check if path should be excluded
+		// Extract and set request ID BEFORE exclusion check
+		// This ensures X-Request-ID is always set for tracing
+		requestID := r.Header.Get("X-Request-ID")
+		if requestID == "" {
+			requestID = uuid.New().String()
+		}
+
+		// Add request ID to context
+		ctx := context.WithValue(r.Context(), "request_id", requestID)
+		r = r.WithContext(ctx)
+
+		// Add request ID to response headers (always, even for excluded requests)
+		w.Header().Set("X-Request-ID", requestID)
+
+		// Check if path should be excluded from logging
 		if m.shouldExclude(r) {
 			next.ServeHTTP(w, r)
 			return
 		}
 
-		// Create response writer wrapper
+		// Create response writer wrapper for audit logging
 		wrapped := &responseWriter{
 			ResponseWriter: w,
 			statusCode:     http.StatusOK,
@@ -82,19 +96,6 @@ func (m *Middleware) Handler(next http.Handler) http.Handler {
 
 		// Extract user info from context
 		userID, username := m.extractUserInfo(r)
-
-		// Extract request ID
-		requestID := r.Header.Get("X-Request-ID")
-		if requestID == "" {
-			requestID = uuid.New().String()
-		}
-
-		// Add request ID to context
-		ctx := context.WithValue(r.Context(), "request_id", requestID)
-		r = r.WithContext(ctx)
-
-		// Add request ID to response headers
-		wrapped.Header().Set("X-Request-ID", requestID)
 
 		// Process request
 		next.ServeHTTP(wrapped, r)
@@ -132,7 +133,15 @@ func (m *Middleware) Handler(next http.Handler) http.Handler {
 
 		// Add request body if present and not too large
 		if len(bodyBytes) > 0 && len(bodyBytes) < 10240 {
-			event.Details = bodyBytes
+			// Try to parse as JSON, otherwise store as string
+			var jsonBody map[string]interface{}
+			if err := json.Unmarshal(bodyBytes, &jsonBody); err == nil {
+				event.Details = jsonBody
+			} else {
+				event.Details = map[string]interface{}{
+					"body": string(bodyBytes),
+				}
+			}
 		}
 
 		// Log async to avoid blocking response

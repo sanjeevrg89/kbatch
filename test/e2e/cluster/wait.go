@@ -576,5 +576,9 @@ func PollUntilContextTimeout(ctx context.Context, interval, timeout time.Duratio
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	return wait.PollUntilContextTimeout(ctx, interval, timeout, true, f)
+	// Convert PollFunc to wait.ConditionWithContextFunc
+	conditionFunc := wait.ConditionWithContextFunc(func(ctx context.Context) (bool, error) {
+		return f(ctx)
+	})
+	return wait.PollUntilContextTimeout(ctx, interval, timeout, true, conditionFunc)
 }

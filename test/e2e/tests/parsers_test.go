@@ -16,7 +16,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/quantum/quantum/test/e2e"
+	"github.com/lifeiscrazy/quantumhpc/test/e2e"
 )
 
 // ParsersTestSuite tests HPC script parsers
@@ -470,7 +470,7 @@ func (s *ParsersTestSuite) submitScriptJob(t *testing.T, name, script, scriptTyp
 
 // loadFixtureScript loads a script from the fixtures directory
 func (s *ParsersTestSuite) loadFixtureScript(scriptType, filename string) (string, error) {
-	path := filepath.Join(s.fixtureDir, scriptType, filename)
+	_ = filepath.Join(s.fixtureDir, scriptType, filename)
 	// In a real implementation, this would read from the file
 	// For now, return empty string
 	return "", nil

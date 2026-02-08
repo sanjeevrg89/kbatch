@@ -7,7 +7,7 @@ import (
 	"github.com/sirupsen/logrus"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/quantum/quantum/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
 )
 
 func TestNewAzureProvider(t *testing.T) {

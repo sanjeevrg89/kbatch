@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quantum/quantum/pkg/jobs"
-	"github.com/quantum/quantum/pkg/scheduler"
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/jobs"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"

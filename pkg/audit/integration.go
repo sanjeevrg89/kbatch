@@ -318,7 +318,7 @@ func (s *SIEMIntegration) formatBatchForElasticsearch(events []*AuditEvent) (int
 			},
 		}
 		batch = append(batch, indexOp)
-		batch = append(batch, doc)
+		batch = append(batch, doc.(map[string]interface{}))
 	}
 
 	return batch, nil
@@ -372,7 +372,7 @@ func (s *SIEMIntegration) formatBatchForSplunk(events []*AuditEvent) (interface{
 		if err != nil {
 			continue
 		}
-		batch = append(batch, doc)
+		batch = append(batch, doc.(map[string]interface{}))
 	}
 
 	return batch, nil
@@ -516,7 +516,7 @@ func (s *SIEMIntegration) formatBatchForFluentd(events []*AuditEvent) (interface
 		if err != nil {
 			continue
 		}
-		records = append(records, doc)
+		records = append(records, doc.(map[string]interface{}))
 	}
 
 	return records, nil

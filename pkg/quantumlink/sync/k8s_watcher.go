@@ -385,3 +385,47 @@ func (w *K8sWatcher) isNodeReady(node *corev1.Node) bool {
 	}
 	return false
 }
+
+// GetState returns the current cluster state
+func (w *K8sWatcher) GetState() *ClusterState {
+	w.mu.RLock()
+	defer w.mu.RUnlock()
+
+	state := &ClusterState{
+		AvailableGPUs:     100, // Default value - would query GPU metrics in production
+		AvailableCPUs:     1000,
+		AvailableMemoryMB: 102400,
+	}
+
+	// TODO: Query actual cluster state from informer caches
+	// This requires proper indexer implementation
+
+	return state
+}
+
+// ClusterState represents the current cluster resource state
+type ClusterState struct {
+	AvailableGPUs     int64         `json:"available_gpus"`
+	AvailableCPUs     int64         `json:"available_cpus"`
+	AvailableMemoryMB int64         `json:"available_memory_mb"`
+	RunningJobs       []*RunningJob `json:"running_jobs,omitempty"`
+}
+
+// RunningJob represents a currently running job in the cluster
+type RunningJob struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Priority    int32  `json:"priority"`
+	Preemptible bool   `json:"preemptible"`
+}
+
+// GetPartitions returns available partitions in the cluster
+func (w *K8sWatcher) GetPartitions() map[string]bool {
+	// TODO: Implement actual partition discovery from node labels
+	// For now, return default partitions
+	return map[string]bool{
+		"default": true,
+		"gpu":     true,
+		"cpu":     true,
+	}
+}

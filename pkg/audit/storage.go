@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -656,7 +657,7 @@ func (s *PostgreSQLStorage) buildWhereClause(filter AuditFilter) (string, []inte
 		return "", nil
 	}
 
-	return fmt.Sprintf("%s", conditions[0]), args
+	return strings.Join(conditions, " AND "), args
 }
 
 // Close closes the storage connection

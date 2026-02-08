@@ -28,7 +28,7 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"github.com/quantum/quantum/pkg/relay"
+	"github.com/lifeiscrazy/quantumhpc/pkg/relay"
 )
 
 // Agent is the Quantum Agent that runs on a Slurm cluster

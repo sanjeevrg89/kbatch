@@ -18,13 +18,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	kueuev1beta1 "sigs.k8s.io/kueue/apis/kueue/v1beta1"
 
-	"github.com/quantum/quantum/pkg/cloud"
-	"github.com/quantum/quantum/pkg/cloud/aws"
-	"github.com/quantum/quantum/pkg/cloud/azure"
-	"github.com/quantum/quantum/pkg/cloud/gcp"
-	"github.com/quantum/quantum/pkg/controllers"
-	"github.com/quantum/quantum/pkg/storage"
-	"github.com/quantum/quantum/pkg/webhook"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/aws"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/azure"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/gcp"
+	"github.com/lifeiscrazy/quantumhpc/pkg/controllers"
+	"github.com/lifeiscrazy/quantumhpc/pkg/storage"
+	"github.com/lifeiscrazy/quantumhpc/pkg/webhook"
 )
 
 var (

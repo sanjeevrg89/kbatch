@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantum/quantum/pkg/cloud/unified"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/unified"
 )
 
 // SpotProvider implements unified.CloudProvider for Oracle Cloud Preemptible Instances

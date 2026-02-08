@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/quantum/quantum/pkg/cloud/unified"
-	"github.com/quantum/quantum/pkg/db"
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/unified"
+	"github.com/lifeiscrazy/quantumhpc/pkg/db"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 )
 
 // CloudRoutingDecision represents the result of cloud selection logic

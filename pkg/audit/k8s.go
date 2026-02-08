@@ -157,46 +157,46 @@ func (kw *KubernetesWatcher) watchPodsInternal() error {
 		namespaces = []string{""}
 	}
 
-	for _, ns := range namespaces {
-		watcher, err := kw.clientset.CoreV1().Pods(ns).Watch(kw.ctx, metav1.ListOptions{})
-		if err != nil {
-			return fmt.Errorf("failed to watch pods in namespace %s: %w", ns, err)
-		}
-		defer watcher.Stop()
+	// Watch the first namespace (caller should loop for multiple namespaces)
+	ns := namespaces[0]
+	watcher, err := kw.clientset.CoreV1().Pods(ns).Watch(kw.ctx, metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to watch pods in namespace %s: %w", ns, err)
+	}
+	defer watcher.Stop()
 
-		kw.zapLogger.Info("Watching pods", zap.String("namespace", ns))
+	kw.zapLogger.Info("Watching pods", zap.String("namespace", ns))
 
-		for {
-			select {
-			case <-kw.ctx.Done():
-				return nil
-			case event, ok := <-watcher.ResultChan():
-				if !ok {
-					return fmt.Errorf("watcher channel closed")
-				}
+	for {
+		select {
+		case <-kw.ctx.Done():
+			return nil
+		case event, ok := <-watcher.ResultChan():
+			if !ok {
+				return fmt.Errorf("watcher channel closed")
+			}
 
-				kw.metrics.mu.Lock()
-				kw.metrics.eventsWatched++
-				kw.metrics.lastEventTime = time.Now()
-				kw.metrics.mu.Unlock()
+			kw.metrics.mu.Lock()
+			kw.metrics.eventsWatched++
+			kw.metrics.lastEventTime = time.Now()
+			kw.metrics.mu.Unlock()
 
-				pod, ok := event.Object.(*corev1.Pod)
-				if !ok {
-					continue
-				}
+			pod, ok := event.Object.(*corev1.Pod)
+			if !ok {
+				continue
+			}
 
-				auditEvent := kw.createPodAuditEvent(event.Type, pod)
-				if auditEvent != nil {
-					if err := kw.logger.LogEventAsync(kw.ctx, auditEvent); err != nil {
-						kw.zapLogger.Error("Failed to log pod event", zap.Error(err))
-						kw.metrics.mu.Lock()
-						kw.metrics.eventsFailed++
-						kw.metrics.mu.Unlock()
-					} else {
-						kw.metrics.mu.Lock()
-						kw.metrics.eventsLogged++
-						kw.metrics.mu.Unlock()
-					}
+			auditEvent := kw.createPodAuditEvent(event.Type, pod)
+			if auditEvent != nil {
+				if err := kw.logger.LogEvent(kw.ctx, auditEvent); err != nil {
+					kw.zapLogger.Error("Failed to log pod event", zap.Error(err))
+					kw.metrics.mu.Lock()
+					kw.metrics.eventsFailed++
+					kw.metrics.mu.Unlock()
+				} else {
+					kw.metrics.mu.Lock()
+					kw.metrics.eventsLogged++
+					kw.metrics.mu.Unlock()
 				}
 			}
 		}
@@ -318,34 +318,33 @@ func (kw *KubernetesWatcher) watchServicesInternal() error {
 		namespaces = []string{""}
 	}
 
-	for _, ns := range namespaces {
-		watcher, err := kw.clientset.CoreV1().Services(ns).Watch(kw.ctx, metav1.ListOptions{})
-		if err != nil {
-			return fmt.Errorf("failed to watch services in namespace %s: %w", ns, err)
-		}
-		defer watcher.Stop()
+	ns := namespaces[0]
+	watcher, err := kw.clientset.CoreV1().Services(ns).Watch(kw.ctx, metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to watch services in namespace %s: %w", ns, err)
+	}
+	defer watcher.Stop()
 
 		kw.zapLogger.Info("Watching services", zap.String("namespace", ns))
 
-		for {
-			select {
-			case <-kw.ctx.Done():
-				return nil
-			case event, ok := <-watcher.ResultChan():
-				if !ok {
-					return fmt.Errorf("watcher channel closed")
-				}
+	for {
+		select {
+		case <-kw.ctx.Done():
+			return nil
+		case event, ok := <-watcher.ResultChan():
+			if !ok {
+				return fmt.Errorf("watcher channel closed")
+			}
 
-				service, ok := event.Object.(*corev1.Service)
-				if !ok {
-					continue
-				}
+			service, ok := event.Object.(*corev1.Service)
+			if !ok {
+				continue
+			}
 
-				auditEvent := kw.createServiceAuditEvent(event.Type, service)
-				if auditEvent != nil {
-					if err := kw.logger.LogEventAsync(kw.ctx, auditEvent); err != nil {
-						kw.zapLogger.Error("Failed to log service event", zap.Error(err))
-					}
+			auditEvent := kw.createServiceAuditEvent(event.Type, service)
+			if auditEvent != nil {
+				if err := kw.logger.LogEvent(kw.ctx, auditEvent); err != nil {
+					kw.zapLogger.Error("Failed to log service event", zap.Error(err))
 				}
 			}
 		}
@@ -408,47 +407,46 @@ func (kw *KubernetesWatcher) watchConfigMapsInternal() error {
 		namespaces = []string{""}
 	}
 
-	for _, ns := range namespaces {
-		watcher, err := kw.clientset.CoreV1().ConfigMaps(ns).Watch(kw.ctx, metav1.ListOptions{})
-		if err != nil {
-			return fmt.Errorf("failed to watch configmaps in namespace %s: %w", ns, err)
-		}
-		defer watcher.Stop()
+	ns := namespaces[0]
+	watcher, err := kw.clientset.CoreV1().ConfigMaps(ns).Watch(kw.ctx, metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to watch configmaps in namespace %s: %w", ns, err)
+	}
+	defer watcher.Stop()
 
-		kw.zapLogger.Info("Watching configmaps", zap.String("namespace", ns))
+	kw.zapLogger.Info("Watching configmaps", zap.String("namespace", ns))
 
-		for {
-			select {
-			case <-kw.ctx.Done():
-				return nil
-			case event, ok := <-watcher.ResultChan():
-				if !ok {
-					return fmt.Errorf("watcher channel closed")
-				}
+	for {
+		select {
+		case <-kw.ctx.Done():
+			return nil
+		case event, ok := <-watcher.ResultChan():
+			if !ok {
+				return fmt.Errorf("watcher channel closed")
+			}
 
-				cm, ok := event.Object.(*corev1.ConfigMap)
-				if !ok {
-					continue
-				}
+			cm, ok := event.Object.(*corev1.ConfigMap)
+			if !ok {
+				continue
+			}
 
-				auditEvent := &AuditEvent{
-					Timestamp:    time.Now().UTC(),
-					EventType:    ConfigMapUpdate,
-					Severity:     SeverityInfo,
-					Result:       ResultSuccess,
-					Message:      fmt.Sprintf("ConfigMap updated: %s/%s", cm.Namespace, cm.Name),
-					ResourceID:   cm.Name,
-					ResourceType: "configmap",
-					ClusterID:    kw.config.ClusterID,
-					Namespace:    cm.Namespace,
-					Metadata: map[string]string{
-						"uid": string(cm.UID),
-					},
-				}
+			auditEvent := &AuditEvent{
+				Timestamp:    time.Now().UTC(),
+				EventType:    ConfigMapUpdate,
+				Severity:     SeverityInfo,
+				Result:       ResultSuccess,
+				Message:      fmt.Sprintf("ConfigMap updated: %s/%s", cm.Namespace, cm.Name),
+				ResourceID:   cm.Name,
+				ResourceType: "configmap",
+				ClusterID:    kw.config.ClusterID,
+				Namespace:    cm.Namespace,
+				Metadata: map[string]string{
+					"uid": string(cm.UID),
+				},
+			}
 
-				if err := kw.logger.LogEventAsync(kw.ctx, auditEvent); err != nil {
-					kw.zapLogger.Error("Failed to log configmap event", zap.Error(err))
-				}
+			if err := kw.logger.LogEvent(kw.ctx, auditEvent); err != nil {
+				kw.zapLogger.Error("Failed to log configmap event", zap.Error(err))
 			}
 		}
 	}
@@ -477,49 +475,48 @@ func (kw *KubernetesWatcher) watchSecretsInternal() error {
 		namespaces = []string{""}
 	}
 
-	for _, ns := range namespaces {
-		watcher, err := kw.clientset.CoreV1().Secrets(ns).Watch(kw.ctx, metav1.ListOptions{})
-		if err != nil {
-			return fmt.Errorf("failed to watch secrets in namespace %s: %w", ns, err)
-		}
-		defer watcher.Stop()
+	ns := namespaces[0]
+	watcher, err := kw.clientset.CoreV1().Secrets(ns).Watch(kw.ctx, metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to watch secrets in namespace %s: %w", ns, err)
+	}
+	defer watcher.Stop()
 
-		kw.zapLogger.Info("Watching secrets", zap.String("namespace", ns))
+	kw.zapLogger.Info("Watching secrets", zap.String("namespace", ns))
 
-		for {
-			select {
-			case <-kw.ctx.Done():
-				return nil
-			case event, ok := <-watcher.ResultChan():
-				if !ok {
-					return fmt.Errorf("watcher channel closed")
-				}
+	for {
+		select {
+		case <-kw.ctx.Done():
+			return nil
+		case event, ok := <-watcher.ResultChan():
+			if !ok {
+				return fmt.Errorf("watcher channel closed")
+			}
 
-				secret, ok := event.Object.(*corev1.Secret)
-				if !ok {
-					continue
-				}
+			secret, ok := event.Object.(*corev1.Secret)
+			if !ok {
+				continue
+			}
 
-				// Log secret access events
-				auditEvent := &AuditEvent{
-					Timestamp:    time.Now().UTC(),
-					EventType:    SecretAccess,
-					Severity:     SeverityWarning,
-					Result:       ResultSuccess,
-					Message:      fmt.Sprintf("Secret accessed: %s/%s", secret.Namespace, secret.Name),
-					ResourceID:   secret.Name,
-					ResourceType: "secret",
-					ClusterID:    kw.config.ClusterID,
-					Namespace:    secret.Namespace,
-					Metadata: map[string]string{
-						"secret_type": secret.Type,
-						"uid":         string(secret.UID),
-					},
-				}
+			// Log secret access events
+			auditEvent := &AuditEvent{
+				Timestamp:    time.Now().UTC(),
+				EventType:    SecretAccess,
+				Severity:     SeverityWarning,
+				Result:       ResultSuccess,
+				Message:      fmt.Sprintf("Secret accessed: %s/%s", secret.Namespace, secret.Name),
+				ResourceID:   secret.Name,
+				ResourceType: "secret",
+				ClusterID:    kw.config.ClusterID,
+				Namespace:    secret.Namespace,
+				Metadata: map[string]string{
+					"secret_type": string(secret.Type),
+					"uid":         string(secret.UID),
+				},
+			}
 
-				if err := kw.logger.LogEventAsync(kw.ctx, auditEvent); err != nil {
-					kw.zapLogger.Error("Failed to log secret event", zap.Error(err))
-				}
+			if err := kw.logger.LogEvent(kw.ctx, auditEvent); err != nil {
+				kw.zapLogger.Error("Failed to log secret event", zap.Error(err))
 			}
 		}
 	}
@@ -548,54 +545,53 @@ func (kw *KubernetesWatcher) watchEventsInternal() error {
 		namespaces = []string{""}
 	}
 
-	for _, ns := range namespaces {
-		watcher, err := kw.clientset.CoreV1().Events(ns).Watch(kw.ctx, metav1.ListOptions{})
-		if err != nil {
-			return fmt.Errorf("failed to watch events in namespace %s: %w", ns, err)
-		}
-		defer watcher.Stop()
+	ns := namespaces[0]
+	watcher, err := kw.clientset.CoreV1().Events(ns).Watch(kw.ctx, metav1.ListOptions{})
+	if err != nil {
+		return fmt.Errorf("failed to watch events in namespace %s: %w", ns, err)
+	}
+	defer watcher.Stop()
 
-		kw.zapLogger.Info("Watching kubernetes events", zap.String("namespace", ns))
+	kw.zapLogger.Info("Watching kubernetes events", zap.String("namespace", ns))
 
-		for {
-			select {
-			case <-kw.ctx.Done():
-				return nil
-			case event, ok := <-watcher.ResultChan():
-				if !ok {
-					return fmt.Errorf("watcher channel closed")
+	for {
+		select {
+		case <-kw.ctx.Done():
+			return nil
+		case event, ok := <-watcher.ResultChan():
+			if !ok {
+				return fmt.Errorf("watcher channel closed")
+			}
+
+			k8sEvent, ok := event.Object.(*corev1.Event)
+			if !ok {
+				continue
+			}
+
+			// Only log warning and error events
+			if k8sEvent.Type == corev1.EventTypeWarning || k8sEvent.Type == "Error" {
+				auditEvent := &AuditEvent{
+					Timestamp:    k8sEvent.LastTimestamp.Time,
+					EventType:    SecurityAlert,
+					Severity:     SeverityWarning,
+					Result:       ResultSuccess,
+					Message:      fmt.Sprintf("Kubernetes Event: %s - %s", k8sEvent.Reason, k8sEvent.Message),
+					ResourceID:   k8sEvent.InvolvedObject.Name,
+					ResourceType: string(k8sEvent.InvolvedObject.Kind),
+					ClusterID:    kw.config.ClusterID,
+					Namespace:    k8sEvent.InvolvedObject.Namespace,
+					Metadata: map[string]string{
+						"event_type":  k8sEvent.Type,
+						"reason":      k8sEvent.Reason,
+						"source":      k8sEvent.Source.Component,
+						"count":       fmt.Sprintf("%d", k8sEvent.Count),
+						"first_time":  k8sEvent.FirstTimestamp.String(),
+						"last_time":   k8sEvent.LastTimestamp.String(),
+					},
 				}
 
-				k8sEvent, ok := event.Object.(*corev1.Event)
-				if !ok {
-					continue
-				}
-
-				// Only log warning and error events
-				if k8sEvent.Type == corev1.EventTypeWarning || k8sEvent.Type == corev1.EventTypeError {
-					auditEvent := &AuditEvent{
-						Timestamp:    k8sEvent.LastTimestamp.Time,
-						EventType:    SecurityAlert,
-						Severity:     SeverityWarning,
-						Result:       ResultSuccess,
-						Message:      fmt.Sprintf("Kubernetes Event: %s - %s", k8sEvent.Reason, k8sEvent.Message),
-						ResourceID:   k8sEvent.InvolvedObject.Name,
-						ResourceType: string(k8sEvent.InvolvedObject.Kind),
-						ClusterID:    kw.config.ClusterID,
-						Namespace:    k8sEvent.InvolvedObject.Namespace,
-						Metadata: map[string]string{
-							"event_type":  k8sEvent.Type,
-							"reason":      k8sEvent.Reason,
-							"source":      k8sEvent.Source.Component,
-							"count":       fmt.Sprintf("%d", k8sEvent.Count),
-							"first_time":  k8sEvent.FirstTimestamp.String(),
-							"last_time":   k8sEvent.LastTimestamp.String(),
-						},
-					}
-
-					if err := kw.logger.LogEventAsync(kw.ctx, auditEvent); err != nil {
-						kw.zapLogger.Error("Failed to log kubernetes event", zap.Error(err))
-					}
+				if err := kw.logger.LogEvent(kw.ctx, auditEvent); err != nil {
+					kw.zapLogger.Error("Failed to log kubernetes event", zap.Error(err))
 				}
 			}
 		}
@@ -671,7 +667,7 @@ func (kw *KubernetesWatcher) watchNodesInternal() error {
 				}
 			}
 
-			if err := kw.logger.LogEventAsync(kw.ctx, auditEvent); err != nil {
+			if err := kw.logger.LogEvent(kw.ctx, auditEvent); err != nil {
 				kw.zapLogger.Error("Failed to log node event", zap.Error(err))
 			}
 		}

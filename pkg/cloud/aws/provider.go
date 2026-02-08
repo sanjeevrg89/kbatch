@@ -10,7 +10,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/sirupsen/logrus"
 
-	"github.com/quantum/quantum/pkg/cloud"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud"
 )
 
 // AWSProvider implements cloud.ClusterProvider for AWS

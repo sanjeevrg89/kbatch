@@ -807,40 +807,40 @@ func (r *Recorder) Cleanup(ctx context.Context, olderThan time.Duration) error {
 	r.memoryStore.latencySamples = filtered
 
 	// Filter success records
-	filtered = r.memoryStore.successRecords[:0]
+	successFiltered := r.memoryStore.successRecords[:0]
 	for _, record := range r.memoryStore.successRecords {
 		if record.Timestamp.After(cutoff) {
-			filtered = append(filtered, record)
+			successFiltered = append(successFiltered, record)
 		}
 	}
-	r.memoryStore.successRecords = filtered
+	r.memoryStore.successRecords = successFiltered
 
 	// Filter error records
-	filtered = r.memoryStore.errorRecords[:0]
+	errorFiltered := r.memoryStore.errorRecords[:0]
 	for _, record := range r.memoryStore.errorRecords {
 		if record.Timestamp.After(cutoff) {
-			filtered = append(filtered, record)
+			errorFiltered = append(errorFiltered, record)
 		}
 	}
-	r.memoryStore.errorRecords = filtered
+	r.memoryStore.errorRecords = errorFiltered
 
 	// Filter availability records
-	filtered = r.memoryStore.availabilityRecords[:0]
+	availFiltered := r.memoryStore.availabilityRecords[:0]
 	for _, record := range r.memoryStore.availabilityRecords {
 		if record.Timestamp.After(cutoff) {
-			filtered = append(filtered, record)
+			availFiltered = append(availFiltered, record)
 		}
 	}
-	r.memoryStore.availabilityRecords = filtered
+	r.memoryStore.availabilityRecords = availFiltered
 
 	// Filter throughput records
-	filtered = r.memoryStore.throughputRecords[:0]
+	throughputFiltered := r.memoryStore.throughputRecords[:0]
 	for _, record := range r.memoryStore.throughputRecords {
 		if record.Timestamp.After(cutoff) {
-			filtered = append(filtered, record)
+			throughputFiltered = append(throughputFiltered, record)
 		}
 	}
-	r.memoryStore.throughputRecords = filtered
+	r.memoryStore.throughputRecords = throughputFiltered
 
 	r.logger.Info("Cleaned up old records",
 		zap.Duration("older_than", olderThan),

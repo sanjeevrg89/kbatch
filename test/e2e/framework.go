@@ -527,9 +527,6 @@ func (f *TestFramework) SaveAllPodLogs() {
 // ExecPod executes a command in a pod
 func (f *TestFramework) ExecPod(podName string, command []string) (string, string, error) {
 	f.t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
-	defer cancel()
-
 	// This is a simplified version. In a real implementation, you would use
 	// the Exec command from client-go to execute commands in the pod.
 	return "", "", fmt.Errorf("not implemented")
@@ -538,8 +535,6 @@ func (f *TestFramework) ExecPod(podName string, command []string) (string, strin
 // CreateCRD creates a CustomResourceDefinition
 func (f *TestFramework) CreateCRD(crd *apiextensionsv1.CustomResourceDefinition) *apiextensionsv1.CustomResourceDefinition {
 	f.t.Helper()
-
-	ctx := context.Background()
 
 	// Use dynamic client to create CRD
 	// Note: CRDs are cluster-scoped, so we use the apiextensions client
@@ -672,7 +667,7 @@ func (f *TestFramework) GetAvailableGPUs() int {
 	}
 
 	totalGPUs := 0
-	for _, node := range nodes.Items {
+	for _, node := range nodes {
 		if gpu, ok := node.Status.Allocatable["nvidia.com/gpu"]; ok {
 			totalGPUs += int(gpu.Value())
 		}
@@ -688,7 +683,7 @@ func (f *TestFramework) IsResourceAvailable(resource corev1.ResourceName, requir
 		return false
 	}
 
-	for _, node := range nodes.Items {
+	for _, node := range nodes {
 		if alloc, ok := node.Status.Allocatable[resource]; ok {
 			if alloc.Value() >= required {
 				return true

@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	"github.com/quantum/quantum/pkg/billing"
+	"github.com/lifeiscrazy/quantumhpc/pkg/billing"
 )
 
 // CostTrackerController watches jobs and auto-tracks costs

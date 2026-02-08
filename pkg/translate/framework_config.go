@@ -5,7 +5,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/quantum/quantum/pkg/config"
+	"github.com/lifeiscrazy/quantumhpc/pkg/config"
 )
 
 // FrameworkConfig holds configuration for framework-specific settings

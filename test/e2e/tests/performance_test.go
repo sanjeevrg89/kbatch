@@ -16,7 +16,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/quantum/quantum/test/e2e"
+	"github.com/lifeiscrazy/quantumhpc/test/e2e"
 )
 
 // PerformanceTestSuite tests performance benchmarks
@@ -392,8 +392,8 @@ func (s *PerformanceTestSuite) TestResourceUtilization(t *testing.T) {
 
 	for _, node := range nodes {
 		s.framework.Logf("Node: %s", node.Name)
-		s.framework.Logf("  Allocatable CPU: %s", node.Status.Allocatable[corev1.ResourceCPU])
-		s.framework.Logf("  Allocatable Memory: %s", node.Status.Allocatable[corev1.ResourceMemory])
+		s.framework.Logf("  Allocatable CPU: %v", node.Status.Allocatable[corev1.ResourceCPU])
+		s.framework.Logf("  Allocatable Memory: %v", node.Status.Allocatable[corev1.ResourceMemory])
 	}
 
 	s.framework.Logf("Resource utilization test completed")

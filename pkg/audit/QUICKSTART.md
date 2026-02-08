@@ -13,7 +13,7 @@ This guide will help you get started with the QuantumHPC Audit Logging System in
 ### 1. Install Dependencies
 
 ```bash
-go get github.com/quantumhpc/quantumhpc/pkg/audit
+go get github.com/quantum/quantum/pkg/audit
 go get github.com/jackc/pgx/v5
 go get go.uber.org/zap
 go get k8s.io/client-go
@@ -39,7 +39,7 @@ package main
 import (
     "context"
     "time"
-    "github.com/quantumhpc/quantumhpc/pkg/audit"
+    "github.com/quantum/quantum/pkg/audit"
     "go.uber.org/zap"
 )
 

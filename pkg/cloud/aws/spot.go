@@ -11,7 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/ec2"
 	"github.com/aws/aws-sdk-go-v2/service/ec2/types"
 
-	"github.com/quantum/quantum/pkg/cloud/unified"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/unified"
 )
 
 // EC2API defines the interface for EC2 operations used by SpotProvider.

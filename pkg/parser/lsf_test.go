@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/quantum/quantum/pkg/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 )
 
 func TestParseLSF(t *testing.T) {

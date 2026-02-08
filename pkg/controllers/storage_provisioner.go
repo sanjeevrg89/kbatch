@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	kueuev1beta1 "sigs.k8s.io/kueue/apis/kueue/v1beta1"
 
-	"github.com/quantum/quantum/pkg/storage"
+	"github.com/lifeiscrazy/quantumhpc/pkg/storage"
 )
 
 // StorageProvisionerController syncs data before jobs start

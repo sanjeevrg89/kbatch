@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/quantum/quantum/pkg/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/scheduler"
 )
 
 // PreemptionPolicy defines when and how jobs can be preempted

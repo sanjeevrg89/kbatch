@@ -70,8 +70,8 @@ type SyslogConfig struct {
 	Tag     string `json:"tag"`
 }
 
-// AuditLogger implements the Logger interface
-type AuditLogger struct {
+// auditLogger implements the Logger interface
+type auditLogger struct {
 	config      *Config
 	logger      *zap.Logger
 	storage     Storage
@@ -96,7 +96,7 @@ type Metrics struct {
 }
 
 // NewAuditLogger creates a new audit logger
-func NewAuditLogger(config *Config, storage Storage) (*AuditLogger, error) {
+func NewAuditLogger(config *Config, storage Storage) (Logger, error) {
 	if config == nil {
 		return nil, fmt.Errorf("config cannot be nil")
 	}
@@ -132,7 +132,7 @@ func NewAuditLogger(config *Config, storage Storage) (*AuditLogger, error) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	auditLogger := &AuditLogger{
+	logger := &auditLogger{
 		config:    config,
 		logger:    zapLogger,
 		storage:   storage,
@@ -144,14 +144,14 @@ func NewAuditLogger(config *Config, storage Storage) (*AuditLogger, error) {
 	}
 
 	// Start background workers
-	auditLogger.wg.Add(1)
-	go auditLogger.processEvents()
+	logger.wg.Add(1)
+	go logger.processEvents()
 
-	return auditLogger, nil
+	return logger, nil
 }
 
 // LogEvent logs an audit event synchronously
-func (l *AuditLogger) LogEvent(ctx context.Context, event *AuditEvent) error {
+func (l *auditLogger) LogEvent(ctx context.Context, event *AuditEvent) error {
 	startTime := time.Now()
 
 	// Validate event
@@ -188,7 +188,7 @@ func (l *AuditLogger) LogEvent(ctx context.Context, event *AuditEvent) error {
 }
 
 // LogEventAsync logs an audit event asynchronously
-func (l *AuditLogger) LogEventAsync(ctx context.Context, event *AuditEvent) <-chan error {
+func (l *auditLogger) LogEventAsync(ctx context.Context, event *AuditEvent) <-chan error {
 	errChan := make(chan error, 1)
 
 	go func() {
@@ -232,17 +232,17 @@ func (l *AuditLogger) LogEventAsync(ctx context.Context, event *AuditEvent) <-ch
 }
 
 // Query queries audit events
-func (l *AuditLogger) Query(ctx context.Context, options AuditQueryOptions) ([]*AuditEvent, error) {
+func (l *auditLogger) Query(ctx context.Context, options AuditQueryOptions) ([]*AuditEvent, error) {
 	return l.storage.Query(ctx, options)
 }
 
 // Stats returns audit statistics
-func (l *AuditLogger) Stats(ctx context.Context, filter AuditFilter) (*AuditStats, error) {
+func (l *auditLogger) Stats(ctx context.Context, filter AuditFilter) (*AuditStats, error) {
 	return l.storage.Stats(ctx, filter)
 }
 
 // Close closes the audit logger
-func (l *AuditLogger) Close() error {
+func (l *auditLogger) Close() error {
 	l.cancel()
 
 	// Close event channel
@@ -262,7 +262,7 @@ func (l *AuditLogger) Close() error {
 }
 
 // processEvents processes events from the channel
-func (l *AuditLogger) processEvents() {
+func (l *auditLogger) processEvents() {
 	defer l.wg.Done()
 
 	batch := make([]*AuditEvent, 0, l.config.BatchSize)
@@ -319,7 +319,7 @@ func (l *AuditLogger) processEvents() {
 }
 
 // validateEvent validates an audit event
-func (l *AuditLogger) validateEvent(event *AuditEvent) error {
+func (l *auditLogger) validateEvent(event *AuditEvent) error {
 	if event == nil {
 		return fmt.Errorf("event cannot be nil")
 	}
@@ -339,7 +339,7 @@ func (l *AuditLogger) validateEvent(event *AuditEvent) error {
 }
 
 // enrichEvent enriches an audit event with additional information
-func (l *AuditLogger) enrichEvent(event *AuditEvent) error {
+func (l *auditLogger) enrichEvent(event *AuditEvent) error {
 	// Generate ID if not present
 	if event.ID == "" {
 		event.ID = uuid.New().String()
@@ -362,7 +362,7 @@ func (l *AuditLogger) enrichEvent(event *AuditEvent) error {
 }
 
 // generateHashChain generates a hash chain for tamper evidence
-func (l *AuditLogger) generateHashChain(event *AuditEvent) error {
+func (l *auditLogger) generateHashChain(event *AuditEvent) error {
 	l.hashChainMu.Lock()
 	defer l.hashChainMu.Unlock()
 
@@ -384,7 +384,7 @@ func (l *AuditLogger) generateHashChain(event *AuditEvent) error {
 }
 
 // logToZap logs the event to zap for structured logging
-func (l *AuditLogger) logToZap(event *AuditEvent) {
+func (l *auditLogger) logToZap(event *AuditEvent) {
 	fields := []zap.Field{
 		zap.String("audit_id", event.ID),
 		zap.String("event_type", string(event.EventType)),
@@ -425,7 +425,7 @@ func (l *AuditLogger) logToZap(event *AuditEvent) {
 }
 
 // updateMetrics updates logger metrics
-func (l *AuditLogger) updateMetrics(success bool, latency time.Duration) {
+func (l *auditLogger) updateMetrics(success bool, latency time.Duration) {
 	l.metrics.mu.Lock()
 	defer l.metrics.mu.Unlock()
 
@@ -444,7 +444,7 @@ func (l *AuditLogger) updateMetrics(success bool, latency time.Duration) {
 }
 
 // GetMetrics returns current metrics
-func (l *AuditLogger) GetMetrics() *Metrics {
+func (l *auditLogger) GetMetrics() *Metrics {
 	l.metrics.mu.RLock()
 	defer l.metrics.mu.RUnlock()
 

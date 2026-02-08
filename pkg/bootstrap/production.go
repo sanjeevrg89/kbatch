@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantum/quantum/pkg/audit"
-	"github.com/quantum/quantum/pkg/consensus"
-	"github.com/quantum/quantum/pkg/observability"
-	"github.com/quantum/quantum/pkg/quota"
-	"github.com/quantum/quantum/pkg/resilience"
-	"github.com/quantum/quantum/pkg/secrets"
-	"github.com/quantum/quantum/pkg/security"
+	"github.com/lifeiscrazy/quantumhpc/pkg/audit"
+	"github.com/lifeiscrazy/quantumhpc/pkg/consensus"
+	"github.com/lifeiscrazy/quantumhpc/pkg/observability"
+	"github.com/lifeiscrazy/quantumhpc/pkg/quota"
+	"github.com/lifeiscrazy/quantumhpc/pkg/resilience"
+	"github.com/lifeiscrazy/quantumhpc/pkg/secrets"
+	"github.com/lifeiscrazy/quantumhpc/pkg/security"
 )
 
 // ProductionConfig configures production bootstrapping

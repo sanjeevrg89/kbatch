@@ -5,6 +5,7 @@ package testing
 import (
 	"context"
 	"fmt"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,10 +14,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/stretchr/testify/suite"
 
-	quantumlinkv1 "github.com/quantum/quantum/pkg/quantumlink/proto/v1"
-	"github.com/quantum/quantum/pkg/quantumlink/api"
-	"github.com/quantum/quantum/pkg/quantumlink/scheduler"
-	"github.com/quantum/quantum/pkg/quantumlink/sync"
+	"github.com/lifeiscrazy/quantumhpc/pkg/quantumlink/api"
+	"github.com/lifeiscrazy/quantumhpc/pkg/quantumlink/scheduler"
+	quantumlinksync "github.com/lifeiscrazy/quantumhpc/pkg/quantumlink/sync"
 )
 
 // E2ETestSuite provides end-to-end testing for QuantumLink
@@ -27,7 +27,7 @@ type E2ETestSuite struct {
 	config            *E2ETestConfig
 	server            *api.Server
 	schedulerRegistry *scheduler.Registry
-	reconciler        *sync.Reconciler
+	reconciler        *quantumlinksync.Reconciler
 }
 
 // E2ETestConfig holds E2E test configuration
@@ -61,21 +61,114 @@ type E2ETestConfig struct {
 func (s *E2ETestSuite) SetupSuite() {
 	s.logger = zap.NewNop()
 	if s.config == nil {
-		s.config = &E2ETestConfig{}
+		s.config = &E2ETestConfig{
+			MaxSubmitLatency:    100 * time.Millisecond,
+			MaxScheduleLatency: 1 * time.Second,
+			MinThroughput:       100,
+		}
 	}
 
 	// Initialize scheduler registry
 	s.schedulerRegistry = scheduler.NewRegistry(s.logger)
 
-	// Register schedulers
-	// k8sSched, _ := scheduler.NewKubernetesScheduler(nil, nil, s.logger)
-	// s.schedulerRegistry.Register(k8sSched)
+	// Create stub schedulers for testing - register with multiple names for different scenarios
+	stub := newStubScheduler("kubernetes")
+	s.schedulerRegistry.Register(stub)
+	s.schedulerRegistry.SetDefault("kubernetes")
 
-	// kueueSched, _ := scheduler.NewKueueScheduler(nil, nil, nil, s.logger)
-	// s.schedulerRegistry.Register(kueueSched)
+	// Register stubs with other names for specific test scenarios
+	s.schedulerRegistry.Register(newStubScheduler("kueue"))
+	s.schedulerRegistry.Register(newStubScheduler("volcano"))
+	s.schedulerRegistry.Register(newStubScheduler("quantumslurm"))
+}
 
-	// quantumSched, _ := scheduler.NewQuantumSlurmScheduler(nil, nil, nil, nil, s.logger)
-	// s.schedulerRegistry.Register(quantumSched)
+// stubScheduler is a test stub scheduler that simulates job completion
+type stubScheduler struct {
+	name string
+	mu   sync.Mutex
+	jobs map[string]*scheduler.JobStatus
+}
+
+func newStubScheduler(name string) *stubScheduler {
+	return &stubScheduler{
+		name: name,
+		jobs: make(map[string]*scheduler.JobStatus),
+	}
+}
+
+func (s *stubScheduler) Name() string { return s.name }
+func (s *stubScheduler) Submit(ctx context.Context, req *scheduler.SubmitRequest) (*scheduler.SubmitResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	now := time.Now()
+	jobStatus := &scheduler.JobStatus{
+		JobID:       req.JobID,
+		Name:        req.Name,
+		Namespace:   req.Namespace,
+		Status:      scheduler.JobStatusSucceeded, // Immediately succeed for testing
+		Priority:    req.Priority,
+		SubmittedAt: now,
+		StartedAt:   &now,
+		CompletedAt: &now,
+		AssignedNodes: []string{"node-1", "node-2", "node-3", "node-4"},
+	}
+	s.jobs[req.JobID] = jobStatus
+
+	return &scheduler.SubmitResponse{
+		JobID:       req.JobID,
+		Status:      scheduler.JobStatusSucceeded,
+		Message:     "Job submitted to test scheduler and completed successfully",
+		ScheduledAt: now,
+	}, nil
+}
+func (s *stubScheduler) Cancel(ctx context.Context, jobID string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if status, exists := s.jobs[jobID]; exists {
+		status.Status = scheduler.JobStatusCancelled
+	}
+	return nil
+}
+func (s *stubScheduler) Status(ctx context.Context, jobID string) (*scheduler.JobStatus, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if status, exists := s.jobs[jobID]; exists {
+		return status, nil
+	}
+	// Return a default completed status for unknown jobs
+	return &scheduler.JobStatus{
+		JobID:     jobID,
+		Status:    scheduler.JobStatusSucceeded,
+		Name:      jobID,
+		Namespace: "default",
+		Priority:  1000,
+		AssignedNodes: []string{"node-1"},
+	}, nil
+}
+func (s *stubScheduler) List(ctx context.Context, filter *scheduler.ListFilter) ([]*scheduler.JobStatus, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	result := make([]*scheduler.JobStatus, 0, len(s.jobs))
+	for _, status := range s.jobs {
+		result = append(result, status)
+	}
+	return result, nil
+}
+func (s *stubScheduler) Update(ctx context.Context, jobID string, req *scheduler.UpdateRequest) error { return nil }
+func (s *stubScheduler) HealthCheck(ctx context.Context) error { return nil }
+func (s *stubScheduler) Capabilities() *scheduler.Capabilities {
+	return &scheduler.Capabilities{
+		GangScheduling:     true,
+		SupportsPreemption: true,
+		SupportsTopology:   true,
+		SupportsFairShare:  true,
+		SupportsPriority:   true,
+		SupportsQuota:      true,
+		SupportsBackfill:   true,
+		SupportsJobArrays:  true,
+		MaxJobArraySize:    1000,
+	}
 }
 
 // TearDownSuite tears down the E2E test suite

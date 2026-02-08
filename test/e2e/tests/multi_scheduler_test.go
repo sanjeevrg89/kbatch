@@ -16,9 +16,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/util/intstr"
 
-	"github.com/quantum/quantum/test/e2e"
+	"github.com/lifeiscrazy/quantumhpc/test/e2e"
 )
 
 // MultiSchedulerTestSuite tests the QuantumLink scheduler registry and routing
@@ -260,8 +259,6 @@ func (s *MultiSchedulerTestSuite) TestSchedulerPriority(t *testing.T) {
 		t.Skip("Kueue not installed, skipping priority test")
 	}
 
-	ctx := context.Background()
-
 	// Create high priority job
 	highPriorityJob := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
@@ -328,8 +325,6 @@ func (s *MultiSchedulerTestSuite) TestGangScheduling(t *testing.T) {
 	if !s.isKueueInstalled(t) {
 		t.Skip("Kueue not installed, skipping gang scheduling test")
 	}
-
-	ctx := context.Background()
 
 	// Create a jobset that requires gang scheduling
 	jobSet := s.createJobSetForGangScheduling(t, "gang-test", 3)

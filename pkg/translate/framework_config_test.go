@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/quantum/quantum/pkg/config"
+	"github.com/lifeiscrazy/quantumhpc/pkg/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

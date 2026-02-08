@@ -11,13 +11,10 @@ import (
 
 	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
-	"k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
-
-	quantumlinkv1 "github.com/quantum/quantum/pkg/quantumlink/proto/v1"
 )
 
 // Reconciler maintains bi-directional state synchronization between Slurm and K8s
@@ -146,6 +143,15 @@ const (
 	SlurmEventNodeDeleted     SlurmEventType = "node_deleted"
 )
 
+// JobStateEvent represents a job state change event for the event bus
+type JobStateEvent struct {
+	JobId     uint32 `json:"job_id"`
+	OldState  string `json:"old_state"`
+	NewState  string `json:"new_state"`
+	Source    string `json:"source"` // "slurm" or "k8s"
+	Timestamp int64  `json:"timestamp"`
+}
+
 type SlurmJob struct {
 	JobID             uint32             `json:"job_id"`
 	User              string             `json:"user"`
@@ -155,15 +161,24 @@ type SlurmJob struct {
 	NumCPUs           int                `json:"num_cpus"`
 	NumNodes          int                `json:"num_nodes"`
 	NumTasks          int                `json:"num_tasks"`
+	NumGPUs           int                `json:"num_gpus"`
+	RealMemory        int                `json:"real_memory"`
 	StartTime         time.Time          `json:"start_time"`
 	EndTime           time.Time          `json:"end_time"`
 	SubmitTime        time.Time          `json:"submit_time"`
 	CPUs              []string           `json:"cpus"`
 	Nodes             []string           `json:"nodes"`
+	GPUs              *GPUResource       `json:"gpus,omitempty"`
 	WorkingDir        string             `json:"working_dir"`
 	Script            string             `json:"script"`
 	ExitCode          int32              `json:"exit_code"`
 	ExitStatus        string             `json:"exit_status"`
+}
+
+// GPUResource represents GPU allocation
+type GPUResource struct {
+	Count   int      `json:"count"`
+	Devices []string `json:"devices,omitempty"`
 }
 
 type SlurmNode struct {
@@ -481,7 +496,7 @@ func (r *Reconciler) reconcileJobFromSlurm(job *SlurmJob, logger *zap.Logger) {
 	r.syncJobStateToK8s(ctx, mapping, job, logger)
 
 	// Publish event
-	r.eventBus.Publish("job.state.changed", &quantumlinkv1.JobStateEvent{
+	r.eventBus.Publish("job.state.changed", &JobStateEvent{
 		JobId:       job.JobID,
 		OldState:    mapping.K8sStatus,
 		NewState:    job.State,
@@ -545,7 +560,7 @@ func (r *Reconciler) reconcileJobFromK8s(pod *K8sPod, logger *zap.Logger) {
 	r.syncJobStateToSlurm(ctx, mapping, pod, logger)
 
 	// Publish event
-	r.eventBus.Publish("job.state.changed", &quantumlinkv1.JobStateEvent{
+	r.eventBus.Publish("job.state.changed", &JobStateEvent{
 		JobId:     jobID,
 		OldState:  mapping.SlurmStatus,
 		NewState:  pod.Status,

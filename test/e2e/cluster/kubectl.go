@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -185,7 +184,7 @@ func (k *Kubectl) Logs(ctx context.Context, podName string, opts ...LogsOption) 
 		args = append(args, "--since-time", options.sinceTime)
 	}
 	if options.tailLines > 0 {
-		args = append(args, "--tail", fmt.Sprintf("%d", options.tailLines)
+		args = append(args, "--tail", fmt.Sprintf("%d", options.tailLines))
 	}
 	if options.previous {
 		args = append(args, "--previous")

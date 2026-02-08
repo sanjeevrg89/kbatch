@@ -18,8 +18,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/quantum/quantum/pkg/relay"
-	"github.com/quantum/quantum/pkg/relay/server"
+	"github.com/lifeiscrazy/quantumhpc/pkg/relay"
+	"github.com/lifeiscrazy/quantumhpc/pkg/relay/server"
 )
 
 // SlurmDriver implements BackendDriver for Slurm

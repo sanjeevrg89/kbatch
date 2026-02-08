@@ -668,3 +668,44 @@ func (e *Exporter) GetRegistry() *prometheus.Registry {
 func (e *Exporter) GetMetrics() *QuantumLinkMetrics {
 	return e.metrics
 }
+
+// IncrementQueueDepth increments the queue depth metric
+func (e *Exporter) IncrementQueueDepth(scheduler string) {
+	if e.metrics.QueueDepth != nil {
+		e.metrics.QueueDepth.WithLabelValues(scheduler).Inc()
+	}
+}
+
+// DecrementQueueDepth decrements the queue depth metric
+func (e *Exporter) DecrementQueueDepth(scheduler string) {
+	if e.metrics.QueueDepth != nil {
+		e.metrics.QueueDepth.WithLabelValues(scheduler).Dec()
+	}
+}
+
+// AdmissionSucceeded records a successful admission
+func (e *Exporter) AdmissionSucceeded() {
+	if e.metrics.AdmissionDecisions != nil {
+		e.metrics.AdmissionDecisions.WithLabelValues("admit", "success").Inc()
+	}
+}
+
+// AdmissionFailed records a failed admission
+func (e *Exporter) AdmissionFailed() {
+	if e.metrics.AdmissionDecisions != nil {
+		e.metrics.AdmissionDecisions.WithLabelValues("reject", "error").Inc()
+	}
+}
+
+// CollectMetrics collects and reports metrics from various components
+func (e *Exporter) CollectMetrics(controller interface{}) error {
+	// This is a stub - in production would query actual components
+	e.logger.Debug("Collecting metrics from controller")
+	return nil
+}
+
+// Refresh refreshes metrics data sources
+func (e *Exporter) Refresh() error {
+	// Stub implementation
+	return nil
+}

@@ -13,7 +13,7 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/time/rate"
 
-	"github.com/quantum/quantum/pkg/quantumlink/scheduler"
+	"github.com/lifeiscrazy/quantumhpc/pkg/quantumlink/scheduler"
 )
 
 // Simulator simulates high-load scenarios for testing QuantumLink at scale

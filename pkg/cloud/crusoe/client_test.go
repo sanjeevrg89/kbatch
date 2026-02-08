@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/quantum/quantum/pkg/cloud/unified"
+	"github.com/lifeiscrazy/quantumhpc/pkg/cloud/unified"
 )
 
 func TestCrusoeProvider_Name(t *testing.T) {
