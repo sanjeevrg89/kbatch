@@ -17,12 +17,12 @@ Working toward **85% test coverage across all packages**. Currently have **7 pac
 | pkg/symphony | 85.8% | ✅ PASSED |
 | pkg/config | 86.7% | ✅ PASSED |
 | pkg/api | 85.8% | ✅ PASSED |
+| pkg/parser | 95.1% | ✅ PASSED |
 
 ## Packages Close to 85% (75%+)
 
 | Package | Coverage | Need |
 |---------|----------|------|
-| pkg/parser | 84.9% | +0.1% |
 | pkg/cloud | 79.5% | +5.5% |
 
 ## Packages Below 75% (Need More Work)
@@ -74,6 +74,11 @@ Working toward **85% test coverage across all packages**. Currently have **7 pac
 - Added ParseString method tests
 - Added file error handling tests
 - Added Parse with real temporary files for each scheduler type
+- Added UniversalParser tests for all scheduler types
+- Added DetectSchedulerType tests for Slurm, LSF, PBS, GridEngine
+- Added ParseString method tests
+- Added file error handling tests
+- Added Parse with real temporary files for each scheduler type
 
 ### Orchestration Package (68.9% → 70.8%)
 - Added slurm_sync_full_test.go with tests for PullState, PushState, GetStatus
@@ -96,11 +101,12 @@ Working toward **85% test coverage across all packages**. Currently have **7 pac
 
 ## Next Steps
 
-1. **Quick win** (within 1% of target):
-   - pkg/parser: Add 1-2 tests to reach 85%
-
-2. **Medium priority** (packages within 10% of target):
+1. **Quick wins** (packages within 10% of target):
    - pkg/cloud: Add remaining cloud provider tests (+5.5% needed)
+
+2. **Medium priority** (packages within 20% of target):
+   - pkg/orchestration: Focus on ReconcileMultiCloud, analyzeGPUSharing, analyzeTopology
+   - pkg/translate: Add translator tests for edge cases
 
 3. **Continued focus**:
    - pkg/orchestration: Focus on ReconcileMultiCloud, analyzeGPUSharing, analyzeTopology
