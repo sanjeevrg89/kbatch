@@ -393,11 +393,18 @@ func (s *GangScheduler) WaitForGang(ctx context.Context, spec *GangSpec, taskCha
 			if readyCount >= spec.MinTasks {
 				return tasks, nil
 			}
-			return nil, fmt.Errorf("timeout waiting for gang")
+			return tasks, fmt.Errorf("timeout waiting for gang: %d/%d ready", readyCount, spec.MinTasks)
 
-		case task := <-taskChan:
+		case task, ok := <-taskChan:
+			if !ok {
+				// Channel closed
+				if readyCount >= spec.MinTasks {
+					return tasks, nil
+				}
+				continue
+			}
 			tasks[task.TaskID] = task
-			if task.Ready && !tasks[task.TaskID].Ready {
+			if task.Ready {
 				readyCount++
 				if readyCount >= spec.MinTasks {
 					return tasks, nil
