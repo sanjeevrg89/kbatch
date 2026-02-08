@@ -30,7 +30,7 @@ func getCurrentTime() string {
 }
 
 // parseMemory converts Slurm memory format to Kubernetes Quantity
-// Formats: 64G, 128000M, 256GB, etc.
+// Formats: 64G, 128000M, 256GB, 4Gi, 512Mi, etc.
 func parseMemory(memStr string) resource.Quantity {
 	if memStr == "" {
 		// Default to 4Gi if not specified
@@ -40,27 +40,39 @@ func parseMemory(memStr string) resource.Quantity {
 	// Normalize: Remove spaces and convert to uppercase
 	memStr = strings.ToUpper(strings.TrimSpace(memStr))
 
-	// Regex to parse memory string
-	re := regexp.MustCompile(`^(\d+)([KMGT]?B?)$`)
+	// Regex to parse memory string - matches:
+	// - Decimal: 4G, 4GB, 512M, 512MB, 1T, 1TB
+	// - Binary: 4Gi, 512Mi, 1Ti (already in K8s format)
+	re := regexp.MustCompile(`^(\d+)([KMGT])(I?B?)$`)
 	matches := re.FindStringSubmatch(memStr)
 	if matches == nil {
+		// Try to parse directly as Kubernetes Quantity (handles Gi, Mi, Ki, etc.)
+		if qty, err := resource.ParseQuantity(memStr); err == nil {
+			return qty
+		}
 		// Fallback to default if parsing fails
 		return resource.MustParse("4Gi")
 	}
 
 	value, _ := strconv.ParseInt(matches[1], 10, 64)
-	unit := matches[2]
+	unit := matches[2]     // K, M, G, T
+	suffix := matches[3]   // i, ib, b, or empty
 
-	// Convert to Kubernetes format (K8s uses Ki, Mi, Gi, Ti for binary units)
+	// If already in binary format (Gi, Mi, Ki, Ti), use directly
+	if suffix == "I" || suffix == "IB" {
+		return resource.MustParse(fmt.Sprintf("%d%si", value, unit))
+	}
+
+	// Convert decimal units to Kubernetes binary format (K8s uses Ki, Mi, Gi, Ti for binary units)
 	switch unit {
-	case "K", "KB":
-		return *resource.NewQuantity(value*1024, resource.BinarySI)
-	case "M", "MB":
-		return *resource.NewQuantity(value*1024*1024, resource.BinarySI)
-	case "G", "GB":
-		return *resource.NewQuantity(value*1024*1024*1024, resource.BinarySI)
-	case "T", "TB":
-		return *resource.NewQuantity(value*1024*1024*1024*1024, resource.BinarySI)
+	case "K":
+		return resource.MustParse(fmt.Sprintf("%dKi", value))
+	case "M":
+		return resource.MustParse(fmt.Sprintf("%dMi", value))
+	case "G":
+		return resource.MustParse(fmt.Sprintf("%dGi", value))
+	case "T":
+		return resource.MustParse(fmt.Sprintf("%dTi", value))
 	default:
 		// Assume bytes if no unit
 		return *resource.NewQuantity(value, resource.BinarySI)
