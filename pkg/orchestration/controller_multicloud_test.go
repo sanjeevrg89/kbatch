@@ -2,50 +2,11 @@
 package orchestration
 
 import (
-	"context"
 	"testing"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/db"
 	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 )
-
-// MockOracleClient implements OracleClient interface for testing
-type MockOracleClient struct {
-	deployJobCalled     bool
-	getJobStatusCalled  bool
-	deployJobError      error
-	jobStatus           string
-	jobStatusError      error
-}
-
-func (m *MockOracleClient) DeployJob(ctx context.Context, resource interface{}) error {
-	m.deployJobCalled = true
-	return m.deployJobError
-}
-
-func (m *MockOracleClient) GetJobStatus(ctx context.Context, jobName, apiVersion, kind string) (string, error) {
-	m.getJobStatusCalled = true
-	return m.jobStatus, m.jobStatusError
-}
-
-// MockGCPClient implements GCPClient interface for testing
-type MockGCPClient struct {
-	deployJobCalled     bool
-	getJobStatusCalled  bool
-	deployJobError      error
-	jobStatus           string
-	jobStatusError      error
-}
-
-func (m *MockGCPClient) DeployJob(ctx context.Context, resource interface{}) error {
-	m.deployJobCalled = true
-	return m.deployJobError
-}
-
-func (m *MockGCPClient) GetJobStatus(ctx context.Context, jobName, apiVersion, kind string) (string, error) {
-	m.getJobStatusCalled = true
-	return m.jobStatus, m.jobStatusError
-}
 
 func TestDeployToCloud(t *testing.T) {
 	tests := []struct {
