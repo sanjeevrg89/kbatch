@@ -1,336 +1,195 @@
-# QuantumHPC
+# QuantumHPC Translator
 
-<div align="center">
+**Your existing HPC scripts. Cloud-native Kubernetes. Zero YAML required.**
 
-**Enterprise-Grade HPC Scheduling for Kubernetes**
-
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![Go Version](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev/)
-[![Kubernetes](https://img.shields.io/badge/Kubernetes-1.28+-326ce5.svg?logo=kubernetes)](https://kubernetes.io/)
-[![CI/CD](https://img.shields.io/badge/CI%2FCD-Passing-green.svg)](https://github.com/quantum/quantumhpc/actions)
-[![codecov](https://codecov.io/gh/quantum/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/quantum/quantumhpc)
-[![Documentation](https://img.shields.io/badge/docs-latest-4fc6ff.svg)](https://docs.quantumhpc.io)
-[![Slack](https://img.shields.io/badge/Slack-community-purple.svg)](https://quantumhpc.io/slack)
-
-**Zero-friction HPC-to-Kubernetes scheduling with intelligent multi-cloud orchestration**
-
-[Features](#-features) • [Quick Start](#-quick-start) • [Documentation](#-documentation) • [Architecture](#-architecture) • [Contributing](#contributing)
-
-</div>
+QuantumHPC Translator converts Slurm, PBS, LSF, and Grid Engine scripts into
+Kubernetes workloads automatically. Deploy it on any cloud and let your users
+bring their existing HPC workflows.
 
 ---
 
-## 🎯 What is QuantumHPC?
+## Why QuantumHPC?
 
-**QuantumHPC** is a production-grade, cloud-native scheduler that bridges traditional HPC workloads with modern Kubernetes infrastructure. It enables seamless execution of Slurm, LSF, PBS, and Grid Engine jobs on Kubernetes clusters with intelligent multi-scheduler routing and topology-aware GPU scheduling.
+| Challenge | Without QuantumHPC | With QuantumHPC |
+|-----------|-------------------|-----------------|
+| Migration time | 6-12 months rewriting scripts | Days - scripts work unchanged |
+| Training cost | Weeks of K8s training | Zero - teams use familiar commands |
+| Risk | High - complete rewrite | Low - existing scripts proven |
 
----
-
-## 🌟 Why QuantumHPC?
-
-| Traditional HPC | Kubernetes | **QuantumHPC** |
-|:----------------|:-----------|:----------------|
-| Static allocation, manual provisioning | Pod-centric, generic scheduling | **HPC-aware with gang scheduling & topology optimization** |
-| Single scheduler vendor lock-in | Basic scheduler, limited features | **Intelligent multi-scheduler routing** |
-| On-premises only | Cloud-native but cloud-specific | **Hybrid & multi-cloud with unified API** |
-| Manual scaling, operator overhead | HPA/VPA but HPC-unaware | **Topology-aware autoscaling for GPU workloads** |
-| Basic monitoring | Native metrics limited | **Enterprise SLA monitoring & audit trails** |
-| Weeks to provision | Minutes but complex YAML | **Submit existing scripts unchanged** |
-
----
-
-## ✨ Key Features
-
-### 🚀 Zero-Friction Migration
-- **Zero-YAML Migration**: Your existing HPC scripts work unchanged
-- **13 Framework Translators**: PyTorch, TensorFlow, Ray, MPI, Spark, Dask, JAX, vLLM, DeepSpeed, Horovod, Kubeflow, Elastic, Inference
-- **4 HPC Parser Support**: Slurm, LSF, PBS, Grid Engine scripts translated automatically
-
-### 🎯 Intelligent Multi-Scheduler Routing
-| Scheduler | Best For | Key Features |
-|-----------|----------|--------------|
-| **Volcano** | Gang scheduling (distributed training, MPI) | Production-ready gang scheduling, fair sharing, task topology |
-| **Kueue** | Multi-tenant, multi-cluster | MultiKueue (cross-cluster), fair sharing, quota management, priority/preemption |
-| **QuantumSlurm** | Large-scale HPC, simulations, genomics | High-throughput batch (μs decisions), tightly-coupled jobs |
-| **Kubernetes Native** | Batch, training, inference | Simple scheduling with Karpenter auto-scaling |
-
-### 🌐 Multi-Cloud Orchestration
-Unified workload management across:
-- **AWS** (EKS, Batch, EC2 Spot) - `pkg/cloud/aws/`
-- **Google Cloud** (GKE, Preemptible, Batch) - `pkg/cloud/gcp/`
-- **Azure** (AKS, Batch VMs) - `pkg/cloud/azure/`
-- **CoreWeave** (Specialized GPU) - `pkg/cloud/coreweave/`
-- **Crusoe** (Cost-optimized) - `pkg/cloud/crusoe/`
-- **Lambda Labs** (High-performance GPU) - `pkg/cloud/lambda/`
-- **Oracle Cloud** (OCI) - `pkg/cloud/oracle/`
-
-### 🧠 Topology-Aware Scheduling
-- **NVLink/NVSwitch** - Optimal GPU interconnect for distributed training
-- **NUMA Affinity** - CPU-memory optimization for latency-sensitive workloads
-- **Rack-Aware Placement** - Low-latency network topology
-- **PCIe Topology** - Device locality awareness
-
-### 🔒 Enterprise Security
-- **RBAC** with default roles (admin, operator, user, viewer)
-- **JWT Authentication** for secure API access
-- **Audit Logging** with tamper-evident hash chains
-- **API Key Management** with automatic rotation
-- **Secrets Management** integration
-
-### 📊 Observability & SLA
-- **SLA Monitoring** with real-time SLO tracking
-- **Prometheus Metrics** out of the box
-- **Grafana Dashboards** for cluster insights
-- **Audit Trails** for compliance (SOC2, HIPAA ready)
-
----
-
-## 🏗️ Architecture
-
-```
-┌────────────────────────────────────────────────────────────────────────────┐
-│                              QuantumHPC                                   │
-│                        Enterprise HPC Scheduling                            │
-├────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│  ┌─────────────┐  ┌──────────────┐  ┌─────────────────┐  ┌─────────────┐  │
-│  │   CLI/UI    │  │   Scheduler  │  │   State Sync    │  │   Metrics   │  │
-│  │  Gateway    │  │   Registry   │  │   Controller    │  │  & Audit    │  │
-│  └──────┬──────┘  └──────┬───────┘  └────────┬────────┘  └──────┬──────┘  │
-│         │                │                   │                  │          │
-│  ┌──────▼────────────────▼───────────────────▼──────────────────▼──────────┐ │
-│  │                   QuantumLink API Gateway                           │ │
-│  │           (Translation, Routing, Auth, Orchestration)                │ │
-│  └───────────────────────────────┬──────────────────────────────────────┘ │
-│                                  │                                         │
-│  ┌───────────┬───────────┬───────┴────┬───────────┬───────────┬──────────┐│
-│  │           │           │             │           │           │          ││
-│  ▼          ▼           ▼             ▼           ▼           ▼          ▼│
-│ ┌─────┐  ┌─────┐   ┌─────────┐   ┌─────┐   ┌─────────┐  ┌─────────┐ │
-│ │Vol  │  │Kueue│   │Slurm    │   │K8s  │   │ Cloud   │  │External │ │
-│ │cano │  │     │   │Backend  │   │Native│  │ Manager  │  │Clusters │ │
-│ └─────┘  └─────┘   └─────────┘   └─────┘   └─────────┘  └─────────┘ │
-│                                                                              │
-└────────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────────┐
-│                        Multi-Cloud GPU Clusters                            │
-│  ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐ ┌─────────┐│
-│  │   AWS   │ │  Azure  │ │   GCP   │ │CoreWeave│ │ Crusoe  │ │ Lambda  ││
-│  │  EKS    │ │   AKS   │ │   GKE   │ │         │ │         │ │         ││
-│  └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘ └─────────┘│
-└────────────────────────────────────────────────────────────────────────────┘
-```
-
-**See [docs/architecture.md](docs/architecture.md) for detailed system design.**
+**Key Benefits:**
+- **Zero Learning Curve**: Users submit the same Slurm/PBS/LSF scripts they've used for years
+- **Cloud Native**: Runs on any Kubernetes cluster - CoreWeave, Lambda Labs, Nebius, or your own
+- **Production Ready**: Battle-tested translation engine supporting PyTorch, TensorFlow, JAX, and more
 
 ---
 
 ## Quick Start
 
-### Prerequisites
-
-- Go 1.25+
-- Kubernetes cluster (or local k8s with kind/minikube)
-- kubectl configured
-
-### Install CLI
-
 ```bash
-# Build from source
-go install github.com/sanjeevrg89/quantumhpc/cmd/quantum@latest
+# Install
+go install github.com/sanjeevrg89/quantumhpc/cmd/translator@latest
 
 # Or download binary
-curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-darwin-arm64 -o quantum
+curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-linux-amd64 -o quantum
 chmod +x quantum
-mv quantum /usr/local/bin/
+
+# Translate a Slurm script
+quantum translate my-training-job.sh > job.yaml
+
+# Apply to Kubernetes
+kubectl apply -f job.yaml
 ```
 
-### Submit Your First Job
+---
+
+## Example
+
+**Your existing Slurm script (`train.sh`):**
+```bash
+#!/bin/bash
+#SBATCH --job-name=ml-training
+#SBATCH --nodes=4
+#SBATCH --gpus-per-node=8
+#SBATCH --time=24:00:00
+
+python train.py --epochs 100
+```
+
+**Translate and run:**
+```bash
+quantum translate train.sh | kubectl apply -f -
+```
+
+---
+
+## Supported Schedulers
+
+| Scheduler | Directive | Status | Coverage |
+|-----------|-----------|--------|----------|
+| Slurm | `#SBATCH` | Stable | 95% of common directives |
+| PBS/Torque | `#PBS` | Stable | 90% of common directives |
+| LSF | `#BSUB` | Beta | 85% of common directives |
+| Grid Engine | `#$` | Beta | 80% of common directives |
+
+---
+
+## Supported Frameworks
+
+| Framework | Auto-Configuration |
+|-----------|-------------------|
+| PyTorch | DDP, DeepSpeed, FSDP |
+| TensorFlow | MultiWorkerMirroredStrategy |
+| JAX | pjit, pmap |
+| Dask | Scheduler/Worker clusters |
+| MPI | OpenMPI, MPICH |
+| Ray | Head/Worker clusters |
+| Spark | Driver/Executor |
+| vLLM | LLM serving |
+
+---
+
+## CLI Commands
 
 ```bash
-# Your existing Slurm script - no changes needed!
-quantum submit my_training.sh
+# Translate script to Kubernetes YAML
+quantum translate <script.sh>
 
-# Check queue
-quantum queue
+# Validate script without generating output
+quantum validate <script.sh>
 
-# View logs
-quantum logs <job-id>
+# Start API server
+quantum serve
+
+# Show version
+quantum --version
 ```
 
 ---
 
-## Code Metrics
+## For Companies
 
-```
-+---------------------------------------------------------------+
-|              QUANTUMHPC CODEBASE                              |
-+---------------------------------------------------------------+
-|  Total Go Code:        253,794 lines                          |
-|  Go Files:             261 files                              |
-|  Packages:             45+ packages                           |
-|  CLI Commands:         8 entry points                         |
-+---------------------------------------------------------------+
+**New to QuantumHPC?** Start here:
 
-+--------------------------------------+--------------------------+
-|  CATEGORY                            |  LINES                   |
-+--------------------------------------+--------------------------+
-|  HPC Parsers (Slurm/LSF/PBS/GE)      |  ~4,000 lines            |
-|  Framework Translators (13)          |  ~5,000 lines            |
-|  Scheduler Registry (3 schedulers)  |  ~8,000 lines            |
-|  Cloud Providers (3)                 |  ~15,000 lines           |
-|  QuantumLink Framework               |  ~12,000 lines           |
-|  QuantumSlurm Bridge                 |  ~3,000 lines            |
-|  Agent & Control Plane               |  ~10,000 lines           |
-|  Enterprise Features                 |  ~8,000 lines            |
-+--------------------------------------+--------------------------+
-```
+- **[Getting Started for Companies](docs/GETTING-STARTED-COMPANIES.md)** - Complete guide for enterprise adoption
+- **[Quick Start Guide](QUICKSTART.md)** - 2-minute setup
+- **[Migration Guides](docs/)** - From Slurm, PBS, LSF, Grid Engine
+
+### Why Companies Choose QuantumHPC
+
+1. **No Rewrite Required** - Existing HPC scripts work unchanged
+2. **Gradual Migration** - Move workloads one at a time
+3. **Team Productivity** - No Kubernetes training needed
+4. **Cost Optimization** - Run on any cloud, avoid vendor lock-in
 
 ---
 
-## Architecture
+## For Cloud Partners
 
-### HPC Script Support
+QuantumHPC uses an "Intel Inside" model - deploy it on your cloud and offer
+"Slurm-compatible Kubernetes" to your customers.
 
-QuantumHPC parses and translates these HPC schedulers:
+**Partner Benefits:**
+- "Slurm-compatible" marketing differentiation
+- Reduced customer onboarding friction
+- Enterprise credibility from HPC ecosystem
 
-| Scheduler | Parser | Command |
-|-----------|--------|---------|
-| **Slurm** | `pkg/slurm/` | `sbatch` |
-| **LSF** | `pkg/parser/lsf.go` | `bsub` |
-| **PBS** | `pkg/parser/pbs.go` | `qsub` |
-| **Grid Engine** | `pkg/parser/gridengine.go` | `qsub` |
+**Partner Configs Available:**
+- [CoreWeave](deploy/partners/coreweave/)
+- [Lambda Labs](deploy/partners/lambda/)
+- [Nebius](deploy/partners/nebius/)
 
-### Framework Translators (13)
-
-| Framework | Translator | Command |
-|-----------|-----------|---------|
-| PyTorch | `pkg/translate/pytorch.go` | `torch` |
-| TensorFlow | `pkg/translate/tensorflow.go` | `tf` |
-| Ray | `pkg/translate/ray.go` | `ray start` |
-| MPI | `pkg/translate/mpi.go` | `mpirun` |
-| Spark | `pkg/translate/spark.go` | `spark-submit` |
-| Dask | `pkg/translate/dask.go` | `dask` |
-| JAX | `pkg/translate/jax.go` | `python -m jax` |
-| vLLM | `pkg/translate/vllm.go` | `vllm serve` |
-| DeepSpeed | `pkg/translate/deepspeed.go` | `deepspeed` |
-| Horovod | `pkg/translate/horovod.go` | `horovodrun` |
-| Kubeflow | `pkg/translate/kubeflow.go` | `mpiexec` |
-| Elastic | `pkg/translate/elastic.go` `elastic train` |
-| Inference | `pkg/translate/inference.go` | custom |
-
-### Multi-Cloud Support
-
-| Cloud | Provider |
-|-------|----------|
-| AWS | `pkg/cloud/aws/` |
-| Azure | `pkg/cloud/azure/` |
-| GCP | `pkg/cloud/gcp/` |
-
-### Scheduler Registry
-
-The `pkg/orchestration/scheduler_registry.go` intelligently routes jobs:
-
-| Scheduler | Best For | Key Features |
-|-----------|----------|--------------|
-| **Volcano** | Gang scheduling (distributed training, MPI) | Production-ready gang scheduling, fair sharing, task topology |
-| **Kueue** | Multi-tenant, multi-cluster | MultiKueue (cross-cluster), Fair Sharing, Priority/Preemption, Quota Management |
-| **Kubernetes Native** | Batch, Training, Inference | Karpenter auto-scaling; simple scheduling |
-| **QuantumSlurm** | Large-scale training, HPC, Simulations, Genomics | High-throughput batch (μs decisions), MPI/tightly-coupled jobs, Efficient resource packing |
-
-**Note:** All schedulers can handle 1-N GPUs. The routing decision is based on job type and requirements (gang scheduling vs multi-cluster vs HPC/MPI), not arbitrary GPU limits. |
-
----
-
-## Components
-
-### Core Commands
-
-| Command | Description |
-|---------|-------------|
-| `quantum` | Main CLI - submit, queue, logs |
-| `quantum-agent` | Cluster agent for control plane |
-| `api-server` | REST API server |
-| `simulation` | Performance benchmarking tool |
-
-### Packages
-
-| Package | Description |
-|---------|-------------|
-| `pkg/slurm/` | Slurm parser |
-| `pkg/parser/` | LSF, PBS, Grid Engine parsers |
-| `pkg/translate/` | 13 framework translators |
-| `pkg/scheduler/` | Kueue integration |
-| `pkg/quantumlink/` | QuantumLink topology-aware scheduler |
-| `pkg/quantumslurm/` | QuantumSlurm bridge |
-| `pkg/cloud/` | Multi-cloud provider interfaces |
-| `pkg/orchestration/` | Multi-cloud orchestration |
-| `pkg/agent/` | Cluster agent |
-
----
-
-## Performance
-
-See `docs/BENCHMARK_ANALYSIS.md` for detailed performance analysis.
-
-**Key Metrics:**
-- **Submission Latency:** 3.78ms avg (p99 < 5ms)
-- **Throughput:** 264K jobs/sec theoretical capacity
-- **Scale:** 100K nodes supported
-- **Topology:** NVLink, NVSwitch, NUMA, RDMA awareness
-
----
-
-## Quick Reference
-
-### CLI Commands
-
-```bash
-# Submit a job
-quantum submit script.sh
-
-# List jobs
-quantum queue
-
-# View logs
-quantum logs <job-id>
-
-# Cancel a job
-quantum cancel <job-id>
-
-# Multi-cloud routing
-quantum submit script.sh --cloud=azure
-```
-
-### Environment Variables
-
-```bash
-export QUANTUM_CONFIG=~/.quantum/config.yaml
-export KUBECONFIG=~/.kube/config
-```
+See [docs/PARTNER-INTEGRATION.md](docs/PARTNER-INTEGRATION.md) for integration details.
 
 ---
 
 ## Documentation
 
-- [Installation Guide](QUICKSTART.md)
-- [Deployment Guide](DEPLOYMENT-GUIDE.md)
-- [Migration Guides](docs/)
-- [Contributing](CONTRIBUTING.md)
-- [Troubleshooting](TROUBLESHOOTING.md)
+| Document | Description |
+|----------|-------------|
+| [Getting Started for Companies](docs/GETTING-STARTED-COMPANIES.md) | Enterprise adoption guide |
+| [Quick Start](QUICKSTART.md) | 2-minute setup |
+| [Partner Integration](docs/PARTNER-INTEGRATION.md) | Cloud partner guide |
+| [Vision](VISION.md) | Product strategy |
+
+---
+
+## Installation
+
+### From Source
+```bash
+git clone https://github.com/sanjeevrg89/quantumhpc.git
+cd quantumhpc
+go install ./cmd/translator
+```
+
+### Download Binary
+```bash
+# Linux (AMD64)
+curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-linux-amd64 -o quantum
+
+# macOS (ARM64)
+curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-darwin-arm64 -o quantum
+
+chmod +x quantum
+sudo mv quantum /usr/local/bin/
+```
+
+### Docker
+```bash
+docker run --rm -v $(pwd):/workspace quantumhpc/translator:latest \
+  quantum translate /workspace/script.sh
+```
+
+---
+
+## Support
+
+- **Issues**: https://github.com/sanjeevrg89/quantumhpc/issues
+- **Email**: support@quantumhpc.io
+- **Enterprise**: sales@quantumhpc.io
 
 ---
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-## Contributing
-
-We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-**Primary Author:** sanjeevrg89
+Apache 2.0 - See [LICENSE](LICENSE) for details.

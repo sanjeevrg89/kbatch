@@ -1,57 +1,42 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: quantum-controller
-  namespace: quantum-system
+  name: quantum-translator
+  namespace: quantumhpc
   labels:
-    app: quantum-controller
+    app.kubernetes.io/name: quantumhpc
+    app.kubernetes.io/component: translator
 spec:
-  replicas: 1
+  replicas: 2
   selector:
     matchLabels:
-      app: quantum-controller
+      app.kubernetes.io/name: quantumhpc
+      app.kubernetes.io/component: translator
   template:
     metadata:
       labels:
-        app: quantum-controller
+        app.kubernetes.io/name: quantumhpc
+        app.kubernetes.io/component: translator
     spec:
-      serviceAccountName: quantum-controller
+      serviceAccountName: quantum-translator
       containers:
-      - name: controller
-        image: quantumhpc/controller:latest
-        imagePullPolicy: IfNotPresent
-        command:
-        - /quantum-controller
-        env:
-        - name: ENABLE_WEBHOOKS
-          value: "true"
-        - name: METRICS_PORT
-          value: "8080"
-        - name: HEALTH_PROBE_PORT
-          value: "8081"
+      - name: translator
+        image: quantumhpc/translator:latest
         ports:
         - containerPort: 8080
-          name: metrics
-          protocol: TCP
-        - containerPort: 8081
-          name: health
-          protocol: TCP
-        livenessProbe:
-          httpGet:
-            path: /healthz
-            port: health
-          initialDelaySeconds: 15
-          periodSeconds: 20
-        readinessProbe:
-          httpGet:
-            path: /readyz
-            port: health
-          initialDelaySeconds: 5
-          periodSeconds: 10
+          name: http
         resources:
-          limits:
-            cpu: 500m
-            memory: 512Mi
           requests:
-            cpu: 100m
-            memory: 128Mi
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+        volumeMounts:
+        - name: config
+          mountPath: /app/config
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: quantum-config
