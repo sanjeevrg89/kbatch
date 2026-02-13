@@ -1,180 +1,131 @@
 # QuantumHPC Quick Start Guide
 
-Get up and running with QuantumHPC in **5 minutes**.
+Get up and running with the QuantumHPC Translator in **2 minutes**.
 
 ---
 
-## Step 1: Install QuantumHPC (1 minute)
+## Step 1: Install (30 seconds)
 
 ### From Source
 
 ```bash
-# Install Go 1.25+ if not available
-# Clone and build
-git clone https://github.com/sanjeevrg89/quantumhpc.git
+git clone https://github.com/lifeiscrazy/quantumhpc.git
 cd quantumhpc
-go install ./cmd/quantum
-
-# Verify
-quantum --version
+go install ./cmd/translator
 ```
 
 ### Download Binary
 
 ```bash
 # macOS (ARM64)
-curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-darwin-arm64 -o quantum
+curl -L https://github.com/lifeiscrazy/quantumhpc/releases/latest/download/quantum-darwin-arm64 -o quantum
 chmod +x quantum
 sudo mv quantum /usr/local/bin/
 ```
 
----
-
-## Step 2: Setup Kubernetes (2 minutes)
-
-### Option A: Local Kind Cluster (Development)
-
+Verify installation:
 ```bash
-# Install kind
-curl -Lo ./kind "https://kind.sigs.k8s.io/dl/v0.20.0/kind-darwin-arm64"
-chmod +x ./kind
-sudo mv ./kind /usr/local/bin/
-
-# Create cluster
-kind create cluster --name quantumhpc
-```
-
-### Option B: AWS EKS (Production)
-
-```bash
-# Install terraform and awscli first
-# Then:
-cd infrastructure/aws
-terraform init
-terraform apply
+quantum version
 ```
 
 ---
 
-## Step 3: Submit Your First Job (30 seconds)
+## Step 2: Translate Your First Script (30 seconds)
 
-### Your Existing HPC Script
+### Your Existing Slurm Script
 
 ```bash
 #!/bin/bash
-#SBATCH --job-name=training --nodes=2 --gpus-per-node=4
+#SBATCH --job-name=training
+#SBATCH --nodes=2
+#SBATCH --gpus-per-node=4
 #SBATCH --time=01:00:00
 
-# Your training code here
 python train.py --epochs 100
 ```
 
-### Submit with QuantumHPC
+### Translate to Kubernetes
 
 ```bash
-# Submit the job
-quantum submit train.sh
+quantum translate train.sh > job.yaml
+```
+
+Output is ready-to-apply Kubernetes YAML.
+
+---
+
+## Step 3: Run on Kubernetes (1 minute)
+
+```bash
+# Apply the translated job
+kubectl apply -f job.yaml
 
 # Check status
-quantum queue
+kubectl get jobs
 
 # View logs
-quantum logs <job-id>
+kubectl logs -f job/training
 ```
 
 ---
 
-## Common Use Cases
+## What Gets Translated
 
-### PyTorch Training
+| Slurm Directive | Kubernetes Equivalent |
+|-----------------|----------------------|
+| `--job-name` | Job metadata.name |
+| `--nodes` | parallelism + completions |
+| `--gpus-per-node` | nvidia.com/gpu limits |
+| `--time` | activeDeadlineSeconds |
+| `--mem` | memory limits |
+| `--partition` | nodeSelector/affinity |
 
-```bash
-# Your existing script works as-is
-quantum submit pytorch_train.sh
-```
+---
 
-### Multi-Cloud Deployment
+## Framework Auto-Detection
 
-```bash
-# Run on Azure instead of default
-quantum submit train.sh --cloud=azure
-
-# Run on GCP
-quantum submit train.sh --cloud=gcp
-```
-
-### Inference
+The translator detects your framework and auto-configures:
 
 ```bash
-quantum submit inference.sh --scheduler=kubernetes
+# PyTorch DDP - auto-configures MASTER_ADDR, MASTER_PORT, WORLD_SIZE
+quantum translate pytorch_train.sh
+
+# TensorFlow - auto-configures TF_CONFIG
+quantum translate tf_train.sh
+
+# MPI - auto-generates hostfile
+quantum translate mpi_job.sh
 ```
 
 ---
 
-## Configuration
-
-### Config File (~/.quantum/config.yaml)
-
-```yaml
-default_scheduler: kueue
-default_cloud: aws
-namespace: default
-enable_topology: true
-```
-
-### Environment Variables
+## Common Commands
 
 ```bash
-export QUANTUM_CONFIG=~/.quantum/config.yaml
-export KUBECONFIG=~/.kube/config
-```
+# Translate a script
+quantum translate <script.sh>
 
----
+# Validate without translating
+quantum validate <script.sh>
 
-## Troubleshooting
+# Show what would be generated
+quantum translate <script.sh> --dry-run
 
-### Installation Issues
-
-```bash
-# Check Go version
-go version
-
-# Ensure $GOPATH/bin is in PATH
-echo $PATH
-```
-
-### Cluster Connection Issues
-
-```bash
-# Check kubectl
-kubectl cluster-info
-
-# Check config
-kubectl config current-context
-```
-
-### Job Submission Issues
-
-```bash
-# Enable debug output
-quantum submit script.sh --debug
-
-# Check scheduler status
-quantum status
+# Specify output scheduler format
+quantum translate <script.sh> --scheduler=kueue
 ```
 
 ---
 
 ## Next Steps
 
-1. **[Deployment Guide](DEPLOYMENT-GUIDE.md)** - Production deployment
-2. **[Migration Guides](docs/)** - Migrate from Slurm/LSF/PBS
-3. **[Contributing](CONTRIBUTING.md)** - Contribute to QuantumHPC
-4. **[CLI Reference](docs/api-reference.md)** - Full CLI documentation
+1. **[Partner Integration](docs/PARTNER-INTEGRATION.md)** - Deploy on your cloud
+2. **[Vision](VISION.md)** - Understand our strategy
+3. **[Migration Guides](docs/)** - Migrate from specific schedulers
 
 ---
 
-## Support
+## Need Help?
 
-- **Issues:** https://github.com/sanjeevrg89/quantumhpc/issues
-- **Discussions:** https://github.com/sanjeevrg89/quantumhpc/discussions
+- **Issues:** https://github.com/lifeiscrazy/quantumhpc/issues
+- **Email:** support@quantumhpc.io

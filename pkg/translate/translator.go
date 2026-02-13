@@ -1,8 +1,13 @@
 package translate
 
 import (
+	"bytes"
+
 	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/runtime/serializer/json"
+	"k8s.io/client-go/kubernetes/scheme"
+	"sigs.k8s.io/yaml"
 )
 
 // Translator interface for converting Slurm jobs to K8s resources
@@ -80,6 +85,51 @@ func GetRecommendedTranslator(workloadType slurm.WorkloadType) string {
 		return rec
 	}
 	return "Kubernetes Batch Job"
+}
+
+// ToYAML serializes a Kubernetes runtime.Object to YAML format
+func ToYAML(obj runtime.Object) ([]byte, error) {
+	// Try using sigs.k8s.io/yaml which handles runtime.Object better
+	// First convert to JSON, then to YAML
+	serializer := json.NewSerializerWithOptions(
+		json.DefaultMetaFactory,
+		scheme.Scheme,
+		scheme.Scheme,
+		json.SerializerOptions{Yaml: true, Pretty: true, Strict: false},
+	)
+
+	var buf bytes.Buffer
+	if err := serializer.Encode(obj, &buf); err != nil {
+		return nil, err
+	}
+
+	return buf.Bytes(), nil
+}
+
+// ToYAMLBytes converts a runtime.Object to YAML using sigs.k8s.io/yaml
+// This is an alternative method that may work better for some resource types
+func ToYAMLBytes(obj runtime.Object) ([]byte, error) {
+	// Convert object to unstructured for better YAML serialization
+	// First try direct JSON marshaling through the scheme
+	jsonSerializer := json.NewSerializerWithOptions(
+		json.DefaultMetaFactory,
+		scheme.Scheme,
+		scheme.Scheme,
+		json.SerializerOptions{Yaml: false, Pretty: false, Strict: false},
+	)
+
+	var jsonBuf bytes.Buffer
+	if err := jsonSerializer.Encode(obj, &jsonBuf); err != nil {
+		return nil, err
+	}
+
+	// Convert JSON to YAML
+	yamlBytes, err := yaml.JSONToYAML(jsonBuf.Bytes())
+	if err != nil {
+		return nil, err
+	}
+
+	return yamlBytes, nil
 }
 
 // Note: Actual implementations are in separate files:
