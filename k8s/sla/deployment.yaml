@@ -1,0 +1,343 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: quantumhpc-sla
+  labels:
+    name: quantumhpc-sla
+    component: monitoring
+
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sla-monitor
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sla-monitor-config
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+data:
+  sla.yaml: |
+    name: quantumhpc-standard
+    description: Standard Service Level Agreement for QuantumHPC Scheduler
+    version: 1.0.0
+    objectives:
+      - id: job-submission-latency
+        name: Job Submission Latency
+        description: Time to accept and queue a job submission
+        metricType: latency
+        target: 100
+        targetUnit: ms
+        measurementWindow:
+          duration: 24h
+          rolling: true
+        threshold: 150
+        thresholdType: above
+        enabled: true
+        weight: 0.3
+        tags:
+          - latency
+          - performance
+          - critical
+
+      - id: job-success-rate
+        name: Job Success Rate
+        description: Percentage of jobs that complete successfully
+        metricType: success_rate
+        target: 99.9
+        targetUnit: "%"
+        measurementWindow:
+          duration: 720h
+          rolling: true
+        threshold: 99.5
+        thresholdType: below
+        enabled: true
+        weight: 0.3
+        tags:
+          - reliability
+          - critical
+
+      - id: scheduler-uptime
+        name: Scheduler Availability
+        description: Percentage of time the scheduler is operational
+        metricType: availability
+        target: 99.95
+        targetUnit: "%"
+        measurementWindow:
+          duration: 720h
+          rolling: true
+        threshold: 99.9
+        thresholdType: below
+        enabled: true
+        weight: 0.25
+        tags:
+          - availability
+          - critical
+
+      - id: api-availability
+        name: API Availability
+        description: Percentage of time the API is accessible
+        metricType: availability
+        target: 99.9
+        targetUnit: "%"
+        measurementWindow:
+          duration: 720h
+          rolling: true
+        threshold: 99.5
+        thresholdType: below
+        enabled: true
+        weight: 0.15
+        tags:
+          - availability
+          - api
+
+    penalties:
+      - id: credit-minor
+        sloId: "*"
+        breachLevel: minor
+        description: 5% service credit for minor breaches
+        creditPercentage: 5.0
+        action: credit
+
+      - id: credit-major
+        sloId: "*"
+        breachLevel: major
+        description: 15% service credit for major breaches
+        creditPercentage: 15.0
+        action: credit
+
+      - id: credit-critical
+        sloId: "*"
+        breachLevel: critical
+        description: 50% service credit for critical breaches
+        creditPercentage: 50.0
+        action: credit
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: sla-monitor-secrets
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+type: Opaque
+stringData:
+  # Redis configuration
+  redis-addr: "redis://redis-headless.quantumhpc-monitoring.svc.cluster.local:6379"
+  redis-password: ""
+
+  # PagerDuty integration
+  pagerduty-integration-key: ""
+
+  # Slack webhook
+  slack-webhook-url: ""
+
+  # Email configuration
+  email-smtp-host: ""
+  email-smtp-port: "587"
+  email-username: ""
+  email-password: ""
+  email-from: ""
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sla-monitor
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+    component: monitoring
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: sla-monitor
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: sla-monitor
+        component: monitoring
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "9090"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: sla-monitor
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+      - name: sla-monitor
+        image: quantumhpc/sla-monitor:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - name: metrics
+          containerPort: 9090
+          protocol: TCP
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        env:
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: REDIS_ADDR
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: redis-addr
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: redis-password
+              optional: true
+        - name: PAGERDUTY_INTEGRATION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: pagerduty-integration-key
+              optional: true
+        - name: SLACK_WEBHOOK_URL
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: slack-webhook-url
+              optional: true
+        - name: EMAIL_SMTP_HOST
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: email-smtp-host
+              optional: true
+        - name: EMAIL_SMTP_PORT
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: email-smtp-port
+              optional: true
+        - name: EMAIL_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: email-username
+              optional: true
+        - name: EMAIL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: email-password
+              optional: true
+        - name: EMAIL_FROM
+          valueFrom:
+            secretKeyRef:
+              name: sla-monitor-secrets
+              key: email-from
+              optional: true
+        - name: CHECK_INTERVAL
+          value: "30s"
+        - name: LOG_LEVEL
+          value: "info"
+        volumeMounts:
+        - name: config
+          mountPath: /config
+          readOnly: true
+        - name: tmp
+          mountPath: /tmp
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: metrics
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: metrics
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 2
+      volumes:
+      - name: config
+        configMap:
+          name: sla-monitor-config
+      - name: tmp
+        emptyDir: {}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - sla-monitor
+              topologyKey: kubernetes.io/hostname
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sla-monitor
+  namespace: quantumhpc-sla
+  labels:
+    app: sla-monitor
+  annotations:
+    prometheus.io/scrape: "true"
+spec:
+  type: ClusterIP
+  ports:
+  - name: metrics
+    port: 9090
+    targetPort: metrics
+    protocol: TCP
+  - name: http
+    port: 80
+    targetPort: http
+    protocol: TCP
+  selector:
+    app: sla-monitor
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: sla-monitor
+  namespace: quantumhpc-sla
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: sla-monitor

@@ -1,0 +1,94 @@
+# RBAC for admission webhook
+# The webhook needs to validate and mutate incoming requests
+
+---
+# ClusterRole for admission webhook
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: quantumhpc:webhook
+rules:
+# Access to all resources for validation
+- apiGroups:
+  - "*"
+  resources:
+  - "*"
+  verbs:
+  - get
+  - list
+  - watch
+# Create/update for mutating webhook
+- apiGroups:
+  - "*"
+  resources:
+  - "pods"
+  - "services"
+  - "configmaps"
+  - "secrets"
+  verbs:
+  - create
+  - update
+  - patch
+# ValidatingWebhookConfiguration
+- apiGroups:
+  - admissionregistration.k8s.io
+  resources:
+  - validatingwebhookconfigurations
+  - mutatingwebhookconfigurations
+  verbs:
+  - get
+  - list
+  - watch
+---
+# ClusterRoleBinding for webhook service account
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: quantumhpc:webhook
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: quantumhpc:webhook
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-webhook
+  namespace: quantumhpc-system
+---
+# Role for webhook in system namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quantumhpc:webhook
+  namespace: quantumhpc-system
+rules:
+# Manage webhook configuration
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+# Create secrets for webhook TLS
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - create
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quantumhpc:webhook
+  namespace: quantumhpc-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quantumhpc:webhook
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-webhook
+  namespace: quantumhpc-system

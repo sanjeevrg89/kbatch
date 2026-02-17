@@ -1,0 +1,265 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: configmap-backup
+  namespace: quantumhpc
+spec:
+  schedule: "0 */6 * * *"  # Every 6 hours
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: configmap-backup
+          restartPolicy: OnFailure
+          containers:
+          - name: kubectl
+            image: bitnami/kubectl:latest
+            command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+
+              # Configuration
+              TIMESTAMP=$(date +%Y%m%d-%H%M%S)
+              BACKUP_DIR="/backup/configmaps"
+              S3_BUCKET="s3://quantumhpc-backups/configmaps"
+
+              echo "Starting ConfigMap backup at ${TIMESTAMP}"
+
+              # Create backup directory
+              mkdir -p ${BACKUP_DIR}
+
+              # Backup all ConfigMaps in all namespaces
+              NAMESPACES=$(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}')
+
+              for ns in ${NAMESPACES}; do
+                echo "Backing up ConfigMaps in namespace: ${ns}"
+
+                # Get all ConfigMaps
+                CONFIGMAPS=$(kubectl get configmaps -n ${ns} -o jsonpath='{.items[*].metadata.name}')
+
+                for cm in ${CONFIGMAPS}; do
+                  # Skip kube-system ConfigMaps
+                  if [ "${ns}" = "kube-system" ]; then
+                    continue
+                  fi
+
+                  # Create directory structure
+                  mkdir -p ${BACKUP_DIR}/${ns}
+
+                  # Export ConfigMap
+                  kubectl get configmap ${cm} -n ${ns} -o yaml > ${BACKUP_DIR}/${ns}/${cm}.yaml
+                done
+              done
+
+              # Create tarball
+              tar -czf /tmp/configmaps-${TIMESTAMP}.tar.gz -C ${BACKUP_DIR} .
+
+              # Upload to S3
+              echo "Uploading to S3..."
+              aws s3 cp /tmp/configmaps-${TIMESTAMP}.tar.gz ${S3_BUCKET}/configmaps-${TIMESTAMP}.tar.gz
+
+              # Clean up old backups (keep last 7 days)
+              echo "Cleaning old backups..."
+              aws s3 ls ${S3_BUCKET}/ | while read -r line; do
+                createDate=`echo $line | awk '{print $1" "$2}'`
+                createDate=`date -d"$createDate" +%s`
+                olderThan=`date -d "-7 days" +%s`
+                if [[ $createDate -lt $olderThan ]]; then
+                  fileName=`echo $line | awk '{print $4}'`
+                  if [[ $fileName != "" ]]; then
+                    aws s3 rm "${S3_BUCKET}/${fileName}"
+                  fi
+                fi
+              done
+
+              echo "ConfigMap backup completed successfully"
+
+            env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: secret-access-key
+            - name: AWS_REGION
+              value: "us-east-1"
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: secret-backup
+  namespace: quantumhpc
+spec:
+  schedule: "0 3 * * *"  # Daily at 3 AM
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          serviceAccountName: secret-backup
+          restartPolicy: OnFailure
+          containers:
+          - name: kubectl
+            image: bitnami/kubectl:latest
+            command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+
+              # Configuration
+              TIMESTAMP=$(date +%Y%m%d)
+              BACKUP_DIR="/backup/secrets"
+              S3_BUCKET="s3://quantumhpc-backups/secrets"
+              ENCRYPTION_KEY="${ENCRYPTION_KEY}"
+
+              echo "Starting Secret backup at ${TIMESTAMP}"
+
+              # Create backup directory
+              mkdir -p ${BACKUP_DIR}
+
+              # Backup all Secrets in all namespaces (excluding sensitive data)
+              NAMESPACES=$(kubectl get namespaces -o jsonpath='{.items[*].metadata.name}')
+
+              for ns in ${NAMESPACES}; do
+                echo "Backing up Secrets in namespace: ${ns}"
+
+                # Get all Secrets
+                SECRETS=$(kubectl get secrets -n ${ns} -o jsonpath='{.items[*].metadata.name}')
+
+                for secret in ${SECRETS}; do
+                  # Skip default tokens and service account tokens
+                  if [[ "${secret}" =~ "default-token" ]] || [[ "${secret}" =~ "token-" ]]; then
+                    continue
+                  fi
+
+                  # Create directory structure
+                  mkdir -p ${BACKUP_DIR}/${ns}
+
+                  # Export Secret (without data values for security)
+                  kubectl get secret ${secret} -n ${ns} -o yaml | \
+                    sed 's/data:/data: #REDACTED/' | \
+                    sed 's/  [a-zA-Z0-9+\/=]*$/  #REDACTED/' \
+                    > ${BACKUP_DIR}/${ns}/${secret}.yaml
+                done
+              done
+
+              # Create tarball
+              tar -czf /tmp/secrets-${TIMESTAMP}.tar.gz -C ${BACKUP_DIR} .
+
+              # Encrypt backup
+              if [ -n "${ENCRYPTION_KEY}" ]; then
+                echo "Encrypting backup..."
+                openssl enc -aes-256-cbc -salt -in /tmp/secrets-${TIMESTAMP}.tar.gz \
+                  -out /tmp/secrets-${TIMESTAMP}.tar.gz.enc -k "${ENCRYPTION_KEY}"
+                BACKUP_FILE="secrets-${TIMESTAMP}.tar.gz.enc"
+              else
+                BACKUP_FILE="secrets-${TIMESTAMP}.tar.gz"
+              fi
+
+              # Upload to S3 (using SSE-KMS)
+              echo "Uploading to S3..."
+              aws s3 cp /tmp/${BACKUP_FILE} ${S3_BUCKET}/${BACKUP_FILE} \
+                --sse KMS --sse-kms-key-id ${KMS_KEY_ID}
+
+              echo "Secret backup completed successfully"
+
+            env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: access-key-id
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: secret-access-key
+            - name: AWS_REGION
+              value: "us-east-1"
+            - name: ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: backup-encryption
+                  key: key
+            - name: KMS_KEY_ID
+              value: "arn:aws:kms:us-east-1:123456789012:key/12345678-1234-1234-1234-123456789012"
+            resources:
+              requests:
+                cpu: 100m
+                memory: 128Mi
+              limits:
+                cpu: 500m
+                memory: 512Mi
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: configmap-backup
+  namespace: quantumhpc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: configmap-backup
+  namespace: quantumhpc
+rules:
+- apiGroups: [""]
+  resources: ["configmaps", "secrets"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: configmap-backup
+  namespace: quantumhpc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: configmap-backup
+subjects:
+- kind: ServiceAccount
+  name: configmap-backup
+  namespace: quantumhpc
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: secret-backup
+  namespace: quantumhpc
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: secret-backup
+rules:
+- apiGroups: [""]
+  resources: ["secrets"]
+  verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: secret-backup
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: secret-backup
+subjects:
+- kind: ServiceAccount
+  name: secret-backup
+  namespace: quantumhpc

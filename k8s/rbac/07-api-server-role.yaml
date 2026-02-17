@@ -1,0 +1,138 @@
+# RBAC for API Server
+# The API server needs access to read cluster state and manage resources
+
+---
+# ClusterRole for API server
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: quantumhpc:api-server
+rules:
+# Read access to all resources
+- apiGroups:
+  - "*"
+  resources:
+  - "*"
+  verbs:
+  - get
+  - list
+  - watch
+
+# Write access to specific resources
+- apiGroups:
+  - quantum.io
+  resources:
+  - quantumjobs
+  - quantumjobs/status
+  - quantumjobs/finalizers
+  verbs:
+  - create
+  - update
+  - patch
+  - delete
+
+- apiGroups:
+  - kueue.sigs.k8s.io
+  resources:
+  - localqueues
+  - workloads
+  verbs:
+  - create
+  - update
+  - patch
+  - delete
+
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  - secrets
+  verbs:
+  - create
+  - update
+  - patch
+  - delete
+
+# Events
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - create
+  - patch
+---
+# ClusterRoleBinding for API server
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: quantumhpc:api-server
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: quantumhpc:api-server
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-api-server
+  namespace: quantumhpc-system
+---
+# Role for API server in system namespace
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quantumhpc:api-server
+  namespace: quantumhpc-system
+rules:
+# Manage configmaps for configuration
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+
+# Manage secrets for API keys
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
+
+# Leader election
+- apiGroups:
+  - coordination.k8s.io
+  resources:
+  - leases
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: quantumhpc:api-server
+  namespace: quantumhpc-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: quantumhpc:api-server
+subjects:
+- kind: ServiceAccount
+  name: quantumhpc-api-server
+  namespace: quantumhpc-system

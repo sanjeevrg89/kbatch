@@ -1,0 +1,181 @@
+# Roles for regular users (namespace-scoped)
+# Users can submit and manage their own jobs
+
+---
+# Role for user job management
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quantumhpc:user
+  namespace: default
+rules:
+# Job management (own jobs only via labels)
+- apiGroups:
+  - quantum.io
+  resources:
+  - quantumjobs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+- apiGroups:
+  - quantum.io
+  resources:
+  - quantumjobs/status
+  verbs:
+  - get
+
+# Pod management (for job execution)
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - pods/log
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - delete
+
+# ConfigMaps for job configurations
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
+
+# Events (read-only)
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - get
+  - list
+  - watch
+---
+# Role for developer (enhanced user role)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quantumhpc:developer
+  namespace: default
+rules:
+# Job management
+- apiGroups:
+  - quantum.io
+  resources:
+  - quantumjobs
+  - quantumjobs/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+
+# Workflow management
+- apiGroups:
+  - argoproj.io
+  resources:
+  - workflows
+  - workflows/finalizers
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+
+# Pod management
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  - pods/log
+  - pods/exec
+  - pods/portforward
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+
+# ConfigMaps and Secrets
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  - secrets
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - delete
+---
+# Role for viewer (read-only)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: quantumhpc:viewer
+  namespace: default
+rules:
+# Read-only access to jobs
+- apiGroups:
+  - quantum.io
+  resources:
+  - quantumjobs
+  verbs:
+  - get
+  - list
+  - watch
+
+# Read-only access to pods
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+
+# Read-only access to configmaps
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  verbs:
+  - get
+  - list
+  - watch
+
+# Read-only access to events
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - get
+  - list
+  - watch
