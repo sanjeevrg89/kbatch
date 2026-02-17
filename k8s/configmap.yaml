@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quantum-config
+  namespace: default
+  labels:
+    app: quantumhpc
+data:
+  # Redis configuration
+  redis_host: "REDIS_HOST"  # Replace with actual Redis host from Terraform
+  redis_port: "6379"
+
+  # GCP Project
+  gcp_project_id: "PROJECT_ID"  # Replace with actual project ID
+
+  # Feature flags
+  enable_coreweave: "true"
+  enable_oracle: "true"
+  enable_gcp: "true"
+
+  # Job routing preferences (default weights)
+  coreweave_weight: "40"  # 40% of GPU jobs
+  oracle_weight: "30"     # 30% of GPU jobs
+  gcp_weight: "30"        # 30% of GPU jobs
+
+  # Scheduling configuration
+  max_job_retry_attempts: "3"
+  job_timeout_minutes: "1440"  # 24 hours
+  status_sync_interval_seconds: "10"
+
+  # Resource limits
+  max_concurrent_jobs_per_cloud: "100"
+  max_nodes_per_job: "1000"
+
+  # Cost optimization
+  spot_preference: "true"
+  cost_optimization_enabled: "true"

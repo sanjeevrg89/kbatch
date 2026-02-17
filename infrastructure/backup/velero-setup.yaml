@@ -1,0 +1,145 @@
+# Velero Backup Setup for QuantumHPC
+# This creates Velero schedules and backup configurations
+
+---
+# Velero Schedule for Daily Backups
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: daily-backup
+  namespace: velero
+spec:
+  schedule: "0 2 * * *"  # Daily at 2 AM
+  template:
+    includedNamespaces:
+    - quantumhpc
+    - monitoring
+    excludedResources:
+    - events
+    - events.events.k8s.io
+    - backups.velero.io
+    - restores.velero.io
+    - schedules.velero.io
+    - deletionrequests.velero.io
+    ttl: 720h  # 30 days
+    storageLocation: aws-backups
+    volumeSnapshotLocations:
+    - aws-snapshots
+    hooks: {}
+---
+# Velero Schedule for Weekly Backups
+apiVersion: velero.io/v1
+kind: Schedule
+metadata:
+  name: weekly-backup
+  namespace: velero
+spec:
+  schedule: "0 2 * * 0"  # Weekly on Sunday at 2 AM
+  template:
+    includedNamespaces:
+    - quantumhpc
+    - monitoring
+    - kube-system
+    excludedResources:
+    - events
+    - events.events.k8s.io
+    ttl: 2160h  # 90 days
+    storageLocation: aws-backups
+    volumeSnapshotLocations:
+    - aws-snapshots
+---
+# Velero Backup Storage Location
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: aws-backups
+  namespace: velero
+spec:
+  provider: aws
+  objectStorage:
+    bucket: quantumhpc-velero
+    prefix: backups
+  config:
+    region: us-east-1
+    s3Url: https://s3.amazonaws.com
+---
+# Velero Volume Snapshot Location
+apiVersion: velero.io/v1
+kind: VolumeSnapshotLocation
+metadata:
+  name: aws-snapshots
+  namespace: velero
+spec:
+  provider: aws
+  config:
+    region: us-east-1
+---
+# Velero ConfigMap for additional settings
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: velero-config
+  namespace: velero
+data:
+  # AWS plugin configuration
+  aws_plugin_config: |
+    [BackupStorageLocation]
+    bucket = "quantumhpc-velero"
+    region = "us-east-1"
+
+    [VolumeSnapshotLocation]
+    region = "us-east-1"
+
+  # Backup configuration
+  backup_config: |
+    # Backup all pod volumes
+    defaultVolumesToFsBackup = true
+
+    # Exclude certain pod labels
+    excludedPodLabelKeys = "backup-exclude"
+
+    # Resource timeout
+    resourceTimeout = 10m
+
+  # Restore configuration
+  restore_config: |
+    # Resource policy
+    resourcePolicy =
+      - group: velero.io
+        kind: Backup
+        policy: delete
+      - group: velero.io
+        kind: Restore
+        policy: delete
+
+    # Namespace mapping
+    namespaceMapping =
+      quantumhpc: quantumhpc-restored
+
+  # Hook configuration
+  hook_config: |
+    # Pre-backup hooks
+    preHooks:
+      - name: flush-database
+        includedResources:
+          - pods
+        labelSelector:
+          matchLabels:
+            app: postgres
+        command:
+          - /bin/sh
+          - -c
+          - "pg_dumpall -U postgres > /tmp/pre-backup.sql"
+
+    # Post-restore hooks
+    postHooks:
+      - name: restart-apps
+        includedResources:
+          - deployments
+        labelSelector:
+          matchLabels:
+            app: quantumhpc
+        command:
+          - /bin/sh
+          - -c
+          - "kubectl rollout restart deployment/$(basename ${POD_NAME})"

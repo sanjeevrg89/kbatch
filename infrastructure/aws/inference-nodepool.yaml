@@ -1,0 +1,218 @@
+# Inference-Optimized NodePool for EKS Auto Mode
+# Designed for high-throughput batch inference workloads
+---
+apiVersion: karpenter.k8s.aws/v1
+kind: EC2NodeClass
+metadata:
+  name: inference-nodeclass
+spec:
+  role: quantumhpc-test-dev-eks-auto-20251009041138580800000001
+  amiSelectorTerms:
+    - alias: bottlerocket@latest
+  subnetSelectorTerms:
+    - tags:
+        kubernetes.io/cluster/quantumhpc-test-dev: "shared"
+  securityGroupSelectorTerms:
+    - tags:
+        kubernetes.io/cluster/quantumhpc-test-dev: "shared"
+  tags:
+    Name: quantumhpc-inference-node
+    Workload: Inference
+    ManagedBy: EKS-Auto-Mode
+
+---
+# Online Inference NodePool - Low latency, high availability
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: inference-online
+spec:
+  template:
+    metadata:
+      labels:
+        workload-type: inference-online
+        node-pool: inference
+        inference-mode: online
+    spec:
+      requirements:
+        # Inference-optimized GPU instances (lower cost than training)
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values:
+            - g5.xlarge     # 1x A10G - Best $/inference for small models
+            - g5.2xlarge    # 1x A10G - Medium models
+            - g5.12xlarge   # 4x A10G - Multi-GPU inference
+            - inf2.xlarge   # AWS Inferentia2 - Cost-optimized for transformers
+            - inf2.8xlarge  # AWS Inferentia2 - Large models
+            - inf2.24xlarge # AWS Inferentia2 - Massive throughput
+
+        # Require GPU or Inferentia
+        - key: karpenter.k8s.aws/instance-accelerator-count
+          operator: Gt
+          values: ["0"]
+
+        # Architecture
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+
+        # Use on-demand for online inference (high availability)
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["on-demand"]
+
+      # Taint for inference workloads
+      taints:
+        - key: workload/inference
+          value: "online"
+          effect: NoSchedule
+
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: inference-nodeclass
+
+  # Resource limits for online inference
+  limits:
+    cpu: "500"
+    memory: 1000Gi
+    nvidia.com/gpu: "50"
+    aws.amazon.com/neuron: "50"
+
+  # Quick scale-down for cost optimization
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 5m  # Remove underutilized nodes quickly
+
+---
+# Batch Inference NodePool - High throughput, cost-optimized
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: inference-batch
+spec:
+  template:
+    metadata:
+      labels:
+        workload-type: inference-batch
+        node-pool: inference
+        inference-mode: batch
+    spec:
+      requirements:
+        # Batch inference - prioritize cost over latency
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values:
+            # GPU options
+            - g5.xlarge
+            - g5.2xlarge
+            - g5.4xlarge
+            - g5.12xlarge
+            - g5.48xlarge   # 8x A10G - Maximum throughput
+            # Inferentia options (best $/inference)
+            - inf2.xlarge
+            - inf2.8xlarge
+            - inf2.24xlarge
+            - inf2.48xlarge # Maximum Inferentia throughput
+
+        - key: karpenter.k8s.aws/instance-accelerator-count
+          operator: Gt
+          values: ["0"]
+
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+
+        # Mix of spot and on-demand for cost optimization
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot", "on-demand"]
+
+      # Taint for batch inference
+      taints:
+        - key: workload/inference
+          value: "batch"
+          effect: NoSchedule
+
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: inference-nodeclass
+
+  # Higher limits for batch workloads
+  limits:
+    cpu: "2000"
+    memory: 4000Gi
+    nvidia.com/gpu: "200"
+    aws.amazon.com/neuron: "200"
+
+  # Conservative scale-down for batch jobs
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 15m  # Wait for next batch job
+
+---
+# Offline Inference NodePool - Massive batch processing
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: inference-offline
+spec:
+  template:
+    metadata:
+      labels:
+        workload-type: inference-offline
+        node-pool: inference
+        inference-mode: offline
+    spec:
+      requirements:
+        # Offline batch - maximum throughput, aggressive spot usage
+        - key: node.kubernetes.io/instance-type
+          operator: In
+          values:
+            # High-density GPU instances
+            - g5.12xlarge   # 4x A10G
+            - g5.24xlarge   # 4x A10G (larger RAM)
+            - g5.48xlarge   # 8x A10G
+            - p3.8xlarge    # 4x V100
+            - p3.16xlarge   # 8x V100
+            - p4d.24xlarge  # 8x A100 - For massive offline jobs
+            # Inferentia high-density
+            - inf2.24xlarge
+            - inf2.48xlarge
+
+        - key: karpenter.k8s.aws/instance-accelerator-count
+          operator: Gt
+          values: ["0"]
+
+        - key: kubernetes.io/arch
+          operator: In
+          values: ["amd64"]
+
+        # Aggressive spot usage for cost savings
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: ["spot"]
+
+      # Taint for offline batch
+      taints:
+        - key: workload/inference
+          value: "offline"
+          effect: NoSchedule
+
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: inference-nodeclass
+
+  # Very high limits for offline processing
+  limits:
+    cpu: "5000"
+    memory: 10000Gi
+    nvidia.com/gpu: "500"
+    aws.amazon.com/neuron: "500"
+
+  # Patient scale-down for batch completion
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 30m
