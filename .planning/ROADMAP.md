@@ -1,8 +1,8 @@
-# Roadmap: HPC Script Parser
+# Roadmap: HPC Script Parser & Deployer
 
 ## Overview
 
-This roadmap delivers a universal HPC job script parser library extracted from QuantumHPC. Starting with core architecture and the Slurm parser, we systematically validate and extend support to all major schedulers, then add CLI and Python SDK interfaces, culminating in comprehensive testing infrastructure for production readiness.
+This roadmap delivers a universal HPC job script parser and deployment tool. Starting with core architecture and the Slurm parser, we systematically validate and extend support to all major schedulers, add CLI and Python SDK interfaces, comprehensive testing, then integrate Sky Pilot for seamless multi-cloud deployment.
 
 ## Phases
 
@@ -18,6 +18,9 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [ ] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands
 - [ ] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper
 - [ ] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD
+- [ ] **Phase 7: Sky Pilot Integration** - Integrate Sky Pilot for multi-cloud job deployment
+- [ ] **Phase 8: Cloud Provider Support** - Add support for all major clouds, GPU clouds, and on-prem
+- [ ] **Phase 9: Deployment Features** - Advanced deployment features (auto-selection, spot instances, monitoring)
 
 ## Phase Details
 
@@ -126,10 +129,68 @@ Plans:
 - [ ] 06-04: Add coverage metrics and reporting
 - [ ] 06-05: Set up CI/CD pipeline
 
+### Phase 7: Sky Pilot Integration
+**Goal**: Users can deploy parsed HPC scripts to any cloud using Sky Pilot
+**Depends on**: Phase 6
+**Requirements**: SKY-01, SKY-02, SKY-03, SKY-04, SKY-05
+**Success Criteria** (what must be TRUE):
+  1. `hpcparser deploy <script>` launches job on Sky Pilot
+  2. `hpcparser sky-config <script>` generates valid Sky Pilot YAML
+  3. HPC resources (nodes, GPUs, memory) correctly map to Sky Pilot resources
+  4. Parsed scripts can run on any Sky Pilot-supported cloud
+**Plans**: TBD
+
+Plans:
+- [ ] 07-01: Integrate Sky Pilot library
+- [ ] 07-02: Implement JobSpec to Sky Pilot YAML converter
+- [ ] 07-03: Add deploy command (direct launch)
+- [ ] 07-04: Add sky-config command (YAML generation only)
+- [ ] 07-05: Map HPC resources to Sky Pilot task resources
+
+### Phase 8: Cloud Provider Support
+**Goal**: Support all major clouds, GPU clouds, and on-prem Kubernetes clusters
+**Depends on**: Phase 7
+**Requirements**: CLOUD-01, CLOUD-02, CLOUD-03, CLOUD-04, CLOUD-05, CLOUD-06
+**Success Criteria** (what must be TRUE):
+  1. Jobs can deploy to AWS (EC2, EKS)
+  2. Jobs can deploy to GCP (GCE, GKE)
+  3. Jobs can deploy to Azure (VMs, AKS)
+  4. Jobs can deploy to GPU clouds (Lambda Labs, CoreWeave, RunPod)
+  5. Jobs can deploy to on-prem Kubernetes clusters
+  6. Jobs can deploy to IBM Cloud and Oracle Cloud
+**Plans**: TBD
+
+Plans:
+- [ ] 08-01: Add AWS deployment support
+- [ ] 08-02: Add GCP deployment support
+- [ ] 08-03: Add Azure deployment support
+- [ ] 08-04: Add GPU cloud providers (Lambda, CoreWeave, RunPod)
+- [ ] 08-05: Add on-prem Kubernetes support
+- [ ] 08-06: Add IBM Cloud and Oracle Cloud support
+
+### Phase 9: Deployment Features
+**Goal**: Advanced deployment features for production workloads
+**Depends on**: Phase 8
+**Requirements**: DEPLOY-01, DEPLOY-02, DEPLOY-03, DEPLOY-04, DEPLOY-05
+**Success Criteria** (what must be TRUE):
+  1. Cloud auto-selection based on cost and GPU availability
+  2. Spot/preemptible instances used automatically for cost savings
+  3. Multi-node distributed jobs deploy correctly
+  4. Job status can be monitored from CLI
+  5. Jobs can be cancelled and resources cleaned up
+**Plans**: TBD
+
+Plans:
+- [ ] 09-01: Implement cloud auto-selection logic
+- [ ] 09-02: Add spot/preemptible instance support
+- [ ] 09-03: Add multi-node job support
+- [ ] 09-04: Add job status monitoring
+- [ ] 09-05: Add job cancellation and cleanup
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -139,3 +200,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6
 | 4. CLI Tool | 0/TBD | Not started | - |
 | 5. Python SDK | 0/TBD | Not started | - |
 | 6. Testing Infrastructure | 0/TBD | Not started | - |
+| 7. Sky Pilot Integration | 0/TBD | Not started | - |
+| 8. Cloud Provider Support | 0/TBD | Not started | - |
+| 9. Deployment Features | 0/TBD | Not started | - |

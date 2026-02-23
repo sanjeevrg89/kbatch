@@ -57,6 +57,31 @@ Requirements for initial release. Each maps to roadmap phases.
 - [ ] **TEST-04**: Add coverage metrics and reporting
 - [ ] **TEST-05**: Set up CI/CD pipeline
 
+### Sky Pilot Integration
+
+- [ ] **SKY-01**: Integrate Sky Pilot library for multi-cloud deployment
+- [ ] **SKY-02**: Convert parsed JobSpec to Sky Pilot task YAML
+- [ ] **SKY-03**: Implement `deploy <script>` CLI command (launch directly)
+- [ ] **SKY-04**: Implement `sky-config <script>` CLI command (generate YAML only)
+- [ ] **SKY-05**: Map HPC resources to Sky Pilot resource requirements
+
+### Cloud Provider Support
+
+- [ ] **CLOUD-01**: AWS (EC2, EKS) deployment support
+- [ ] **CLOUD-02**: GCP (GCE, GKE) deployment support
+- [ ] **CLOUD-03**: Azure (VMs, AKS) deployment support
+- [ ] **CLOUD-04**: GPU clouds (Lambda Labs, CoreWeave, RunPod) support
+- [ ] **CLOUD-05**: On-prem Kubernetes cluster support
+- [ ] **CLOUD-06**: IBM Cloud and Oracle Cloud support
+
+### Deployment Features
+
+- [ ] **DEPLOY-01**: Cloud auto-selection based on cost/availability
+- [ ] **DEPLOY-02**: Spot/preemptible instance support for cost savings
+- [ ] **DEPLOY-03**: Multi-node distributed job support
+- [ ] **DEPLOY-04**: Job status monitoring and logging
+- [ ] **DEPLOY-05**: Job cancellation and cleanup
+
 ## v2 Requirements
 
 Deferred to future release. Tracked but not in current roadmap.
@@ -82,11 +107,8 @@ Explicitly excluded. Documented to prevent scope creep.
 
 | Feature | Reason |
 |---------|--------|
-| Job submission/execution | That's QuantumHPC's job - parser only extracts information |
-| Kubernetes translation | Stays in QuantumHPC translator layer |
-| Cloud provider integrations | Stays in QuantumHPC cloud layer |
-| Web UI | Not part of parser library |
-| Scheduler clients | Parser doesn't submit jobs, just parses scripts |
+| Web UI | CLI and library only |
+| Scheduler clients | Use Sky Pilot for deployment instead |
 | Interactive job support | Batch scripts only - salloc/qsub -I are different paradigm |
 | Configuration file parsing | slurm.conf, lsf.conf are separate domain |
 
@@ -128,12 +150,28 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TEST-03 | Phase 6 | Pending |
 | TEST-04 | Phase 6 | Pending |
 | TEST-05 | Phase 6 | Pending |
+| SKY-01 | Phase 7 | Pending |
+| SKY-02 | Phase 7 | Pending |
+| SKY-03 | Phase 7 | Pending |
+| SKY-04 | Phase 7 | Pending |
+| SKY-05 | Phase 7 | Pending |
+| CLOUD-01 | Phase 8 | Pending |
+| CLOUD-02 | Phase 8 | Pending |
+| CLOUD-03 | Phase 8 | Pending |
+| CLOUD-04 | Phase 8 | Pending |
+| CLOUD-05 | Phase 8 | Pending |
+| CLOUD-06 | Phase 8 | Pending |
+| DEPLOY-01 | Phase 9 | Pending |
+| DEPLOY-02 | Phase 9 | Pending |
+| DEPLOY-03 | Phase 9 | Pending |
+| DEPLOY-04 | Phase 9 | Pending |
+| DEPLOY-05 | Phase 9 | Pending |
 
 **Coverage:**
-- v1 requirements: 31 total
-- Mapped to phases: 31
+- v1 requirements: 47 total
+- Mapped to phases: 47
 - Unmapped: 0 ✓
 
 ---
 *Requirements defined: 2026-02-23*
-*Last updated: 2026-02-23 after initialization*
+*Last updated: 2026-02-23 after roadmap creation*
