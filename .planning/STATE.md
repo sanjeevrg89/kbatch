@@ -19,19 +19,19 @@ Progress: [██........] 33%
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 1
-- Average duration: 2 min
+- Total plans completed: 2
+- Average duration: 1 min
 - Total execution time: 0.0 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-core-architecture | 1 | 2min | 2min |
+| 01-core-architecture | 2 | 2min | 1min |
 
 **Recent Trend:**
-- Last 5 plans: -
-- Trend: -
+- Last 5 plans: 1min, 1min
+- Trend: On track
 
 *Updated after each plan completion*
 
@@ -47,6 +47,8 @@ Recent decisions affecting current work:
 | 01-01 | Resources embedded as flat struct in JobSpec | Simpler access pattern, no nested dot notation needed |
 | 01-01 | Memory stored as raw string | Preserves scheduler-specific formats ("4G", "4096M") |
 | 01-01 | No alternative candidates in detection metadata | Simpler API, per CONTEXT.md decision |
+| 01-02 | ErrorKind implemented as string type | Better readability in debug output |
+| 01-02 | ErrorList as slice type | Efficient multi-error handling with filtering |
 
 ### Pending Todos
 
@@ -62,6 +64,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-25 12:30 UTC
-Stopped at: Completed 01-01-PLAN.md
+Last session: 2026-02-25 12:29 UTC
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
