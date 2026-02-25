@@ -10,27 +10,27 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 6 (Core Architecture)
-Plan: 2 of 6 in current phase
+Plan: 3 of 6 in current phase
 Status: In progress
-Last activity: 2026-02-25 - Completed 01-02-PLAN.md
+Last activity: 2026-02-25 - Completed 01-03-PLAN.md
 
-Progress: [██........] 33%
+Progress: [███.......] 50%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 2
-- Average duration: 1 min
-- Total execution time: 0.0 hours
+- Total plans completed: 3
+- Average duration: 2 min
+- Total execution time: 0.1 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-core-architecture | 2 | 2min | 1min |
+| 01-core-architecture | 3 | 6min | 2min |
 
 **Recent Trend:**
-- Last 5 plans: 1min, 1min
+- Last 5 plans: 1min, 1min, 4min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -49,6 +49,9 @@ Recent decisions affecting current work:
 | 01-01 | No alternative candidates in detection metadata | Simpler API, per CONTEXT.md decision |
 | 01-02 | ErrorKind implemented as string type | Better readability in debug output |
 | 01-02 | ErrorList as slice type | Efficient multi-error handling with filtering |
+| 01-03 | io.Reader as Parser input type | Maximum flexibility (files, strings, stdin) |
+| 01-03 | Confidence scoring 0.0-1.0 for detection | Quantifiable detection quality |
+| 01-03 | Fallback to slurm when no high-confidence match | Sensible default for most common scheduler |
 
 ### Pending Todos
 
@@ -64,6 +67,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-25 12:29 UTC
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-02-25 12:38 UTC
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None
