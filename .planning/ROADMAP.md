@@ -34,14 +34,15 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. Parser detects Slurm scripts automatically with confidence scoring
   4. Parse errors include line numbers and field context for debugging
   5. Strict mode rejects scripts with missing required fields instead of silently defaulting
-**Plans**: TBD
+**Plans**: 6 plans
 
 Plans:
-- [ ] 01-01: Define scheduler-agnostic IR types (JobSpec, Resources, Directive)
-- [ ] 01-02: Implement Parser interface and Registry
-- [ ] 01-03: Extract Slurm parser from quantumhpc
-- [ ] 01-04: Implement auto-detection with confidence scoring
-- [ ] 01-05: Add error handling with line numbers and strict mode
+- [ ] 01-01-PLAN.md — Define scheduler-agnostic IR types (JobSpec, Resources, Directive)
+- [ ] 01-02-PLAN.md — Create error types with line numbers and field context
+- [ ] 01-03-PLAN.md — Define Parser interface and Registry pattern
+- [ ] 01-04-PLAN.md — Extract Slurm parser with unified JobSpec output
+- [ ] 01-05-PLAN.md — Implement auto-detection with confidence scoring
+- [ ] 01-06-PLAN.md — Add strict mode and comprehensive error handling
 
 ### Phase 2: Existing Scheduler Validation
 **Goal**: PBS, LSF, and Grid Engine parsers work correctly as standalone modules with documented directive coverage
@@ -194,7 +195,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Core Architecture | 0/TBD | Not started | - |
+| 1. Core Architecture | 0/6 | Ready | - |
 | 2. Existing Scheduler Validation | 0/TBD | Not started | - |
 | 3. New Scheduler Support | 0/TBD | Not started | - |
 | 4. CLI Tool | 0/TBD | Not started | - |
