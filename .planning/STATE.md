@@ -10,24 +10,24 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 6 (Core Architecture)
-Plan: - of - in current phase
-Status: Ready to plan
-Last activity: 2026-02-23 -- Roadmap created, phases defined
+Plan: 2 of 6 in current phase
+Status: In progress
+Last activity: 2026-02-25 - Completed 01-02-PLAN.md
 
-Progress: [..........] 0%
+Progress: [██........] 33%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
-- Average duration: - min
+- Total plans completed: 1
+- Average duration: 2 min
 - Total execution time: 0.0 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 01-core-architecture | 1 | 2min | 2min |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -42,7 +42,11 @@ Progress: [..........] 0%
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-None yet.
+| Phase | Decision | Rationale |
+|-------|----------|-----------|
+| 01-01 | Resources embedded as flat struct in JobSpec | Simpler access pattern, no nested dot notation needed |
+| 01-01 | Memory stored as raw string | Preserves scheduler-specific formats ("4G", "4096M") |
+| 01-01 | No alternative candidates in detection metadata | Simpler API, per CONTEXT.md decision |
 
 ### Pending Todos
 
@@ -58,6 +62,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-23
-Stopped at: Roadmap created with 6 phases, ready to plan Phase 1
+Last session: 2026-02-25 12:30 UTC
+Stopped at: Completed 01-01-PLAN.md
 Resume file: None
