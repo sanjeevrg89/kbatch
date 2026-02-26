@@ -12,7 +12,7 @@ This roadmap delivers a universal HPC job script parser and deployment tool. Sta
 
 Decimal phases appear between their surrounding integers in numeric order.
 
-- [ ] **Phase 1: Core Architecture** - Establish clean architecture with interfaces, IR types, and Slurm extraction
+- [x] **Phase 1: Core Architecture** - Establish clean architecture with interfaces, IR types, and Slurm extraction ✓
 - [ ] **Phase 2: Existing Scheduler Validation** - Validate PBS, LSF, Grid Engine parsers for standalone use
 - [ ] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers
 - [ ] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands
@@ -37,12 +37,12 @@ Decimal phases appear between their surrounding integers in numeric order.
 **Plans**: 6 plans
 
 Plans:
-- [ ] 01-01-PLAN.md — Define scheduler-agnostic IR types (JobSpec, Resources, Directive)
-- [ ] 01-02-PLAN.md — Create error types with line numbers and field context
-- [ ] 01-03-PLAN.md — Define Parser interface and Registry pattern
-- [ ] 01-04-PLAN.md — Extract Slurm parser with unified JobSpec output
-- [ ] 01-05-PLAN.md — Implement auto-detection with confidence scoring
-- [ ] 01-06-PLAN.md — Add strict mode and comprehensive error handling
+- [x] 01-01-PLAN.md — Define scheduler-agnostic IR types (JobSpec, Resources, Directive) ✓
+- [x] 01-02-PLAN.md — Create error types with line numbers and field context ✓
+- [x] 01-03-PLAN.md — Define Parser interface and Registry pattern ✓
+- [x] 01-04-PLAN.md — Extract Slurm parser with unified JobSpec output ✓
+- [x] 01-05-PLAN.md — Implement auto-detection with confidence scoring ✓
+- [x] 01-06-PLAN.md — Add strict mode and comprehensive error handling ✓
 
 ### Phase 2: Existing Scheduler Validation
 **Goal**: PBS, LSF, and Grid Engine parsers work correctly as standalone modules with documented directive coverage
@@ -195,7 +195,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Core Architecture | 0/6 | Ready | - |
+| 1. Core Architecture | 6/6 | Complete | 2026-02-26 |
 | 2. Existing Scheduler Validation | 0/TBD | Not started | - |
 | 3. New Scheduler Support | 0/TBD | Not started | - |
 | 4. CLI Tool | 0/TBD | Not started | - |

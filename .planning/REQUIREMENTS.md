@@ -118,16 +118,16 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| CORE-01 | Phase 1 | Pending |
-| CORE-02 | Phase 1 | Pending |
-| CORE-03 | Phase 1 | Pending |
-| CORE-04 | Phase 1 | Pending |
+| CORE-01 | Phase 1 | Complete |
+| CORE-02 | Phase 1 | Complete |
+| CORE-03 | Phase 1 | Complete |
+| CORE-04 | Phase 1 | Complete |
 | CORE-05 | Phase 2 | Pending |
 | CORE-06 | Phase 2 | Pending |
 | CORE-07 | Phase 2 | Pending |
 | SCHED-01 | Phase 3 | Pending |
 | SCHED-02 | Phase 3 | Pending |
-| SCHED-03 | Phase 1 | Pending |
+| SCHED-03 | Phase 1 | Complete |
 | SDK-01 | Phase 5 | Pending |
 | SDK-02 | Phase 5 | Pending |
 | SDK-03 | Phase 5 | Pending |
@@ -139,10 +139,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CLI-04 | Phase 4 | Pending |
 | CLI-05 | Phase 4 | Pending |
 | CLI-06 | Phase 4 | Pending |
-| QUAL-01 | Phase 1 | Pending |
-| QUAL-02 | Phase 1 | Pending |
-| QUAL-03 | Phase 1 | Pending |
-| QUAL-04 | Phase 1 | Pending |
+| QUAL-01 | Phase 1 | Complete |
+| QUAL-02 | Phase 1 | Complete |
+| QUAL-03 | Phase 1 | Complete |
+| QUAL-04 | Phase 1 | Complete |
 | QUAL-05 | Phase 4 | Pending |
 | QUAL-06 | Phase 2 | Pending |
 | TEST-01 | Phase 6 | Pending |
