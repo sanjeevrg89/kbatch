@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 1 of 6 (Core Architecture)
-Plan: 4 of 6 in current phase
+Plan: 5 of 6 in current phase
 Status: In progress
-Last activity: 2026-02-26 - Completed 01-04-PLAN.md
+Last activity: 2026-02-26 - Completed 01-05-PLAN.md
 
-Progress: [████......] 67%
+Progress: [█████.....] 83%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 4
+- Total plans completed: 5
 - Average duration: 3 min
 - Total execution time: 0.2 hours
 
@@ -27,10 +27,10 @@ Progress: [████......] 67%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| 01-core-architecture | 4 | 13min | 3min |
+| 01-core-architecture | 5 | 15min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: 1min, 1min, 4min, 7min
+- Last 5 plans: 1min, 4min, 7min, 2min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -55,6 +55,9 @@ Recent decisions affecting current work:
 | 01-04 | Permissive defaults with explicit=false | nodes=1, cpus=1, partition=default for usability |
 | 01-04 | Directive tracking with line numbers | Source provenance for debugging |
 | 01-04 | WorkloadType stored in Extensions | Scheduler-specific classification |
+| 01-05 | Centralized DetectScheduler function | Single source of truth for detection logic |
+| 01-05 | DetectionError type for low confidence | Clear error distinction from parse errors |
+| 01-05 | Confidence threshold 0.3 for unknown | Balance between false positives and usability |
 
 ### Pending Todos
 
@@ -70,6 +73,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-26 21:30 UTC
-Stopped at: Completed 01-04-PLAN.md
+Last session: 2026-02-26 21:34 UTC
+Stopped at: Completed 01-05-PLAN.md
 Resume file: None
