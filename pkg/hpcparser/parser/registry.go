@@ -1,8 +1,9 @@
 package parser
 
 import (
-	"bytes"
+	"fmt"
 	"io"
+	"strings"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 )
@@ -55,11 +56,15 @@ func (r *Registry) Get(name string) (Parser, bool) {
 }
 
 // ParseWithDetection automatically detects the scheduler type and parses the input.
-// It iterates through all registered parsers, calls Detect() on each,
-// and uses the parser with the highest confidence score > 0.5.
-// If no parser has confidence > 0.5, it falls back to "slurm" as the default.
+// It uses DetectScheduler to find the best matching parser based on confidence scoring.
 //
-// Returns the parsed JobSpec or an error if parsing fails.
+// Detection behavior:
+//   - Calls DetectScheduler to analyze content and find best parser
+//   - Returns error if confidence < 0.3 (unable to detect scheduler type)
+//   - Returns error if scheduler is "unknown"
+//   - Populates JobSpec detection metadata (DetectedScheduler, ConfidenceScore, DetectionReasons)
+//
+// Returns the parsed JobSpec or an error if detection or parsing fails.
 //
 // Example:
 //
@@ -68,71 +73,53 @@ func (r *Registry) Get(name string) (Parser, bool) {
 //	    // handle error
 //	}
 func (r *Registry) ParseWithDetection(reader io.Reader) (*ir.JobSpec, error) {
-	// Read all content so we can try multiple parsers
+	// Read all content so we can use it for both detection and parsing
 	content, err := io.ReadAll(reader)
 	if err != nil {
 		return nil, err
 	}
 
-	var bestParser Parser
-	var bestConfidence float64
-	var bestScheduler string
+	// Use DetectScheduler for confidence-based detection
+	result := DetectScheduler(string(content), r)
+	if result.Error != nil {
+		return nil, result.Error
+	}
 
-	// Try each registered parser's Detect method
-	for _, p := range r.parsers {
-		// Create a new reader for each Detect call
-		rdr := bytes.NewReader(content)
-
-		scheduler, confidence, _, err := p.Detect(rdr)
-		if err != nil {
-			// Detection error for this parser, try next
-			continue
-		}
-
-		// Track the parser with highest confidence
-		if confidence > bestConfidence {
-			bestConfidence = confidence
-			bestParser = p
-			bestScheduler = scheduler
-		}
-
-		// Early exit if we have definitive match
-		if confidence == 1.0 {
-			break
+	// Handle low confidence or unknown scheduler
+	if result.Confidence < ConfidenceLow {
+		return nil, &DetectionError{
+			Scheduler:  result.Scheduler,
+			Confidence: result.Confidence,
+			Reasons:    result.Reasons,
 		}
 	}
 
-	// If no high-confidence match, fall back to "slurm"
-	if bestConfidence <= 0.5 {
-		if slurmParser, exists := r.Get("slurm"); exists {
-			bestParser = slurmParser
-			bestScheduler = "slurm"
-		} else if len(r.parsers) > 0 {
-			// If no slurm parser, use first available
-			for parserName, p := range r.parsers {
-				bestParser = p
-				bestScheduler = parserName
-				break
-			}
+	if result.Scheduler == "unknown" {
+		return nil, &DetectionError{
+			Scheduler:  result.Scheduler,
+			Confidence: result.Confidence,
+			Reasons:    result.Reasons,
 		}
 	}
 
-	// No parsers registered
-	if bestParser == nil {
-		return nil, &NoParserError{Message: "no parsers registered"}
+	// Get the parser for detected scheduler
+	parser, exists := r.Get(result.Scheduler)
+	if !exists {
+		return nil, &NoParserError{Message: "no parser registered for detected scheduler: " + result.Scheduler}
 	}
 
-	// Parse with the selected parser
-	rdr := bytes.NewReader(content)
-	jobspec, err := bestParser.Parse(rdr)
+	// Parse with the detected parser
+	rdr := strings.NewReader(string(content))
+	jobspec, err := parser.Parse(rdr)
 	if err != nil {
 		return nil, err
 	}
 
 	// Populate detection metadata in JobSpec
 	if jobspec != nil {
-		jobspec.DetectedScheduler = bestScheduler
-		jobspec.ConfidenceScore = bestConfidence
+		jobspec.DetectedScheduler = result.Scheduler
+		jobspec.ConfidenceScore = result.Confidence
+		jobspec.DetectionReasons = result.Reasons
 	}
 
 	return jobspec, nil
@@ -160,4 +147,16 @@ type NoParserError struct {
 // Error implements the error interface.
 func (e *NoParserError) Error() string {
 	return e.Message
+}
+
+// DetectionError is returned when scheduler detection fails or has low confidence.
+type DetectionError struct {
+	Scheduler  string
+	Confidence float64
+	Reasons    []string
+}
+
+// Error implements the error interface.
+func (e *DetectionError) Error() string {
+	return fmt.Sprintf("unable to detect scheduler type (confidence: %.2f, reasons: %v)", e.Confidence, e.Reasons)
 }
