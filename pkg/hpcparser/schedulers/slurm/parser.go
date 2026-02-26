@@ -92,6 +92,8 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		Directives:      []ir.Directive{},
 	}
 
+	p.logger.Debug("starting parse", "scheduler", "slurm", "strict", p.strict)
+
 	scriptLines := []string{}
 	scanner := bufio.NewScanner(r)
 	lineNum := 0
@@ -121,6 +123,7 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 	if err := scanner.Err(); err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
+			Line:    lineNum,
 			Message: "failed to read input",
 			Err:     err,
 		}
@@ -129,12 +132,25 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 	// Store script body
 	spec.ScriptBody = strings.Join(scriptLines, "\n")
 
-	// Set permissive defaults with explicit=false
-	p.setDefaults(spec)
+	// Strict mode: validate required fields before setting defaults
+	if p.strict {
+		p.validateRequiredFields(spec, &errors)
+	}
+
+	// Set permissive defaults with explicit=false (only in permissive mode)
+	if !p.strict {
+		p.setDefaults(spec)
+	}
 
 	// Detect workload type (store in Extensions)
 	workloadType := DetectWorkloadType(spec.ScriptBody)
 	spec.Extensions["workloadType"] = workloadType.String()
+
+	p.logger.Debug("parse complete",
+		"directives", len(spec.Directives),
+		"warnings", len(errors.OnlyWarnings()),
+		"errors", len(errors.OnlyErrors()),
+	)
 
 	if errors.HasErrors() {
 		return spec, errors
@@ -144,7 +160,11 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 }
 
 // parseDirective extracts SBATCH directive values from a single line.
+// It tracks line numbers and field context for all parsed directives.
 func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int, errors *hpcerrors.ErrorList) {
+	// Track if any known directive matched
+	matched := false
+
 	// Resources
 	if m := sbatchRegex["nodes"].FindStringSubmatch(line); m != nil {
 		val, _ := strconv.Atoi(m[1])
@@ -152,6 +172,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "nodes", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["gres"].FindStringSubmatch(line); m != nil {
@@ -160,6 +181,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "gres", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["cpus-per-task"].FindStringSubmatch(line); m != nil {
@@ -168,6 +190,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "cpus-per-task", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["mem"].FindStringSubmatch(line); m != nil {
@@ -175,6 +198,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "mem", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["time"].FindStringSubmatch(line); m != nil {
@@ -182,6 +206,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "time", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Queue and account
@@ -190,6 +215,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "partition", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["account"].FindStringSubmatch(line); m != nil {
@@ -197,6 +223,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "account", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["qos"].FindStringSubmatch(line); m != nil {
@@ -204,6 +231,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "qos", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Job identification
@@ -212,6 +240,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "job-name", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Output and error files
@@ -220,6 +249,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "output", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["error"].FindStringSubmatch(line); m != nil {
@@ -227,6 +257,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "error", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Working directory
@@ -235,6 +266,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "chdir", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Email notifications
@@ -243,6 +275,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "mail-user", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if m := sbatchRegex["mail-type"].FindStringSubmatch(line); m != nil {
@@ -250,6 +283,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "mail-type", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Dependencies
@@ -259,6 +293,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "dependency", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Constraints
@@ -267,6 +302,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "constraint", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Boolean flags
@@ -275,6 +311,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "exclusive", Value: "true", Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	if sbatchRegex["requeue"].MatchString(line) {
@@ -282,6 +319,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "requeue", Value: "true", Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Begin time (deferred to Extensions)
@@ -291,6 +329,7 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "begin", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
 	}
 
 	// Array jobs
@@ -299,6 +338,52 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: lineNum, Key: "array", Value: m[1], Raw: line, Explicit: true,
 		})
+		matched = true
+	}
+
+	// Handle unknown directives
+	if !matched {
+		// Extract the directive name for error context
+		trimmed := strings.TrimSpace(line)
+		parts := strings.Fields(trimmed)
+		field := "unknown"
+		if len(parts) >= 2 {
+			field = parts[1]
+			// Extract just the flag part (before = if present)
+			if idx := strings.Index(field, "="); idx > 0 {
+				field = field[:idx]
+			}
+		}
+
+		if p.strict {
+			// Strict mode: unknown directives are errors
+			errors.Add(hpcerrors.ParseError{
+				Kind:    hpcerrors.KindError,
+				Line:    lineNum,
+				Field:   field,
+				Message: "unknown or unsupported SBATCH directive",
+				Raw:     trimmed,
+			})
+			p.logger.Warn("unknown directive (strict mode)",
+				"line", lineNum,
+				"field", field,
+				"raw", trimmed,
+			)
+		} else {
+			// Permissive mode: unknown directives are warnings
+			errors.Add(hpcerrors.ParseError{
+				Kind:    hpcerrors.KindWarning,
+				Line:    lineNum,
+				Field:   field,
+				Message: "unknown SBATCH directive, ignoring",
+				Raw:     trimmed,
+			})
+			p.logger.Debug("unknown directive (permissive mode)",
+				"line", lineNum,
+				"field", field,
+				"raw", trimmed,
+			)
+		}
 	}
 }
 
@@ -322,6 +407,110 @@ func (p *slurmParser) setDefaults(spec *ir.JobSpec) {
 		spec.Queue = "default"
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line: 0, Key: "partition", Value: "default", Raw: "default", Explicit: false,
+		})
+	}
+}
+
+// validateRequiredFields checks that all required fields are present in strict mode.
+// Required fields per CONTEXT.md:
+//   - JobName (or --job-name/-J)
+//   - OutputFile (or --output/-o)
+//   - Resources: at least one of NodeCount, CpuCount, Memory
+//   - Walltime (or --time/-t)
+func (p *slurmParser) validateRequiredFields(spec *ir.JobSpec, errors *hpcerrors.ErrorList) {
+	// Find line numbers for directives (for error context)
+	findDirectiveLine := func(key string) int {
+		for _, d := range spec.Directives {
+			if d.Key == key && d.Explicit {
+				return d.Line
+			}
+		}
+		return 0
+	}
+
+	// Check JobName
+	if spec.JobName == "" {
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    0,
+			Field:   "job-name",
+			Message: "required field missing: job name (--job-name or -J)",
+			Raw:     "",
+		})
+		p.logger.Warn("missing required field", "field", "job-name")
+	}
+
+	// Check OutputFile
+	if spec.OutputFile == "" {
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    0,
+			Field:   "output",
+			Message: "required field missing: output file (--output or -o)",
+			Raw:     "",
+		})
+		p.logger.Warn("missing required field", "field", "output")
+	}
+
+	// Check Walltime
+	if spec.Resources.Walltime == 0 {
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    0,
+			Field:   "time",
+			Message: "required field missing: walltime (--time or -t)",
+			Raw:     "",
+		})
+		p.logger.Warn("missing required field", "field", "time")
+	}
+
+	// Check Resources: at least one must be specified
+	hasResources := spec.Resources.NodeCount > 0 ||
+		spec.Resources.CpuCount > 0 ||
+		spec.Resources.Memory != ""
+
+	if !hasResources {
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    0,
+			Field:   "resources",
+			Message: "required: at least one resource specification (--nodes, --cpus-per-task, or --mem)",
+			Raw:     "",
+		})
+		p.logger.Warn("missing required field", "field", "resources")
+	}
+
+	// Validate resource values (invalid values in strict mode)
+	if spec.Resources.NodeCount < 0 {
+		line := findDirectiveLine("nodes")
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    line,
+			Field:   "nodes",
+			Message: "invalid value: node count cannot be negative",
+			Raw:     strconv.Itoa(spec.Resources.NodeCount),
+		})
+	}
+
+	if spec.Resources.CpuCount < 0 {
+		line := findDirectiveLine("cpus-per-task")
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    line,
+			Field:   "cpus-per-task",
+			Message: "invalid value: CPU count cannot be negative",
+			Raw:     strconv.Itoa(spec.Resources.CpuCount),
+		})
+	}
+
+	if spec.Resources.GpuCount < 0 {
+		line := findDirectiveLine("gres")
+		errors.Add(hpcerrors.ParseError{
+			Kind:    hpcerrors.KindValidationError,
+			Line:    line,
+			Field:   "gres",
+			Message: "invalid value: GPU count cannot be negative",
+			Raw:     strconv.Itoa(spec.Resources.GpuCount),
 		})
 	}
 }
