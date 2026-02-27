@@ -53,13 +53,13 @@ Plans:
   2. Parser correctly extracts directives from LSF scripts and produces JobSpec
   3. Parser correctly extracts directives from Grid Engine scripts and produces JobSpec
   4. Documentation shows which directives each parser supports
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 02-01: Extract and validate PBS parser
-- [ ] 02-02: Extract and validate LSF parser
-- [ ] 02-03: Extract and validate Grid Engine parser
-- [ ] 02-04: Document directive coverage per scheduler
+- [ ] 02-01-PLAN.md — Extract and validate PBS parser
+- [ ] 02-02-PLAN.md — Extract and validate LSF parser
+- [ ] 02-03-PLAN.md — Extract and validate Grid Engine parser
+- [ ] 02-04-PLAN.md — Document directive coverage per scheduler
 
 ### Phase 3: New Scheduler Support
 **Goal**: HTCondor and LoadLeveler scripts can be parsed alongside existing schedulers
@@ -196,7 +196,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Core Architecture | 6/6 | Complete | 2026-02-26 |
-| 2. Existing Scheduler Validation | 0/TBD | Not started | - |
+| 2. Existing Scheduler Validation | 0/4 | Ready to execute | - |
 | 3. New Scheduler Support | 0/TBD | Not started | - |
 | 4. CLI Tool | 0/TBD | Not started | - |
 | 5. Python SDK | 0/TBD | Not started | - |
