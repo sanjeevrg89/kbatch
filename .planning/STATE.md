@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 2 of 6 (Existing Scheduler Validation)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-02-26 - Phase 1: Core Architecture complete
+Plan: 2 of TBD in current phase
+Status: In progress
+Last activity: 2026-02-27 - Completed 02-02-PLAN.md (LSF parser)
 
-Progress: [██████░░░░] 17%
+Progress: [███████░░░] 22%
 
 ## Performance Metrics
 
@@ -61,6 +61,9 @@ Recent decisions affecting current work:
 | 01-06 | Functional option pattern for configuration | Idiomatic Go, extensible, clear API |
 | 01-06 | Strict mode disabled by default | Permissive defaults per CONTEXT.md |
 | 01-06 | Required fields: job-name, output, time, resources | Per CONTEXT.md specification |
+| 02-02 | LSF variable expansion uses ${LSF_JOBID} not Slurm vars | Correct for LSF-native output; old parser/lsf.go incorrectly used Slurm vars |
+| 02-02 | Span directive: totalCores tracked via pointer through parseDirective | Allows span to refine NodeCount/CpuCount regardless of directive order |
+| 02-02 | mapLSFQueueToQOS sets QoS alongside Queue | Heuristic: gpu->high, urgent/express->urgent, low/idle->low, high/priority->high |
 
 ### Pending Todos
 
@@ -76,6 +79,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-26 21:35 UTC
-Stopped at: Completed 01-06-PLAN.md (Phase 1 complete)
+Last session: 2026-02-27 00:17 UTC
+Stopped at: Completed 02-02-PLAN.md (LSF parser)
 Resume file: None
