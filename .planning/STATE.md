@@ -61,6 +61,10 @@ Recent decisions affecting current work:
 | 01-06 | Functional option pattern for configuration | Idiomatic Go, extensible, clear API |
 | 01-06 | Strict mode disabled by default | Permissive defaults per CONTEXT.md |
 | 01-06 | Required fields: job-name, output, time, resources | Per CONTEXT.md specification |
+| 02-01 | PBS queue stored in Queue field (not Partition) | PBS uses queue not partition terminology |
+| 02-01 | Priority stored as int in Extensions["priority"] | Fixed TODO from legacy parser; no universal field |
+| 02-01 | PBS variables preserved in native form | Portable output; avoid coupling to Slurm variable names |
+| 02-01 | mapPBSQueueToQOS heuristic preserved | Site-configurable; heuristic is reasonable default |
 | 02-02 | LSF variable expansion uses ${LSF_JOBID} not Slurm vars | Correct for LSF-native output; old parser/lsf.go incorrectly used Slurm vars |
 | 02-02 | Span directive: totalCores tracked via pointer through parseDirective | Allows span to refine NodeCount/CpuCount regardless of directive order |
 | 02-02 | mapLSFQueueToQOS sets QoS alongside Queue | Heuristic: gpu->high, urgent/express->urgent, low/idle->low, high/priority->high |
