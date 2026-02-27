@@ -10,27 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 2 of 6 (Existing Scheduler Validation)
-Plan: 2 of TBD in current phase
+Plan: 3 of TBD in current phase
 Status: In progress
-Last activity: 2026-02-27 - Completed 02-02-PLAN.md (LSF parser)
+Last activity: 2026-02-27 - Completed 02-03-PLAN.md (Grid Engine parser)
 
-Progress: [███████░░░] 22%
+Progress: [████████░░] 23%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
+- Total plans completed: 9
 - Average duration: 3 min
-- Total execution time: 0.2 hours
+- Total execution time: 0.3 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-core-architecture | 6 | 17min | 3min |
+| 02-existing-scheduler-validation | 3 | 9min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: 4min, 7min, 2min, 2min
+- Last 5 plans: 4min, 7min, 2min, 2min, 3min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -68,6 +69,10 @@ Recent decisions affecting current work:
 | 02-02 | LSF variable expansion uses ${LSF_JOBID} not Slurm vars | Correct for LSF-native output; old parser/lsf.go incorrectly used Slurm vars |
 | 02-02 | Span directive: totalCores tracked via pointer through parseDirective | Allows span to refine NodeCount/CpuCount regardless of directive order |
 | 02-02 | mapLSFQueueToQOS sets QoS alongside Queue | Heuristic: gpu->high, urgent/express->urgent, low/idle->low, high/priority->high |
+| 02-03 | isSGEDirective() prevents #$ shell comment false positives | #$ is valid shell syntax; verify known SGE flag follows before treating as directive |
+| 02-03 | PE unknown type defaults to distributed (NodeCount=slots, CpuCount=1) | Safer assumption for unknown site-specific PE names |
+| 02-03 | SGE priority stored as raw int in Extensions["priority"] | Preserves SGE semantics (-1023 to +1024) without normalizing to another scale |
+| 02-03 | -j y merge deferred post-parse to ensure output file is known | Prevents ErrorFile being set before OutputFile is parsed |
 
 ### Pending Todos
 
@@ -83,6 +88,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-27 00:17 UTC
-Stopped at: Completed 02-02-PLAN.md (LSF parser)
+Last session: 2026-02-27 15:57 UTC
+Stopped at: Completed 02-03-PLAN.md (Grid Engine parser)
 Resume file: None
