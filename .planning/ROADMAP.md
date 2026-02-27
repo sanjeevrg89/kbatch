@@ -13,7 +13,7 @@ This roadmap delivers a universal HPC job script parser and deployment tool. Sta
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Core Architecture** - Establish clean architecture with interfaces, IR types, and Slurm extraction ✓
-- [ ] **Phase 2: Existing Scheduler Validation** - Validate PBS, LSF, Grid Engine parsers for standalone use
+- [x] **Phase 2: Existing Scheduler Validation** - Validate PBS, LSF, Grid Engine parsers for standalone use ✓
 - [ ] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers
 - [ ] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands
 - [ ] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper
@@ -56,10 +56,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Extract and validate PBS parser
-- [ ] 02-02-PLAN.md — Extract and validate LSF parser
-- [ ] 02-03-PLAN.md — Extract and validate Grid Engine parser
-- [ ] 02-04-PLAN.md — Document directive coverage per scheduler
+- [x] 02-01-PLAN.md — Extract and validate PBS parser ✓
+- [x] 02-02-PLAN.md — Extract and validate LSF parser ✓
+- [x] 02-03-PLAN.md — Extract and validate Grid Engine parser ✓
+- [x] 02-04-PLAN.md — Document directive coverage per scheduler ✓
 
 ### Phase 3: New Scheduler Support
 **Goal**: HTCondor and LoadLeveler scripts can be parsed alongside existing schedulers
@@ -196,7 +196,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Core Architecture | 6/6 | Complete | 2026-02-26 |
-| 2. Existing Scheduler Validation | 0/4 | Ready to execute | - |
+| 2. Existing Scheduler Validation | 4/4 | Complete | 2026-02-27 |
 | 3. New Scheduler Support | 0/TBD | Not started | - |
 | 4. CLI Tool | 0/TBD | Not started | - |
 | 5. Python SDK | 0/TBD | Not started | - |
