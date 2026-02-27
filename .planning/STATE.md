@@ -10,28 +10,28 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 2 of 6 (Existing Scheduler Validation)
-Plan: 3 of TBD in current phase
-Status: In progress
-Last activity: 2026-02-27 - Completed 02-03-PLAN.md (Grid Engine parser)
+Plan: 4 of 4 in current phase
+Status: Phase complete
+Last activity: 2026-02-27 - Completed 02-04-PLAN.md (Directive Coverage Documentation)
 
-Progress: [████████░░] 23%
+Progress: [█████████░] 27%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 9
+- Total plans completed: 10
 - Average duration: 3 min
-- Total execution time: 0.3 hours
+- Total execution time: 0.4 hours
 
 **By Phase:**
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
 | 01-core-architecture | 6 | 17min | 3min |
-| 02-existing-scheduler-validation | 3 | 9min | 3min |
+| 02-existing-scheduler-validation | 4 | 15min | 4min |
 
 **Recent Trend:**
-- Last 5 plans: 4min, 7min, 2min, 2min, 3min
+- Last 5 plans: 7min, 2min, 2min, 3min, 6min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -73,6 +73,8 @@ Recent decisions affecting current work:
 | 02-03 | PE unknown type defaults to distributed (NodeCount=slots, CpuCount=1) | Safer assumption for unknown site-specific PE names |
 | 02-03 | SGE priority stored as raw int in Extensions["priority"] | Preserves SGE semantics (-1023 to +1024) without normalizing to another scale |
 | 02-03 | -j y merge deferred post-parse to ensure output file is known | Prevents ErrorFile being set before OutputFile is parsed |
+| 02-04 | Docs verified against actual parser.go regex patterns, not research | Research had some TODOs that were already implemented; code is source of truth |
+| 02-04 | Added "| Directive | Maps To |" table to directive-coverage.md | Provides quick lookup across all schedulers |
 
 ### Pending Todos
 
@@ -88,6 +90,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-27 15:57 UTC
-Stopped at: Completed 02-03-PLAN.md (Grid Engine parser)
+Last session: 2026-02-27 16:07 UTC
+Stopped at: Completed 02-04-PLAN.md (Directive Coverage Documentation)
 Resume file: None
