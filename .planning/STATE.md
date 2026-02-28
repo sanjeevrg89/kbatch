@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Parse any HPC job script, anywhere, with perfect accuracy and extensibility.
-**Current focus:** Phase 2 - Existing Scheduler Validation
+**Current focus:** Phase 3 - New Scheduler Support
 
 ## Current Position
 
-Phase: 2 of 6 (Existing Scheduler Validation)
-Plan: 4 of 4 in current phase
-Status: Phase complete
-Last activity: 2026-02-27 - Completed 02-04-PLAN.md (Directive Coverage Documentation)
+Phase: 3 of 6 (New Scheduler Support)
+Plan: 2 of 3 in current phase
+Status: In progress
+Last activity: 2026-02-28 - Completed 03-02-PLAN.md (LoadLeveler Parser)
 
-Progress: [█████████░] 27%
+Progress: [██████████] 30%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10
+- Total plans completed: 11
 - Average duration: 3 min
-- Total execution time: 0.4 hours
+- Total execution time: 0.5 hours
 
 **By Phase:**
 
@@ -29,9 +29,10 @@ Progress: [█████████░] 27%
 |-------|-------|-------|----------|
 | 01-core-architecture | 6 | 17min | 3min |
 | 02-existing-scheduler-validation | 4 | 15min | 4min |
+| 03-new-scheduler-support | 1 | 7min | 7min |
 
 **Recent Trend:**
-- Last 5 plans: 7min, 2min, 2min, 3min, 6min
+- Last 5 plans: 2min, 2min, 3min, 6min, 7min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -75,6 +76,10 @@ Recent decisions affecting current work:
 | 02-03 | -j y merge deferred post-parse to ensure output file is known | Prevents ErrorFile being set before OutputFile is parsed |
 | 02-04 | Docs verified against actual parser.go regex patterns, not research | Research had some TODOs that were already implemented; code is source of truth |
 | 02-04 | Added "| Directive | Maps To |" table to directive-coverage.md | Provides quick lookup across all schedulers |
+| 03-02 | LoadLeveler dual-format directive support (#@ and # @) | Historical syntax variants for maximum compatibility |
+| 03-02 | LoadLeveler multi-step jobs: first in JobSpec, rest in Extensions["steps"] | Preserves all step data while maintaining unified JobSpec structure |
+| 03-02 | LoadLeveler wall_clock_limit maps to Resources.Walltime | Consistent with other schedulers' time limit handling |
+| 03-02 | LoadLeveler IBM-specific concepts stored in Extensions | job_type, blocking, bulkxfer, checkpoint stored in scheduler-specific extensions |
 
 ### Pending Todos
 
@@ -90,6 +95,6 @@ None yet.
 
 ## Session Continuity
 
-Last session: 2026-02-27 16:07 UTC
-Stopped at: Completed 02-04-PLAN.md (Directive Coverage Documentation)
+Last session: 2026-02-28 16:42 UTC
+Stopped at: Completed 03-02-PLAN.md (LoadLeveler Parser)
 Resume file: None
