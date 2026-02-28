@@ -14,7 +14,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Core Architecture** - Establish clean architecture with interfaces, IR types, and Slurm extraction ✓
 - [x] **Phase 2: Existing Scheduler Validation** - Validate PBS, LSF, Grid Engine parsers for standalone use ✓
-- [ ] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers
+- [x] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers ✓
 - [ ] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands
 - [ ] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper
 - [ ] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD
@@ -69,12 +69,12 @@ Plans:
   1. Parser correctly extracts directives from HTCondor submit files and produces JobSpec
   2. Parser correctly extracts directives from LoadLeveler scripts and produces JobSpec
   3. Auto-detection identifies HTCondor and LoadLeveler scripts with confidence scoring
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 03-01: Implement HTCondor submit file parser
-- [ ] 03-02: Implement LoadLeveler parser
-- [ ] 03-03: Extend auto-detection for new schedulers
+- [x] 03-01-PLAN.md — Implement HTCondor submit file parser ✓
+- [x] 03-02-PLAN.md — Implement LoadLeveler parser ✓
+- [x] 03-03-PLAN.md — Extend auto-detection for new schedulers ✓
 
 ### Phase 4: CLI Tool
 **Goal**: Users can parse, validate, and detect HPC scripts from the command line with formatted output
@@ -197,7 +197,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 |-------|----------------|--------|-----------|
 | 1. Core Architecture | 6/6 | Complete | 2026-02-26 |
 | 2. Existing Scheduler Validation | 4/4 | Complete | 2026-02-27 |
-| 3. New Scheduler Support | 0/TBD | Not started | - |
+| 3. New Scheduler Support | 3/3 | Complete | 2026-02-28 |
 | 4. CLI Tool | 0/TBD | Not started | - |
 | 5. Python SDK | 0/TBD | Not started | - |
 | 6. Testing Infrastructure | 0/TBD | Not started | - |
