@@ -83,8 +83,20 @@ func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
 			case "JOB":
 				parseDAGJob(jobs, args, lineNum)
 			case "PARENT":
-				// Start of PARENT...CHILD line
-				currentParentChild = DAGManDependency{Parents: strings.Fields(args)}
+				// DAGMan PARENT...CHILD format: PARENT parent1 parent2 CHILD child1 child2
+				// All on one line
+				if childIdx := strings.Index(strings.ToUpper(args), "CHILD"); childIdx > 0 {
+					parentPart := strings.TrimSpace(args[:childIdx])
+					childPart := strings.TrimSpace(args[childIdx+5:]) // +5 for "CHILD"
+					dep := DAGManDependency{
+						Parents:  strings.Fields(parentPart),
+						Children: strings.Fields(childPart),
+					}
+					dependencies = append(dependencies, dep)
+				} else {
+					// Multi-line format (rare): PARENT on one line, CHILD on next
+					currentParentChild = DAGManDependency{Parents: strings.Fields(args)}
+				}
 			case "CHILD":
 				// End of PARENT...CHILD line
 				currentParentChild.Children = strings.Fields(args)

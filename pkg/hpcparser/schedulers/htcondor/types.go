@@ -38,9 +38,13 @@ var htcondorDirectives = []DirectiveMapping{
 
 	// Resources - HTCondor expresses resources differently than batch schedulers
 	{HTCondorKey: "requestcpus", JobSpecField: "Resources.CpuCount", Parser: "int"},
+	{HTCondorKey: "request_cpus", JobSpecField: "Resources.CpuCount", Parser: "int"}, // underscore variant
 	{HTCondorKey: "requestmemory", JobSpecField: "Resources.Memory", Parser: "memory"},
+	{HTCondorKey: "request_memory", JobSpecField: "Resources.Memory", Parser: "memory"}, // underscore variant
 	{HTCondorKey: "requestdisk", JobSpecField: "Extensions.RequestDisk", Parser: "memory"},
+	{HTCondorKey: "request_disk", JobSpecField: "Extensions.RequestDisk", Parser: "memory"}, // underscore variant
 	{HTCondorKey: "requestgpus", JobSpecField: "Resources.GpuCount", Parser: "int"},
+	{HTCondorKey: "request_gpus", JobSpecField: "Resources.GpuCount", Parser: "int"}, // underscore variant
 
 	// Email notifications
 	{HTCondorKey: "notifyuser", JobSpecField: "MailUser", Parser: "string"},
