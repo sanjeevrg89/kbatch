@@ -13,6 +13,8 @@ const (
 	ReasonBSUB         = "found #BSUB directive"
 	ReasonGridEngine   = "found #$ Grid Engine directive"
 	ReasonHTCondor     = "found HTCondor submit file syntax"
+	ReasonLoadLeveler  = "found #@ LoadLeveler directive"
+	ReasonDAGMan       = "found DAGMan workflow syntax"
 	ReasonNoDirectives = "no scheduler directives detected"
 )
 
@@ -53,6 +55,9 @@ type DetectionResult struct {
 // DetectScheduler analyzes content and returns the best matching scheduler.
 // It iterates through all registered parsers, calls Detect() on each,
 // and returns the result with the highest confidence score.
+//
+// Supported schedulers: Slurm, PBS, LSF, Grid Engine, HTCondor, LoadLeveler.
+// HTCondor detection includes DAGMan workflow syntax recognition.
 //
 // Detection behavior:
 //   - Returns highest confidence result
