@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 3 of 6 (New Scheduler Support)
-Plan: 2 of 3 in current phase
+Plan: 1 of 3 in current phase
 Status: In progress
-Last activity: 2026-02-28 - Completed 03-02-PLAN.md (LoadLeveler Parser)
+Last activity: 2026-02-28 - Completed 03-01-PLAN.md (HTCondor Parser)
 
-Progress: [██████████] 30%
+Progress: [██████████] 33%
 
 ## Performance Metrics
 
@@ -29,10 +29,10 @@ Progress: [██████████] 30%
 |-------|-------|-------|----------|
 | 01-core-architecture | 6 | 17min | 3min |
 | 02-existing-scheduler-validation | 4 | 15min | 4min |
-| 03-new-scheduler-support | 1 | 7min | 7min |
+| 03-new-scheduler-support | 1 | 12min | 12min |
 
 **Recent Trend:**
-- Last 5 plans: 2min, 2min, 3min, 6min, 7min
+- Last 5 plans: 2min, 2min, 3min, 6min, 12min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -76,6 +76,12 @@ Recent decisions affecting current work:
 | 02-03 | -j y merge deferred post-parse to ensure output file is known | Prevents ErrorFile being set before OutputFile is parsed |
 | 02-04 | Docs verified against actual parser.go regex patterns, not research | Research had some TODOs that were already implemented; code is source of truth |
 | 02-04 | Added "| Directive | Maps To |" table to directive-coverage.md | Provides quick lookup across all schedulers |
+| 03-01 | ScriptBody left empty for HTCondor (not shell scripts) | Submit files are configuration files, not scripts |
+| 03-01 | executable/arguments stored in Extensions for HTCondor | No ScriptBody, so executable info goes in Extensions |
+| 03-01 | Requirements expression stored as raw string in Constraints | Preserves HTCondor ClassAd expression syntax |
+| 03-01 | Universe stored in Extensions["universe"] | HTCondor-specific concept with no direct equivalent |
+| 03-01 | DAGMan files produce single JobSpec with workflow metadata | Unified output format for workflow definitions |
+| 03-01 | Detection based on keyword combinations (no shebang) | HTCondor files lack unique prefix like #PBS/#SBATCH |
 | 03-02 | LoadLeveler dual-format directive support (#@ and # @) | Historical syntax variants for maximum compatibility |
 | 03-02 | LoadLeveler multi-step jobs: first in JobSpec, rest in Extensions["steps"] | Preserves all step data while maintaining unified JobSpec structure |
 | 03-02 | LoadLeveler wall_clock_limit maps to Resources.Walltime | Consistent with other schedulers' time limit handling |
@@ -91,10 +97,10 @@ None yet.
 
 [Issues that affect future work]
 
-- [Phase 3]: HTCondor has fundamentally different syntax (submit files, not directive-based) -- needs dedicated research during implementation
+None currently.
 
 ## Session Continuity
 
-Last session: 2026-02-28 16:42 UTC
-Stopped at: Completed 03-02-PLAN.md (LoadLeveler Parser)
+Last session: 2026-02-28 16:47 UTC
+Stopped at: Completed 03-01-PLAN.md (HTCondor Parser)
 Resume file: None
