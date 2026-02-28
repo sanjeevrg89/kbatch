@@ -297,3 +297,135 @@ func (w WorkloadType) Category() string {
 		return "Batch"
 	}
 }
+
+// DetectWorkloadType analyzes the script to determine workload type.
+// This is scheduler-agnostic workload detection based on script content.
+func DetectWorkloadType(script string) WorkloadType {
+	scriptLower := strings.ToLower(script)
+
+	// ML Training Frameworks (check most specific first)
+
+	// JAX detection
+	if strings.Contains(scriptLower, "import jax") ||
+		strings.Contains(scriptLower, "from jax") ||
+		strings.Contains(scriptLower, "jax.distributed") {
+		return WorkloadTypeJAX
+	}
+
+	// PyTorch detection
+	if strings.Contains(scriptLower, "torch.distributed") ||
+		strings.Contains(scriptLower, "torchrun") ||
+		strings.Contains(scriptLower, "pytorch") ||
+		strings.Contains(scriptLower, "import torch") {
+		return WorkloadTypePyTorch
+	}
+
+	// TensorFlow detection
+	if strings.Contains(scriptLower, "tensorflow") ||
+		strings.Contains(scriptLower, "tf.distribute") ||
+		strings.Contains(scriptLower, "import tensorflow") {
+		return WorkloadTypeTensorFlow
+	}
+
+	// XGBoost detection
+	if strings.Contains(scriptLower, "xgboost") ||
+		strings.Contains(scriptLower, "import xgb") ||
+		strings.Contains(scriptLower, "xgb.dask") {
+		return WorkloadTypeXGBoost
+	}
+
+	// PaddlePaddle detection
+	if strings.Contains(scriptLower, "paddle") ||
+		strings.Contains(scriptLower, "import paddle") {
+		return WorkloadTypePaddlePaddle
+	}
+
+	// Distributed Compute Frameworks
+
+	// Ray Train
+	if strings.Contains(scriptLower, "ray.train") ||
+		strings.Contains(scriptLower, "from ray.train") ||
+		strings.Contains(scriptLower, "train.torch.torchtrainer") {
+		return WorkloadTypeRayTrain
+	}
+
+	// Ray Serve
+	if strings.Contains(scriptLower, "ray.serve") ||
+		strings.Contains(scriptLower, "from ray.serve") ||
+		strings.Contains(scriptLower, "@serve.deployment") {
+		return WorkloadTypeRayServe
+	}
+
+	// Ray (general)
+	if strings.Contains(scriptLower, "ray start") ||
+		strings.Contains(scriptLower, "ray.init") ||
+		strings.Contains(scriptLower, "import ray") {
+		return WorkloadTypeRay
+	}
+
+	// Dask detection
+	if strings.Contains(scriptLower, "dask") ||
+		strings.Contains(scriptLower, "import dask") ||
+		strings.Contains(scriptLower, "from dask") {
+		return WorkloadTypeDask
+	}
+
+	// Spark detection
+	if strings.Contains(scriptLower, "spark-submit") ||
+		strings.Contains(scriptLower, "pyspark") ||
+		strings.Contains(scriptLower, "from pyspark") {
+		return WorkloadTypeSpark
+	}
+
+	// Inference/Serving
+
+	// vLLM detection
+	if strings.Contains(scriptLower, "vllm") ||
+		strings.Contains(scriptLower, "vllm.entrypoints") {
+		return WorkloadTypevLLM
+	}
+
+	// KServe detection
+	if strings.Contains(scriptLower, "kserve") ||
+		strings.Contains(scriptLower, "inferenceservice") {
+		return WorkloadTypeKServe
+	}
+
+	// Triton detection
+	if strings.Contains(scriptLower, "tritonserver") ||
+		(strings.Contains(scriptLower, "triton") && strings.Contains(scriptLower, "inference")) {
+		return WorkloadTypeTriton
+	}
+
+	// HPC Simulations
+
+	// OpenFOAM detection
+	if strings.Contains(scriptLower, "openfoam") ||
+		strings.Contains(scriptLower, "simplefoam") ||
+		strings.Contains(scriptLower, "pisofoam") {
+		return WorkloadTypeOpenFOAM
+	}
+
+	// GROMACS detection
+	if strings.Contains(scriptLower, "gromacs") ||
+		strings.Contains(scriptLower, "gmx") ||
+		strings.Contains(scriptLower, "mdrun") {
+		return WorkloadTypeGROMACS
+	}
+
+	// LAMMPS detection
+	if strings.Contains(scriptLower, "lammps") ||
+		strings.Contains(scriptLower, "lmp_") {
+		return WorkloadTypeLAMMPS
+	}
+
+	// MPI detection (generic HPC)
+	if strings.Contains(scriptLower, "mpirun") ||
+		strings.Contains(scriptLower, "mpiexec") ||
+		strings.Contains(scriptLower, "poe") {
+		return WorkloadTypeMPI
+	}
+
+	// Default to generic batch
+	return WorkloadTypeGenericBatch
+}
