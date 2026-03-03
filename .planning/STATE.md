@@ -11,7 +11,7 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 Phase: 6 of 9 (Testing Infrastructure)
 Status: In progress
-Last activity: 2026-03-03 - Completed 06-04-PLAN.md
+Last activity: 2026-03-03 - Completed 06-03-PLAN.md (Fuzzing Tests)
 
 Progress: [███████████████████████████████████████] 100% (21/21 plans)
 
@@ -111,6 +111,9 @@ Recent decisions affecting current work:
 | 06-02 | 10 fixtures per scheduler with descriptive naming | Comprehensive coverage without redundancy |
 | 06-02 | HTCondor uses .sub extension, others use .sh | HTCondor submit files are config files, not scripts |
 | 06-02 | Edge case fixtures (010-edge-empty) for each scheduler | Tests parser resilience to missing directives |
+| 06-03 | All fuzz tests in pkg/hpcparser/parser/ using registry pattern | Consistent with new parser architecture in pkg/hpcparser/schedulers/ |
+| 06-03 | FuzzParseWithDetection tests auto-detection robustness | Tests registry's ability to handle malformed input |
+| 06-03 | Seed corpus created from existing test fixtures | Reuses fixture library as fuzzing corpus |
 | 06-04 | CI triggers on all branches (not just main) | Early issue detection during feature development |
 | 06-04 | Coverage gate blocks PRs below 95% parser threshold | Enforces code quality on critical parser code |
 | 06-04 | Quick fuzz tests (30s per target) on PRs | Keeps CI fast while ensuring parser robustness |
@@ -129,6 +132,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-03 16:24 UTC
-Stopped at: Completed 06-04-PLAN.md (CI/CD Pipeline)
+Last session: 2026-03-03 21:25 UTC
+Stopped at: Completed 06-03-PLAN.md (Fuzzing Tests)
 Resume file: None
