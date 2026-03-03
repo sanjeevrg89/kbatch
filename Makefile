@@ -37,6 +37,23 @@ test-coverage: ## Run tests with coverage
 	$(GOCMD) tool cover -html=coverage.out -o coverage.html
 	@echo "✓ Coverage report: coverage.html"
 
+# Coverage targets for parser testing (Phase 6)
+.PHONY: coverage coverage-html coverage-enforce
+
+coverage: ## Run coverage for parser packages
+	@echo "📊 Running parser coverage..."
+	$(GOTEST) -coverprofile=coverage_parser.out ./pkg/hpcparser/... ./pkg/parser/...
+	$(GOCMD) tool cover -func=coverage_parser.out
+
+coverage-html: ## Generate HTML coverage report for parsers
+	@echo "📊 Generating HTML coverage report..."
+	$(GOTEST) -coverprofile=coverage_parser.out ./pkg/hpcparser/... ./pkg/parser/...
+	$(GOCMD) tool cover -html=coverage_parser.out -o coverage_parser.html
+	@echo "✓ Coverage report: coverage_parser.html"
+
+coverage-enforce: ## Enforce coverage thresholds (95% parsers, 80% total)
+	@./scripts/coverage.sh
+
 clean: ## Clean build artifacts
 	@echo "🧹 Cleaning..."
 	$(GOCLEAN)
