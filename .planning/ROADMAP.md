@@ -194,7 +194,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 3. New Scheduler Support | 3/3 | Complete | 2026-02-28 |
 | 4. CLI Tool | 1/1 | Complete | 2026-03-03 |
 | 5. Python SDK | 3/3 | Complete | 2026-03-03 |
-| 6. Testing Infrastructure | 0/TBD | Not started | - |
+| 6. Testing Infrastructure | 4/4 | Complete | 2026-03-03 | - |
 | 7. Sky Pilot Integration | 0/TBD | Not started | - |
 | 8. Cloud Provider Support | 0/TBD | Not started | - |
 | 9. Deployment Features | 0/TBD | Not started | - |
