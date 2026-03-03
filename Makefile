@@ -54,6 +54,15 @@ coverage-html: ## Generate HTML coverage report for parsers
 coverage-enforce: ## Enforce coverage thresholds (95% parsers, 80% total)
 	@./scripts/coverage.sh
 
+# Fuzzing targets for parser robustness (Phase 6)
+.PHONY: fuzz-ci fuzz-nightly
+
+fuzz-ci: ## Run short fuzzing for CI (30s per target)
+	@./scripts/fuzz-ci.sh
+
+fuzz-nightly: ## Run extended fuzzing for nightly builds (10min per target)
+	@./scripts/fuzz-nightly.sh
+
 clean: ## Clean build artifacts
 	@echo "🧹 Cleaning..."
 	$(GOCLEAN)
