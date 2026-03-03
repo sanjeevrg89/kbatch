@@ -1,5 +1,10 @@
 # QuantumHPC Translator
 
+[![CI](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml/badge.svg)](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml)
+[![Coverage](https://codecov.io/gh/sanjeevrg89/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/sanjeevrg89/quantumhpc)
+[![Go Report Card](https://goreportcard.com/badge/github.com/sanjeevrg89/quantumhpc)](https://goreportcard.com/report/github.com/sanjeevrg89/quantumhpc)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+
 **Your existing HPC scripts. Cloud-native Kubernetes. Zero YAML required.**
 
 QuantumHPC Translator converts Slurm, PBS, LSF, and Grid Engine scripts into
@@ -187,6 +192,52 @@ docker run --rm -v $(pwd):/workspace quantumhpc/translator:latest \
 - **Issues**: https://github.com/sanjeevrg89/quantumhpc/issues
 - **Email**: support@quantumhpc.io
 - **Enterprise**: sales@quantumhpc.io
+
+---
+
+## CI/CD Pipeline
+
+QuantumHPC uses GitHub Actions for continuous integration and deployment.
+
+### Pipeline Features
+
+| Feature | Description |
+|---------|-------------|
+| **Cross-platform testing** | Linux, macOS, Windows |
+| **Coverage enforcement** | 95% parser, 80% overall |
+| **Fuzzing** | Quick fuzz tests on PRs |
+| **Linting** | golangci-lint integration |
+| **Python SDK tests** | Python 3.9-3.12 matrix |
+
+### Coverage Thresholds
+
+| Package | Threshold | Enforcement |
+|---------|-----------|-------------|
+| `pkg/parser` | 95% | Blocking |
+| Overall | 80% | Warning |
+
+### Running Tests Locally
+
+```bash
+# Run all tests
+make test
+
+# Run tests with coverage
+make test-coverage
+
+# Enforce coverage thresholds
+make coverage-enforce
+
+# Generate HTML coverage report
+make coverage-html
+```
+
+### PR Requirements
+
+All pull requests must:
+- Pass all tests on Linux, macOS, and Windows
+- Meet parser coverage threshold (95%)
+- Pass golangci-lint checks
 
 ---
 
