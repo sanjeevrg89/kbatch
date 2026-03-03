@@ -9,16 +9,16 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 5 of 9 (Python SDK)
-Status: Phase complete
-Last activity: 2026-03-03 - Completed Phase 5 (Python SDK)
+Phase: 6 of 9 (Testing Infrastructure)
+Status: In progress
+Last activity: 2026-03-03 - Completed 06-01-PLAN.md
 
-Progress: [██████████████████████████████████████] 100% (18/18 plans)
+Progress: [██████████████████████████████████████░] 95% (19/20 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 18
+- Total plans completed: 19
 - Average duration: 3 min
 - Total execution time: 0.9 hours
 
@@ -31,9 +31,10 @@ Progress: [███████████████████████
 | 03-new-scheduler-support | 1 | 12min | 12min |
 | 04-cli-tool | 1 | 15min | 15min |
 | 05-python-sdk | 3 | 13min | 4min |
+| 06-testing-infrastructure | 1 | 5min | 5min |
 
 **Recent Trend:**
-- Last 5 plans: 15min, 5min, 4min, 4min, 4min
+- Last 5 plans: 5min, 4min, 4min, 4min, 4min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -104,6 +105,9 @@ Recent decisions affecting current work:
 | 05-03 | Build all platform binaries in single workflow run | Simpler workflow, all binaries available for each wheel |
 | 05-03 | Skip musllinux wheels (CIBW_SKIP) | HPC systems use glibc, not Alpine's musl |
 | 05-03 | PyPI publishing via OIDC trusted publishing | No API tokens needed, more secure |
+| 06-01 | Coverage enforcement targets pkg/parser at 95% threshold | Focuses on primary parser package |
+| 06-01 | Overall project coverage check is non-blocking | Many packages out of scope for testing phase |
+| 06-01 | Table-driven tests use stretchr/testify | Cleaner assertions than standard testing package |
 
 ### Pending Todos
 
@@ -119,6 +123,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-03 11:15 UTC
-Stopped at: Completed Phase 5 (Python SDK) - verified, ready for Phase 6
+Last session: 2026-03-03 12:20 UTC
+Stopped at: Completed 06-01-PLAN.md (Parser Unit Tests)
 Resume file: None
