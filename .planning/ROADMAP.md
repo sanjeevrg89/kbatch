@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Core Architecture** - Establish clean architecture with interfaces, IR types, and Slurm extraction ✓
 - [x] **Phase 2: Existing Scheduler Validation** - Validate PBS, LSF, Grid Engine parsers for standalone use ✓
 - [x] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers ✓
-- [ ] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands
+- [x] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands ✓
 - [ ] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper
 - [ ] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD
 - [ ] **Phase 7: Sky Pilot Integration** - Integrate Sky Pilot for multi-cloud job deployment
@@ -85,14 +85,10 @@ Plans:
   2. User can run `hpcparser validate <script>` to check syntax without translation
   3. User can run `hpcparser detect <script>` to identify the scheduler type
   4. Verbose mode shows directive-by-directive breakdown of parsing
-**Plans**: TBD
+**Plans**: 1 plan
 
 Plans:
-- [ ] 04-01: Build CLI scaffold with cobra
-- [ ] 04-02: Implement parse command
-- [ ] 04-03: Implement validate command
-- [ ] 04-04: Implement detect command
-- [ ] 04-05: Add JSON/YAML output and verbose mode
+- [x] 04-01-PLAN.md — Build hpcparser CLI with parse, validate, detect commands ✓
 
 ### Phase 5: Python SDK
 **Goal**: Python developers can use the parser via a native-feeling Python package
@@ -198,7 +194,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 1. Core Architecture | 6/6 | Complete | 2026-02-26 |
 | 2. Existing Scheduler Validation | 4/4 | Complete | 2026-02-27 |
 | 3. New Scheduler Support | 3/3 | Complete | 2026-02-28 |
-| 4. CLI Tool | 0/TBD | Not started | - |
+| 4. CLI Tool | 1/1 | Complete | 2026-03-03 |
 | 5. Python SDK | 0/TBD | Not started | - |
 | 6. Testing Infrastructure | 0/TBD | Not started | - |
 | 7. Sky Pilot Integration | 0/TBD | Not started | - |

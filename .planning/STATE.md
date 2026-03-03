@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Parse any HPC job script, anywhere, with perfect accuracy and extensibility.
-**Current focus:** Phase 3 - New Scheduler Support
+**Current focus:** Phase 4 - CLI Tool
 
 ## Current Position
 
-Phase: 3 of 6 (New Scheduler Support)
-Plan: 3 of 3 in current phase
+Phase: 4 of 9 (CLI Tool)
+Plan: 1 of 1 in current phase
 Status: Phase complete
-Last activity: 2026-02-28 - Completed 03-03-PLAN.md (Auto-Detection Extension)
+Last activity: 2026-03-03 - Completed 04-01-PLAN.md (hpcparser CLI)
 
 Progress: [████████████████████████████████████] 100%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11
+- Total plans completed: 12
 - Average duration: 3 min
-- Total execution time: 0.5 hours
+- Total execution time: 0.6 hours
 
 **By Phase:**
 
@@ -30,9 +30,10 @@ Progress: [███████████████████████
 | 01-core-architecture | 6 | 17min | 3min |
 | 02-existing-scheduler-validation | 4 | 15min | 4min |
 | 03-new-scheduler-support | 1 | 12min | 12min |
+| 04-cli-tool | 1 | 15min | 15min |
 
 **Recent Trend:**
-- Last 5 plans: 2min, 2min, 3min, 6min, 12min
+- Last 5 plans: 2min, 2min, 3min, 6min, 15min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -89,6 +90,12 @@ Recent decisions affecting current work:
 | 03-03 | Central registration file in schedulers package (not parser package) | Logical grouping with parser implementations |
 | 03-03 | NewDefaultRegistry() creates pre-populated registry for convenience | One-line setup for all 6 parsers |
 | 03-03 | RegisterAll() allows adding to existing registry | Flexibility for custom parser combinations |
+| 04-01 | Binary name: hpcparser (no hyphen) | Consistent with common Go CLI naming (kubectl, terragrunt) |
+| 04-01 | JSON default output, YAML via --format flag | JSON is machine-friendly default, YAML for humans |
+| 04-01 | Input from file argument or stdin (no --file flag) | Unix convention, enables piping |
+| 04-01 | Verbose output to stderr (not stdout) | Keeps stdout clean for piping to jq/yq |
+| 04-01 | Three subcommands: parse, validate, detect | Separates concerns for different use cases |
+| 04-01 | Exit codes: 0=success, 1=error, 2=usage | Standard Unix conventions |
 
 ### Pending Todos
 
@@ -104,6 +111,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-02-28 12:05 UTC
-Stopped at: Completed 03-03-PLAN.md (Auto-Detection Extension)
+Last session: 2026-03-03 01:28 UTC
+Stopped at: Completed 04-01-PLAN.md (hpcparser CLI)
 Resume file: None
