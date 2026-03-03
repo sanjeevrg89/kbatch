@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 5 of 9 (Python SDK)
-Plan: 1 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-03-03 - Completed 05-01-PLAN.md (Python SDK foundation)
+Last activity: 2026-03-03 - Completed 05-03-PLAN.md (Wheel building and documentation)
 
-Progress: [████████████████████████████████████░░░] 82% (14/17 plans)
+Progress: [█████████████████████████████████████░] 88% (15/17 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
+- Total plans completed: 15
 - Average duration: 3 min
-- Total execution time: 0.65 hours
+- Total execution time: 0.72 hours
 
 **By Phase:**
 
@@ -31,10 +31,10 @@ Progress: [███████████████████████
 | 02-existing-scheduler-validation | 4 | 15min | 4min |
 | 03-new-scheduler-support | 1 | 12min | 12min |
 | 04-cli-tool | 1 | 15min | 15min |
-| 05-python-sdk | 1 | 5min | 5min |
+| 05-python-sdk | 3 | 12min | 4min |
 
 **Recent Trend:**
-- Last 5 plans: 3min, 6min, 15min, 5min
+- Last 5 plans: 6min, 15min, 5min, 5min, 2min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -102,6 +102,9 @@ Recent decisions affecting current work:
 | 05-01 | populate_by_name=True in model_config | Allows both naming conventions |
 | 05-01 | extra="ignore" in model_config | Handles unknown fields from Go JSON |
 | 05-01 | Walltime as nanoseconds (Go time.Duration) | walltime_timedelta property for conversion |
+| 05-03 | Build all platform binaries in single workflow run | Simpler workflow, all binaries available for each wheel |
+| 05-03 | Skip musllinux wheels (CIBW_SKIP) | HPC systems use glibc, not Alpine's musl |
+| 05-03 | PyPI publishing via OIDC trusted publishing | No API tokens needed, more secure |
 
 ### Pending Todos
 
@@ -117,6 +120,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-03 10:25 UTC
-Stopped at: Completed 05-01-PLAN.md (Python SDK foundation)
+Last session: 2026-03-03 10:48 UTC
+Stopped at: Completed 05-03-PLAN.md (Wheel building and documentation)
 Resume file: None
