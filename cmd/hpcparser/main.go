@@ -37,6 +37,9 @@ func main() {
 	// Initialize registry with all 6 parsers
 	registry = schedulers.NewDefaultRegistry()
 
+	// Add subcommands
+	rootCmd.AddCommand(parseCmd)
+
 	// Execute root command
 	if err := rootCmd.Execute(); err != nil {
 		// Errors already printed by Cobra
