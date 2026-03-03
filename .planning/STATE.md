@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Parse any HPC job script, anywhere, with perfect accuracy and extensibility.
-**Current focus:** Phase 4 - CLI Tool
+**Current focus:** Phase 5 - Python SDK
 
 ## Current Position
 
-Phase: 4 of 9 (CLI Tool)
-Plan: 1 of 1 in current phase
-Status: Phase complete
-Last activity: 2026-03-03 - Completed 04-01-PLAN.md (hpcparser CLI)
+Phase: 5 of 9 (Python SDK)
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-03-03 - Completed 05-01-PLAN.md (Python SDK foundation)
 
-Progress: [████████████████████████████████████] 100%
+Progress: [████████████████████████████████████░░░] 82% (14/17 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12
+- Total plans completed: 13
 - Average duration: 3 min
-- Total execution time: 0.6 hours
+- Total execution time: 0.65 hours
 
 **By Phase:**
 
@@ -31,9 +31,10 @@ Progress: [███████████████████████
 | 02-existing-scheduler-validation | 4 | 15min | 4min |
 | 03-new-scheduler-support | 1 | 12min | 12min |
 | 04-cli-tool | 1 | 15min | 15min |
+| 05-python-sdk | 1 | 5min | 5min |
 
 **Recent Trend:**
-- Last 5 plans: 2min, 2min, 3min, 6min, 15min
+- Last 5 plans: 3min, 6min, 15min, 5min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -96,6 +97,11 @@ Recent decisions affecting current work:
 | 04-01 | Verbose output to stderr (not stdout) | Keeps stdout clean for piping to jq/yq |
 | 04-01 | Three subcommands: parse, validate, detect | Separates concerns for different use cases |
 | 04-01 | Exit codes: 0=success, 1=error, 2=usage | Standard Unix conventions |
+| 05-01 | Pydantic V2 for Python models | 5-20x faster than V1 |
+| 05-01 | Field aliases map Go camelCase to Python snake_case | Seamless Go JSON deserialization |
+| 05-01 | populate_by_name=True in model_config | Allows both naming conventions |
+| 05-01 | extra="ignore" in model_config | Handles unknown fields from Go JSON |
+| 05-01 | Walltime as nanoseconds (Go time.Duration) | walltime_timedelta property for conversion |
 
 ### Pending Todos
 
@@ -111,6 +117,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-03 01:28 UTC
-Stopped at: Completed 04-01-PLAN.md (hpcparser CLI)
+Last session: 2026-03-03 10:25 UTC
+Stopped at: Completed 05-01-PLAN.md (Python SDK foundation)
 Resume file: None
