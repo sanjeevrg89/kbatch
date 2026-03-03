@@ -1,0 +1,19 @@
+# HTCondor submit file with email notifications
+# Configures email alerts for job events
+
+universe = vanilla
+executable = /home/user/important_job
+arguments = --input critical_data.txt
+
+output = notification-test.$(Cluster).$(Process).out
+error = notification-test.$(Cluster).$(Process).err
+log = notification-test.$(Cluster).log
+
+request_cpus = 2
+request_memory = 8 GB
+
+# Email notification settings
+notification = Always
+notify_user = researcher@university.edu
+
+queue 1

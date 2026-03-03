@@ -1,0 +1,19 @@
+# HTCondor GPU job submit file
+# Requests GPU resources for deep learning
+
+universe = vanilla
+executable = /home/user/train_model.py
+arguments = --config config.yaml --gpus 2
+
+output = gpu-training.$(Cluster).$(Process).out
+error = gpu-training.$(Cluster).$(Process).err
+log = gpu-training.$(Cluster).log
+
+request_cpus = 8
+request_memory = 32 GB
+request_gpus = 2
+requirements = (CUDACapability >= 8.0)
+
++GPUJob = true
+
+queue 1
