@@ -1,0 +1,26 @@
+# HTCondor submit file with resource requirements
+# Uses ClassAd expressions for complex scheduling
+
+universe = vanilla
+executable = /home/user/specialized_job
+arguments = --mode high_performance
+
+output = requirements-test.$(Cluster).$(Process).out
+error = requirements-test.$(Cluster).$(Process).err
+log = requirements-test.$(Cluster).log
+
+request_cpus = 16
+request_memory = 128 GB
+request_disk = 500 GB
+
+# Complex requirements expression
+requirements = (HAS_AVX2 == True) && \
+               (Memory >= 128*1024) && \
+               (Cpus >= 16) && \
+               (Machine == "compute-node-*.example.com")
+
+# Custom attributes
++WantFlocking = true
++WantGlidein = true
+
+queue 1

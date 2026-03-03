@@ -1,0 +1,16 @@
+# HTCondor submit file with custom output paths
+# Demonstrates output redirection to specific locations
+
+universe = vanilla
+executable = /home/user/generate_data.py
+arguments = --output /scratch/user/results/data.csv
+
+output = /scratch/user/results/job.$(Cluster).$(Process).out
+error = /scratch/user/results/job.$(Cluster).$(Process).err
+log = /scratch/user/results/job.$(Cluster).log
+
+request_cpus = 2
+request_memory = 8 GB
+request_disk = 50 GB
+
+queue 1
