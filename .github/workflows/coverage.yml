@@ -1,0 +1,121 @@
+# Coverage Reporting Workflow
+# Generates and reports coverage metrics
+# Phase 6 Testing Infrastructure - Plan 06-04
+
+name: Coverage Report
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_run:
+    workflows: ["CI"]
+    types:
+      - completed
+
+jobs:
+  report:
+    name: Generate Coverage Report
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: true
+
+      - name: Install bc for calculations
+        run: sudo apt-get install -y bc
+
+      - name: Run coverage for all packages
+        run: |
+          echo "=== Generating Coverage Report ==="
+
+          # Generate parser coverage
+          echo "Parser coverage:"
+          go test -coverprofile=coverage_parser.out ./pkg/parser/...
+          go tool cover -func=coverage_parser.out
+
+          # Generate overall coverage
+          echo ""
+          echo "Overall coverage:"
+          go test -coverprofile=coverage.out ./pkg/...
+          go tool cover -func=coverage.out
+
+          # Extract coverage percentages
+          parser_pct=$(go tool cover -func=coverage_parser.out | grep "total:" | awk '{print $3}' | sed 's/%//')
+          total_pct=$(go tool cover -func=coverage.out | grep "total:" | awk '{print $3}' | sed 's/%//')
+
+          echo ""
+          echo "=== Coverage Summary ==="
+          echo "Parser coverage: ${parser_pct}%"
+          echo "Overall coverage: ${total_pct}%"
+
+          # Save for badge/summary
+          echo "PARSER_COVERAGE=${parser_pct}" >> $GITHUB_ENV
+          echo "TOTAL_COVERAGE=${total_pct}" >> $GITHUB_ENV
+
+      - name: Generate HTML coverage report
+        run: |
+          go tool cover -html=coverage.out -o coverage.html
+          echo "HTML coverage report generated: coverage.html"
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          files: ./coverage.out,./coverage_parser.out
+          flags: unittests
+          name: quantumhpc-coverage
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+      - name: Create coverage summary
+        run: |
+          echo "## Coverage Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Package | Coverage | Threshold | Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|----------|-----------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Parser | ${PARSER_COVERAGE}% | 95% | $([ "$(echo "${PARSER_COVERAGE} >= 95" | bc -l)" = "1" ] && echo "PASS" || echo "FAIL") |" >> $GITHUB_STEP_SUMMARY
+          echo "| Overall | ${TOTAL_COVERAGE}% | 80% | $([ "$(echo "${TOTAL_COVERAGE} >= 80" | bc -l)" = "1" ] && echo "PASS" || echo "WARN") |" >> $GITHUB_STEP_SUMMARY
+
+  # PR comment with coverage (only on PRs)
+  pr-comment:
+    name: PR Coverage Comment
+    runs-on: ubuntu-latest
+    needs: [report]
+    if: github.event_name == 'pull_request'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+          cache: true
+
+      - name: Get coverage metrics
+        id: coverage
+        run: |
+          go test -coverprofile=coverage.out ./pkg/...
+          total=$(go tool cover -func=coverage.out | grep "total:" | awk '{print $3}')
+          echo "coverage=$total" >> $GITHUB_OUTPUT
+
+      - name: Comment PR with coverage
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const coverage = '${{ steps.coverage.outputs.coverage }}';
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: `## Coverage Report\n\n**Total Coverage:** ${coverage}\n\n- Parser threshold: 95%\n- Overall threshold: 80%\n\nView detailed coverage report in the [Actions log](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}).`
+            })
