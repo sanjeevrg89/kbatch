@@ -11,14 +11,14 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 Phase: 6 of 9 (Testing Infrastructure)
 Status: In progress
-Last activity: 2026-03-03 - Completed 06-02-PLAN.md
+Last activity: 2026-03-03 - Completed 06-04-PLAN.md
 
-Progress: [███████████████████████████████████████] 100% (20/20 plans)
+Progress: [███████████████████████████████████████] 100% (21/21 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 20
+- Total plans completed: 21
 - Average duration: 3 min
 - Total execution time: 0.9 hours
 
@@ -31,7 +31,7 @@ Progress: [███████████████████████
 | 03-new-scheduler-support | 1 | 12min | 12min |
 | 04-cli-tool | 1 | 15min | 15min |
 | 05-python-sdk | 3 | 13min | 4min |
-| 06-testing-infrastructure | 2 | 7min | 4min |
+| 06-testing-infrastructure | 4 | 15min | 4min |
 
 **Recent Trend:**
 - Last 5 plans: 5min, 4min, 4min, 4min, 2min
@@ -111,6 +111,9 @@ Recent decisions affecting current work:
 | 06-02 | 10 fixtures per scheduler with descriptive naming | Comprehensive coverage without redundancy |
 | 06-02 | HTCondor uses .sub extension, others use .sh | HTCondor submit files are config files, not scripts |
 | 06-02 | Edge case fixtures (010-edge-empty) for each scheduler | Tests parser resilience to missing directives |
+| 06-04 | CI triggers on all branches (not just main) | Early issue detection during feature development |
+| 06-04 | Coverage gate blocks PRs below 95% parser threshold | Enforces code quality on critical parser code |
+| 06-04 | Quick fuzz tests (30s per target) on PRs | Keeps CI fast while ensuring parser robustness |
 
 ### Pending Todos
 
@@ -126,6 +129,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-03 21:15 UTC
-Stopped at: Completed 06-02-PLAN.md (Test Fixture Library)
+Last session: 2026-03-03 16:24 UTC
+Stopped at: Completed 06-04-PLAN.md (CI/CD Pipeline)
 Resume file: None
