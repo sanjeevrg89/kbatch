@@ -48,13 +48,21 @@ from .errors import (
     SubprocessError,
 )
 
-# Functions (will be implemented in next plan)
-# from ._sync import parse, detect, validate
-# from ._async import parse_async, detect_async, validate_async
-
+# Sync functions
+from ._sync import parse, detect, validate
+# Async functions
+from ._async import parse_async, detect_async, validate_async
 __all__ = [
     # Version
     "__version__",
+    # Sync functions
+    "parse",
+    "detect",
+    "validate",
+    # Async functions
+    "parse_async",
+    "detect_async",
+    "validate_async",
     # Models
     "JobSpec",
     "Directive",
@@ -69,11 +77,4 @@ __all__ = [
     "BinaryNotFoundError",
     "TimeoutError",
     "SubprocessError",
-    # Functions (added in next plan)
-    # "parse",
-    # "detect",
-    # "validate",
-    # "parse_async",
-    # "detect_async",
-    # "validate_async",
 ]

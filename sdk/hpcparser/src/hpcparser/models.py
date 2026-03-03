@@ -13,7 +13,7 @@ Reference:
 from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Directive(BaseModel):
@@ -22,14 +22,14 @@ class Directive(BaseModel):
     Matches Go: ir.Directive in directive.go
 
     Attributes:
-        line: Line number in source file (1-based)
+        line: Line number in source file (0 for defaults, 1-based for explicit)
         key: Directive name (e.g., 'nodes', 'time')
         value: Parsed value from directive
         raw: Original text from source
         explicit: True if explicitly parsed, False if default
     """
 
-    line: int = Field(ge=1, description="Line number in source file (1-based)")
+    line: int = Field(ge=0, description="Line number in source file (0 for defaults, 1-based for explicit)")
     key: str = Field(description="Directive name (e.g., 'nodes', 'time')")
     value: str = Field(description="Parsed value from directive")
     raw: str = Field(description="Original text from source")
@@ -132,10 +132,18 @@ class JobSpec(BaseModel):
     queue: str = Field(default="", description="Queue/partition name")
     account: str = Field(default="", description="Account to charge")
     qos: str = Field(default="", description="Quality of Service level")
-    dependencies: List[str] = Field(
-        default_factory=list,
+    dependencies: Optional[List[str]] = Field(
+        default=None,
         description="Job IDs that must complete first",
     )
+
+    @field_validator("dependencies", mode="before")
+    @classmethod
+    def _validate_dependencies(cls, v):
+        """Handle null from Go JSON by converting to empty list."""
+        if v is None:
+            return []
+        return v
 
     # Notifications
     mail_type: str = Field(
