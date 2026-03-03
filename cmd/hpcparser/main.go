@@ -39,6 +39,8 @@ func main() {
 
 	// Add subcommands
 	rootCmd.AddCommand(parseCmd)
+	rootCmd.AddCommand(validateCmd)
+	rootCmd.AddCommand(detectCmd)
 
 	// Execute root command
 	if err := rootCmd.Execute(); err != nil {
