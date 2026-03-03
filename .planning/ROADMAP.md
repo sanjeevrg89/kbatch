@@ -16,7 +16,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 2: Existing Scheduler Validation** - Validate PBS, LSF, Grid Engine parsers for standalone use ✓
 - [x] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers ✓
 - [x] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands ✓
-- [ ] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper
+- [x] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper ✓
 - [ ] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD
 - [ ] **Phase 7: Sky Pilot Integration** - Integrate Sky Pilot for multi-cloud job deployment
 - [ ] **Phase 8: Cloud Provider Support** - Add support for all major clouds, GPU clouds, and on-prem
@@ -99,14 +99,12 @@ Plans:
   2. `hpcparser.parse(script)` returns a Python object matching the Go JobSpec
   3. Async parsing is available via `hpcparser.parse_async(script)`
   4. Package is published to PyPI for public installation
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 05-01: Create Python package structure
-- [ ] 05-02: Implement subprocess wrapper for Go binary
-- [ ] 05-03: Define Python types matching Go IR
-- [ ] 05-04: Add async parsing support
-- [ ] 05-05: Package and publish to PyPI
+- [x] 05-01-PLAN.md — Create Python package structure with Pydantic models ✓
+- [x] 05-02-PLAN.md — Implement subprocess wrapper for Go binary ✓
+- [x] 05-03-PLAN.md — GitHub Actions wheel building + README ✓
 
 ### Phase 6: Testing Infrastructure
 **Goal**: Production-ready testing with comprehensive coverage, fuzzing, and CI/CD
@@ -195,7 +193,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 2. Existing Scheduler Validation | 4/4 | Complete | 2026-02-27 |
 | 3. New Scheduler Support | 3/3 | Complete | 2026-02-28 |
 | 4. CLI Tool | 1/1 | Complete | 2026-03-03 |
-| 5. Python SDK | 0/TBD | Not started | - |
+| 5. Python SDK | 3/3 | Complete | 2026-03-03 |
 | 6. Testing Infrastructure | 0/TBD | Not started | - |
 | 7. Sky Pilot Integration | 0/TBD | Not started | - |
 | 8. Cloud Provider Support | 0/TBD | Not started | - |
