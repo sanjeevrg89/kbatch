@@ -1,6 +1,6 @@
 # Phase 5: Python SDK - Research
 
-**Researched:** 2026-03-02
+**Researched:** 2026-03-03
 **Domain:** Python SDK wrapping Go binary, subprocess communication, PyPI packaging
 **Confidence:** HIGH
 
@@ -8,9 +8,9 @@
 
 This phase creates a Python SDK (`hpcparser` package) that wraps the Go `hpcparser` CLI binary, providing a native-feeling Python API for parsing, detecting, and validating HPC job scripts. The SDK will bundle platform-specific Go binaries in the Python wheel for seamless installation via `pip install hpcparser`.
 
-The approach uses **subprocess communication with JSON serialization** - Python calls the bundled Go binary via `asyncio.create_subprocess_exec()`, passing input via stdin and receiving JSON output via stdout. This is the recommended pattern for Go-Python interop in 2025 when complex types are involved.
+The approach uses **subprocess communication with JSON serialization** - Python calls the bundled Go binary via `asyncio.create_subprocess_exec()`, passing input via stdin and receiving JSON output via stdout. This is the recommended pattern for Go-Python interop when complex types are involved.
 
-**Primary recommendation:** Bundle Go binaries in platform-specific wheels using `cibuildwheel`, use Pydantic V2 models to match Go IR types exactly, and expose `parse()`, `detect()`, `validate()` functions plus async variants.
+**Primary recommendation:** Bundle Go binaries in platform-specific wheels, use Pydantic V2 models with `model_validate()` to match Go IR types exactly, and expose `parse()`, `detect()`, `validate()` functions plus async variants.
 
 ## Standard Stack
 
@@ -19,14 +19,15 @@ The established libraries/tools for this domain:
 ### Core
 | Library | Version | Purpose | Why Standard |
 |---------|---------|---------|--------------|
-| Pydantic | v2.x | Data models with validation | Industry standard for SDK models; matches Go IR types with validation |
+| Pydantic | v2.x | Data models with validation | Industry standard for SDK models; V2 is 5-20x faster than V1; matches Go IR types with validation |
 | asyncio | stdlib | Async subprocess execution | Native Python async; no dependencies |
 | subprocess | stdlib | Sync subprocess execution | Native Python; mature and well-documented |
+| importlib.resources | stdlib (3.9+) | Binary location in wheels | Works with ZIP/wheel files; replaces pkg_resources |
 
 ### Build/Packaging
 | Library | Version | Purpose | When to Use |
 |---------|---------|---------|-------------|
-| setuptools | >=61.0 | Build backend | Standard; already used in existing quantumhpc SDK |
+| setuptools | >=61.0 | Build backend | Standard PEP 517 backend; pyproject.toml native |
 | cibuildwheel | latest | Cross-platform wheel building | Builds wheels for Linux/macOS/Windows with bundled binaries |
 | build | latest | PEP 517 build frontend | Modern replacement for `python setup.py build` |
 
@@ -43,7 +44,8 @@ The established libraries/tools for this domain:
 | subprocess + JSON | cgo + ctypes | cgo requires C toolchain; JSON is simpler, cross-platform, debuggable |
 | subprocess + JSON | gopy native bindings | gopy has maintenance concerns; subprocess is more portable |
 | subprocess + JSON | gRPC/HTTP service | Overkill for single-binary distribution; adds deployment complexity |
-| Pydantic | dataclasses | Pydantic provides validation, serialization, IDE support; CONTEXT.md specifies Pydantic |
+| Pydantic V2 | dataclasses | Pydantic provides validation, serialization, IDE support; CONTEXT.md specifies Pydantic |
+| Pydantic V2 | Pydantic V1 | V2 is 5-20x faster; `model_validate()` replaces `parse_obj()` |
 
 **Installation:**
 ```bash
@@ -78,18 +80,17 @@ sdk/
 │   │   ├── test_validate.py
 │   │   └── test_async.py
 │   ├── pyproject.toml
-│   ├── MANIFEST.in              # Include binaries in wheel
 │   └── README.md
 ├── cmd/hpcparser/               # Existing Go CLI (Phase 4)
 └── pkg/hpcparser/               # Existing Go parser library
 ```
 
-### Pattern 1: Binary Bundling and Location
+### Pattern 1: Binary Bundling and Location (importlib.resources)
 **What:** Include compiled Go binaries in the wheel, locate at runtime
 **When to use:** Always - this is the distribution strategy
 **Example:**
 ```python
-# Source: Based on 2025 best practices for bundling binaries
+# Source: Python stdlib importlib.resources (3.9+)
 # src/hpcparser/_binary.py
 import sys
 import platform
@@ -118,11 +119,12 @@ def get_binary_path() -> Path:
     else:
         raise RuntimeError(f"Unsupported platform: {system}/{machine}")
 
-    # Use importlib.resources for Python 3.9+ compatibility
+    # Use modern importlib.resources.files() API (Python 3.9+)
     try:
-        # Package resources path
-        bin_dir = Path(resources.files("hpcparser")) / "bin"
-        binary_path = bin_dir / binary_name
+        bin_path = resources.files("hpcparser.bin") / binary_name
+        # as_file() extracts from wheel/zip if needed
+        with resources.as_file(bin_path) as extracted_path:
+            return extracted_path
     except (TypeError, AttributeError):
         # Fallback for development/editable installs
         binary_path = Path(__file__).parent / "bin" / binary_name
@@ -138,18 +140,17 @@ def get_binary_path() -> Path:
 **When to use:** All sync API functions (parse, detect, validate)
 **Example:**
 ```python
-# Source: Python subprocess best practices 2025
+# Source: Python subprocess best practices 2026
 # src/hpcparser/_sync.py
 import subprocess
 import json
 from typing import Optional, List
-from pathlib import Path
 
 from ._binary import get_binary_path
 from .models import JobSpec, DetectionResult, ValidationResult
 from .errors import ParseError, DetectionError, ValidationError
 
-def _run_binary(args: List[str], input_data: str) -> dict:
+def _run_binary(args: List[str], input_data: str, timeout: int = 30) -> dict:
     """Execute hpcparser binary with JSON I/O."""
     binary_path = get_binary_path()
 
@@ -158,7 +159,8 @@ def _run_binary(args: List[str], input_data: str) -> dict:
         input=input_data,
         capture_output=True,
         text=True,
-        timeout=30,  # Prevent hanging
+        encoding='utf-8',
+        timeout=timeout,
     )
 
     if result.returncode != 0:
@@ -197,7 +199,7 @@ def parse(
         args.append("--strict")
 
     data = _run_binary(args, script)
-    return JobSpec.model_validate(data)
+    return JobSpec.model_validate(data)  # Pydantic V2 API
 
 def detect(script: str) -> DetectionResult:
     """Detect the scheduler type of a job script.
@@ -216,12 +218,14 @@ def validate(
     script: str,
     *,
     scheduler: Optional[str] = None,
+    strict: bool = False,
 ) -> ValidationResult:
     """Validate a job script.
 
     Args:
         script: The job script content
         scheduler: Optional scheduler hint
+        strict: Enable strict validation
 
     Returns:
         ValidationResult with valid flag and any errors
@@ -229,6 +233,8 @@ def validate(
     args = ["validate", "--format", "json"]
     if scheduler:
         args.extend(["--scheduler", scheduler])
+    if strict:
+        args.append("--strict")
 
     data = _run_binary(args, script)
     return ValidationResult.model_validate(data)
@@ -239,7 +245,7 @@ def validate(
 **When to use:** All async API functions (parse_async, detect_async, validate_async)
 **Example:**
 ```python
-# Source: asyncio subprocess best practices 2025
+# Source: asyncio subprocess best practices 2026
 # src/hpcparser/_async.py
 import asyncio
 import json
@@ -249,7 +255,7 @@ from ._binary import get_binary_path
 from .models import JobSpec, DetectionResult, ValidationResult
 from .errors import ParseError
 
-async def _run_binary_async(args: List[str], input_data: str) -> dict:
+async def _run_binary_async(args: List[str], input_data: str, timeout: int = 30) -> dict:
     """Execute hpcparser binary asynchronously with JSON I/O."""
     binary_path = get_binary_path()
 
@@ -261,14 +267,21 @@ async def _run_binary_async(args: List[str], input_data: str) -> dict:
         stderr=asyncio.subprocess.PIPE,
     )
 
-    stdout, stderr = await process.communicate(input_data.encode())
+    try:
+        stdout, stderr = await asyncio.wait_for(
+            process.communicate(input_data.encode('utf-8')),
+            timeout=timeout
+        )
+    except asyncio.TimeoutError:
+        process.kill()
+        raise ParseError(f"Binary execution timed out after {timeout}s")
 
     if process.returncode != 0:
-        error_msg = stderr.decode().strip() or "Unknown error"
+        error_msg = stderr.decode('utf-8').strip() or "Unknown error"
         raise ParseError(error_msg)
 
     try:
-        return json.loads(stdout.decode())
+        return json.loads(stdout.decode('utf-8'))
     except json.JSONDecodeError as e:
         raise ParseError(f"Invalid JSON output: {e}")
 
@@ -298,29 +311,35 @@ async def validate_async(
     script: str,
     *,
     scheduler: Optional[str] = None,
+    strict: bool = False,
 ) -> ValidationResult:
     """Async validate a job script."""
     args = ["validate", "--format", "json"]
     if scheduler:
         args.extend(["--scheduler", scheduler])
+    if strict:
+        args.append("--strict")
 
     data = await _run_binary_async(args, script)
     return ValidationResult.model_validate(data)
 ```
 
-### Pattern 4: Pydantic Models Matching Go IR
-**What:** Pydantic V2 models that exactly match Go IR types
+### Pattern 4: Pydantic V2 Models Matching Go IR
+**What:** Pydantic V2 models that exactly match Go IR types (verified against types.go, directive.go, detection.go)
 **When to use:** All data structures returned by the SDK
 **Example:**
 ```python
-# Source: Based on pkg/hpcparser/ir/types.go, directive.go
+# Source: pkg/hpcparser/ir/types.go, directive.go, parser/detection.go
 # src/hpcparser/models.py
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 from datetime import timedelta
 
 class Directive(BaseModel):
-    """Source provenance for a parsed job directive."""
+    """Source provenance for a parsed job directive.
+
+    Matches Go: ir.Directive in directive.go
+    """
 
     line: int = Field(description="Line number in source file (1-based)")
     key: str = Field(description="Directive name (e.g., 'nodes', 'time')")
@@ -332,17 +351,19 @@ class Directive(BaseModel):
     )
 
 class JobSpec(BaseModel):
-    """Scheduler-agnostic job specification matching Go IR."""
+    """Scheduler-agnostic job specification matching Go IR.
 
-    # Resources (embedded flat in Go, flattened here too)
+    Matches Go: ir.JobSpec in types.go with embedded Resources.
+    """
+
+    # Resources (from embedded Resources struct in Go)
     node_count: int = Field(default=0, alias="nodeCount", ge=0)
     cpu_count: int = Field(default=0, alias="cpuCount", ge=0)
     gpu_count: int = Field(default=0, alias="gpuCount", ge=0)
     memory: str = Field(default="", description="Memory request (e.g., '4G')")
-    walltime: float = Field(
+    walltime: int = Field(
         default=0,
-        alias="walltime",
-        description="Walltime in nanoseconds (Go Duration)",
+        description="Walltime in nanoseconds (Go time.Duration)",
     )
 
     # Job identity
@@ -392,7 +413,7 @@ class JobSpec(BaseModel):
 
     model_config = {
         "populate_by_name": True,  # Allow both field names and aliases
-        "extra": "ignore",  # Ignore unknown fields from Go JSON
+        "extra": "ignore",         # Ignore unknown fields from Go JSON
     }
 
     @property
@@ -401,7 +422,10 @@ class JobSpec(BaseModel):
         return timedelta(microseconds=self.walltime / 1000)
 
 class DetectionResult(BaseModel):
-    """Scheduler detection result."""
+    """Scheduler detection result.
+
+    Matches Go: parser.DetectionResult in detection.go
+    """
 
     scheduler: str = Field(description="Detected scheduler name")
     confidence: float = Field(ge=0.0, le=1.0, description="Detection confidence")
@@ -411,7 +435,10 @@ class DetectionResult(BaseModel):
     )
 
 class ValidationErrorDetail(BaseModel):
-    """Single validation error from Go ValidationError."""
+    """Single validation error.
+
+    Matches Go: hpcerrors.ValidationError in errors.go
+    """
 
     line: int = Field(ge=0, description="Line number (0 if unknown)")
     field: str = Field(description="Field that failed validation")
@@ -433,7 +460,7 @@ class ValidationResult(BaseModel):
 **When to use:** All error conditions from SDK functions
 **Example:**
 ```python
-# Source: Based on pkg/hpcparser/errors/errors.go
+# Source: pkg/hpcparser/errors/errors.go
 # src/hpcparser/errors.py
 from typing import Optional, List
 
@@ -441,7 +468,10 @@ class HPCParserError(Exception):
     """Base exception for all hpcparser errors."""
 
 class ParseError(HPCParserError):
-    """Error during parsing."""
+    """Error during parsing.
+
+    Matches Go: hpcerrors.ParseError
+    """
 
     def __init__(
         self,
@@ -467,14 +497,20 @@ class ParseError(HPCParserError):
         return self.args[0]
 
 class DetectionError(HPCParserError):
-    """Error during scheduler detection."""
+    """Error during scheduler detection.
+
+    Matches Go: parser.DetectionError (when confidence < 0.3)
+    """
 
     def __init__(self, message: str, *, confidence: float = 0.0):
         self.confidence = confidence
         super().__init__(message)
 
 class ValidationError(HPCParserError):
-    """Validation failed."""
+    """Validation failed.
+
+    Matches Go: hpcerrors.ErrorList with validation errors
+    """
 
     def __init__(self, errors: List["ValidationErrorDetail"]):
         self.errors = errors
@@ -483,6 +519,9 @@ class ValidationError(HPCParserError):
 
 class BinaryNotFoundError(HPCParserError):
     """Bundled binary not found for current platform."""
+
+class TimeoutError(HPCParserError):
+    """Binary execution timed out."""
 ```
 
 ### Pattern 6: Public API Surface
@@ -530,6 +569,7 @@ from .errors import (
     DetectionError,
     ValidationError,
     BinaryNotFoundError,
+    TimeoutError,
 )
 from ._sync import parse, detect, validate
 from ._async import parse_async, detect_async, validate_async
@@ -557,6 +597,7 @@ __all__ = [
     "DetectionError",
     "ValidationError",
     "BinaryNotFoundError",
+    "TimeoutError",
 ]
 ```
 
@@ -565,7 +606,8 @@ __all__ = [
 - **Blocking calls in async functions** - Defeats purpose of async API
 - **Hardcoding binary path** - Use importlib.resources for wheel compatibility
 - **Ignoring return codes** - Always check `process.returncode` before parsing output
-- **String parsing of errors** - Use JSON output from CLI, not stderr text parsing
+- **Using Pydantic V1 API** - Use `model_validate()` not `parse_obj()`
+- **Using `MyModel(**data)` directly** - Bypasses validation; always use `model_validate()`
 
 ## Don't Hand-Roll
 
@@ -573,7 +615,7 @@ Problems that look simple but have existing solutions:
 
 | Problem | Don't Build | Use Instead | Why |
 |---------|-------------|-------------|-----|
-| Binary location | Manual path construction | `importlib.resources` | Works in wheels and editable installs |
+| Binary location | Manual path construction | `importlib.resources.files()` | Works in wheels and editable installs; handles ZIP extraction |
 | JSON parsing | Manual dict access | Pydantic `model_validate()` | Validation, type coercion, IDE support |
 | Async subprocess | `subprocess.run` in thread | `asyncio.create_subprocess_exec()` | Native async, no thread overhead |
 | Error formatting | String concatenation | Custom exception `__str__` | Consistent formatting, traceback support |
@@ -586,11 +628,10 @@ Problems that look simple but have existing solutions:
 
 ### Pitfall 1: Binary Not Found in Wheel
 **What goes wrong:** `BinaryNotFoundError` when installed from PyPI
-**Why it happens:** Binary not included in wheel due to missing MANIFEST.in or pyproject.toml config
+**Why it happens:** Binary not included in wheel due to missing pyproject.toml config
 **How to avoid:**
-1. Add `recursive-include src/hpcparser/bin *` to MANIFEST.in
-2. Use `package_data` in pyproject.toml
-3. Test wheel contents with `unzip -l dist/*.whl`
+1. Use `[tool.setuptools.package-data]` in pyproject.toml: `hpcparser = ["bin/*"]`
+2. Test wheel contents with `unzip -l dist/*.whl | grep bin`
 **Warning signs:** Works in development, fails after `pip install`
 
 ### Pitfall 2: Deadlock on Large Input
@@ -605,10 +646,10 @@ Problems that look simple but have existing solutions:
 **How to avoid:** Explicitly use `.decode('utf-8')` on stdout bytes, or `text=True` with `encoding='utf-8'`
 **Warning signs:** Works on Linux, fails on Windows with accent characters
 
-### Pitfall 4: Field Name Mismatches
+### Pitfall 4: Field Name Mismatches (camelCase vs snake_case)
 **What goes wrong:** Pydantic validation errors on valid JSON from Go
-**Why it happens:** Go uses `camelCase` JSON keys, Python uses `snake_case`
-**How to avoid:** Use Pydantic `alias` for all fields matching Go JSON tags; enable `populate_by_name`
+**Why it happens:** Go uses `camelCase` JSON keys (e.g., `nodeCount`), Python uses `snake_case` (e.g., `node_count`)
+**How to avoid:** Use Pydantic `alias` for all fields matching Go JSON tags; enable `populate_by_name=True` in model_config
 **Warning signs:** `ValidationError: field required` for fields that exist with different casing
 
 ### Pitfall 5: Async Test Failures
@@ -623,13 +664,19 @@ Problems that look simple but have existing solutions:
 **How to avoid:** Build wheels for all platforms: `linux/amd64`, `linux/arm64`, `darwin/amd64`, `darwin/arm64`, `windows/amd64`
 **Warning signs:** Works on Intel Mac, fails on M1/M2 Mac
 
+### Pitfall 7: Walltime Type Mismatch
+**What goes wrong:** Walltime validation fails or shows wrong value
+**Why it happens:** Go `time.Duration` serializes to nanoseconds (int64), not seconds
+**How to avoid:** Store walltime as int (nanoseconds), provide `walltime_timedelta` property for convenience
+**Warning signs:** Walltime shows as 3600000000000 instead of 1 hour
+
 ## Code Examples
 
 Verified patterns from official sources:
 
 ### pyproject.toml Configuration
 ```toml
-# Source: Python packaging best practices 2025
+# Source: Python packaging best practices 2026, setuptools >=61.0
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
@@ -638,7 +685,7 @@ build-backend = "setuptools.build_meta"
 name = "hpcparser"
 version = "0.1.0"
 description = "Python SDK for parsing HPC job scripts"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 dependencies = [
     "pydantic>=2.0",
 ]
@@ -661,15 +708,8 @@ asyncio_mode = "auto"
 testpaths = ["tests"]
 
 [tool.mypy]
-python_version = "3.8"
+python_version = "3.9"
 strict = true
-```
-
-### MANIFEST.in for Binary Inclusion
-```
-# Source: setuptools documentation
-include pyproject.toml
-recursive-include src/hpcparser/bin *
 ```
 
 ### GitHub Actions for Cross-Platform Wheels
@@ -680,6 +720,7 @@ name: Build Wheels
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 jobs:
   build_wheels:
@@ -696,24 +737,37 @@ jobs:
         with:
           go-version: '1.21'
 
-      - name: Build Go binary
+      - name: Build Go binaries
+        shell: bash
         run: |
+          mkdir -p sdk/hpcparser/src/hpcparser/bin
+
+          # Build for current platform
           cd cmd/hpcparser
-          GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
-            go build -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-${{ matrix.target }}
+
+          if [ "${{ matrix.os }}" == "ubuntu-latest" ]; then
+            GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-linux-amd64
+            GOOS=linux GOARCH=arm64 go build -ldflags="-s -w" -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-linux-arm64
+          elif [ "${{ matrix.os }}" == "macos-latest" ]; then
+            GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-darwin-amd64
+            GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-darwin-arm64
+          elif [ "${{ matrix.os }}" == "windows-latest" ]; then
+            GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-windows-amd64.exe
+          fi
 
       - name: Build wheel
         uses: pypa/cibuildwheel@v2.16
         with:
           package-dir: sdk/hpcparser
         env:
-          CIBW_SKIP: "cp36-* cp37-* pp* *-musllinux_*"
+          CIBW_SKIP: "cp36-* cp37-* cp38-* pp* *-musllinux_*"
           CIBW_ARCHS_LINUX: "x86_64 aarch64"
           CIBW_ARCHS_MACOS: "x86_64 arm64"
           CIBW_ARCHS_WINDOWS: "AMD64"
 
       - uses: actions/upload-artifact@v4
         with:
+          name: wheels-${{ matrix.os }}
           path: wheelhouse/*.whl
 ```
 
@@ -722,9 +776,11 @@ jobs:
 | Old Approach | Current Approach | When Changed | Impact |
 |--------------|------------------|--------------|--------|
 | setup.py | pyproject.toml (PEP 517) | 2022+ | Modern build system, no setup.py needed |
-| dataclasses | Pydantic V2 | 2023+ | Validation, serialization, aliases |
-| subprocess.run() | asyncio.create_subprocess_exec() | Python 3.7+ | Native async, no thread pool |
+| Pydantic V1 `parse_obj()` | Pydantic V2 `model_validate()` | 2023+ | 5-20x faster, cleaner API |
+| dataclasses | Pydantic V2 BaseModel | 2023+ | Validation, serialization, aliases |
+| subprocess.run() only | asyncio.create_subprocess_exec() | Python 3.7+ | Native async, no thread pool |
 | Single wheel | Platform-specific wheels | 2019+ | Bundled binaries, no post-install |
+| pkg_resources | importlib.resources | Python 3.9+ | Works with wheels/ZIPs, no overhead |
 | Manual CI | cibuildwheel | 2020+ | Automated cross-platform builds |
 
 **Deprecated/outdated:**
@@ -732,51 +788,56 @@ jobs:
 - `subprocess.Popen` with manual pipe management: Use `communicate()`
 - `sys.platform` for platform detection: Use `platform` module
 - Pydantic V1: Use V2 with `model_validate()` instead of `parse_obj()`
+- `dict()` on Pydantic models: Use `model_dump()`
+- `json()` on Pydantic models: Use `model_dump_json()`
 
 ## Open Questions
 
 1. **Binary size optimization**
    - What we know: Go binaries are ~5-10MB; can be reduced with `-ldflags "-s -w"`
    - What's unclear: Target size threshold for PyPI (should be <50MB per wheel)
-   - Recommendation: Use `-ldflags "-s -w"` and UPX compression if needed
+   - Recommendation: Use `-ldflags "-s -w"` (strips debug info), expect ~5MB per binary
 
-2. **Error message format from CLI**
-   - What we know: CLI outputs errors to stderr; format is "error: line X: field: message"
-   - What's unclear: Should CLI output structured JSON errors instead of text?
-   - Recommendation: Add `--error-format json` to CLI for structured error parsing; parse stderr text as fallback
+2. **CLI error format for structured parsing**
+   - What we know: CLI outputs errors to stderr as text; format is "line X: field: message"
+   - What's unclear: Should CLI add `--error-format json` for structured error output?
+   - Recommendation: Parse stderr text as fallback; consider CLI enhancement in future
 
 3. **Wheel platform tags for musl (Alpine)**
    - What we know: manylinux uses glibc; musllinux is separate tag
-   - What's unclear: Is musllinux support required?
-   - Recommendation: Skip musllinux initially; add if requested
+   - What's unclear: Is musllinux support required for HPC users?
+   - Recommendation: Skip musllinux initially; add if requested (HPC typically uses RHEL/Ubuntu)
 
 ## Sources
 
 ### Primary (HIGH confidence)
-- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/ir/types.go` - Go JobSpec definition
-- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/ir/directive.go` - Go Directive definition
-- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/errors/errors.go` - Go error types
-- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/parser/detection.go` - Go DetectionResult
-- `/Users/lifeiscrazy/Documents/quantumhpc/.planning/phases/05-python-sdk/05-CONTEXT.md` - User decisions
-- `/Users/lifeiscrazy/Documents/quantumhpc/sdk/python/pyproject.toml` - Existing SDK patterns
+- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/ir/types.go` - Go JobSpec definition (verified)
+- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/ir/directive.go` - Go Directive definition (verified)
+- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/errors/errors.go` - Go error types (verified)
+- `/Users/lifeiscrazy/Documents/quantumhpc/pkg/hpcparser/parser/detection.go` - Go DetectionResult (verified)
+- `/Users/lifeiscrazy/Documents/quantumhpc/cmd/hpcparser/parse.go` - CLI parse command implementation (verified)
+- `/Users/lifeiscrazy/Documents/quantumhpc/cmd/hpcparser/detect.go` - CLI detect command implementation (verified)
+- `/Users/lifeiscrazy/Documents/quantumhpc/.planning/phases/05-python-sdk/05-CONTEXT.md` - User decisions (verified)
 - [Python asyncio subprocess documentation](https://docs.python.org/3/library/asyncio-subprocess.html) - Async patterns
-- [Pydantic V2 documentation](https://docs.pydantic.dev/latest/) - Model patterns
+- [Pydantic V2 documentation](https://docs.pydantic.dev/latest/) - Model patterns, model_validate API
+- [Python importlib.resources documentation](https://docs.python.org/3/library/importlib.resources.html) - Binary location
 
 ### Secondary (MEDIUM confidence)
 - [cibuildwheel documentation](https://cibuildwheel.readthedocs.io/) - Cross-platform wheel building
 - [Python packaging guide](https://packaging.python.org/en/latest/) - pyproject.toml patterns
 - [setuptools package_data](https://setuptools.pypa.io/en/latest/userguide/datafiles.html) - Binary inclusion
+- WebSearch for Pydantic V2 best practices 2026 (verified against official docs)
+- WebSearch for asyncio subprocess best practices 2026 (verified against official docs)
 
 ### Tertiary (LOW confidence)
-- WebSearch for Go-Python interop patterns (verified against official docs)
-- WebSearch for Python packaging 2025 (verified against existing SDK)
+- WebSearch for cibuildwheel Go binary bundling (limited results, verified against cibuildwheel docs)
 
 ## Metadata
 
 **Confidence breakdown:**
-- Standard stack: HIGH - Pydantic, asyncio, subprocess are mature and well-documented
-- Architecture: HIGH - Patterns from existing quantumhpc SDK and 2025 best practices
-- Pitfalls: HIGH - Common subprocess and packaging issues, well-documented
+- Standard stack: HIGH - Pydantic V2, asyncio, subprocess, importlib.resources are mature and well-documented
+- Architecture: HIGH - Patterns verified against existing Go CLI implementation and Python best practices
+- Pitfalls: HIGH - Common subprocess and packaging issues, well-documented in official sources
 
-**Research date:** 2026-03-02
-**Valid until:** 2026-04-02 (30 days - stable Python ecosystem)
+**Research date:** 2026-03-03
+**Valid until:** 2026-04-03 (30 days - stable Python ecosystem)
