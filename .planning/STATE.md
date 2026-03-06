@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 8 of 9 (Cloud Provider Support)
-Plan: 04 of 4 in phase
+Plan: 01 of 4 in phase
 Status: In progress
-Last activity: 2026-03-06 - Completed 08-04-PLAN.md (Cloud Setup Documentation)
+Last activity: 2026-03-06 - Completed 08-01-PLAN.md (GPU Type Mapping and Infra Plumbing)
 
-Progress: [████████████████████████████████████░░░░] 89% (25/28 plans)
+Progress: [████████████████████████████████████████░] 93% (26/28 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 25
+- Total plans completed: 26
 - Average duration: 3 min
-- Total execution time: 1.1 hours
+- Total execution time: 1.2 hours
 
 **By Phase:**
 
@@ -35,10 +35,10 @@ Progress: [███████████████████████
 | 06-testing-infrastructure | 4 | 15min | 4min |
 | 07-sky-pilot-integration | 5 | 5min | 1min |
 
-| 08-cloud-provider-support | 1 | 3min | 3min |
+| 08-cloud-provider-support | 2 | 7min | 4min |
 
 **Recent Trend:**
-- Last 5 plans: 4min, 2min, 1min, 1min, 3min
+- Last 5 plans: 2min, 1min, 1min, 3min, 4min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -137,6 +137,10 @@ Recent decisions affecting current work:
 | 07-04 | Cluster name fallback: flag -> job name -> filename -> default | Sensible defaults for cluster naming |
 | 07-04 | Commands defined but NOT registered in main.go | Deferred to Plan 05 for wiring |
 | 07-05 | Version bumped to 0.2.0 | Marks Sky Pilot integration milestone |
+| 08-01 | gpuTypeMap uses lowercase keys for case-insensitive lookup | HPC scripts use various cases; normalize to lowercase before lookup |
+| 08-01 | Unknown GPU types fall back to generic GPU:N format | Graceful degradation for site-specific GPU names |
+| 08-01 | Infra emitted as first field in resources YAML mapping | SkyPilot convention for resource provisioning target |
+| 08-01 | Convert() takes infra as third parameter with empty default | Backward compatible; callers pass empty until infra flag wired |
 | 08-04 | Consistent 6-section structure for cloud guides | Easy navigation across all 9 clouds |
 | 08-04 | K8s guide warns about absolute paths | HPC scripts use /scratch etc. which fail in pods |
 | 08-04 | CoreWeave as first-class cloud despite CKS interface | SkyPilot treats it separately from generic K8s |
@@ -155,6 +159,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-06 13:19 UTC
-Stopped at: Completed 08-04-PLAN.md (Cloud Setup Documentation)
+Last session: 2026-03-06 13:20 UTC
+Stopped at: Completed 08-01-PLAN.md (GPU Type Mapping and Infra Plumbing)
 Resume file: None
