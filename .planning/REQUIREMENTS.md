@@ -150,11 +150,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | TEST-03 | Phase 6 | Pending |
 | TEST-04 | Phase 6 | Pending |
 | TEST-05 | Phase 6 | Pending |
-| SKY-01 | Phase 7 | Pending |
-| SKY-02 | Phase 7 | Pending |
-| SKY-03 | Phase 7 | Pending |
-| SKY-04 | Phase 7 | Pending |
-| SKY-05 | Phase 7 | Pending |
+| SKY-01 | Phase 7 | Complete |
+| SKY-02 | Phase 7 | Complete |
+| SKY-03 | Phase 7 | Complete |
+| SKY-04 | Phase 7 | Complete |
+| SKY-05 | Phase 7 | Complete |
 | CLOUD-01 | Phase 8 | Pending |
 | CLOUD-02 | Phase 8 | Pending |
 | CLOUD-03 | Phase 8 | Pending |
