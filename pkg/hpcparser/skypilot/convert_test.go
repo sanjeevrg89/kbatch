@@ -327,3 +327,88 @@ func TestConvert_NonExplicitDirectivesIgnored(t *testing.T) {
 	_, hasCpus := task.Provenance["cpus"]
 	assert.False(t, hasCpus, "non-explicit directive should not be in provenance")
 }
+
+func TestConvertWithInfra(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "infra-test",
+		Resources: ir.Resources{
+			CpuCount: 4,
+		},
+		ScriptBody: "echo hello",
+	}
+
+	task, _ := Convert(spec, "job.sh", "aws/us-west-2")
+
+	assert.Equal(t, "aws/us-west-2", task.Infra)
+}
+
+func TestConvertWithEmptyInfra(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "no-infra",
+		Resources: ir.Resources{
+			CpuCount: 2,
+		},
+	}
+
+	task, _ := Convert(spec, "job.sh", "")
+
+	assert.Empty(t, task.Infra)
+}
+
+func TestConvertKubernetesPathWarning(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "k8s-job",
+		Resources: ir.Resources{
+			CpuCount: 4,
+		},
+		ScriptBody: "python /scratch/user/data/train.py",
+	}
+
+	_, warnings := Convert(spec, "job.sh", "kubernetes")
+
+	found := false
+	for _, w := range warnings {
+		if w.Field == "infra" {
+			found = true
+			assert.Contains(t, w.Message, "absolute paths")
+			assert.Contains(t, w.Message, "Kubernetes")
+		}
+	}
+	assert.True(t, found, "expected K8s absolute path warning")
+}
+
+func TestConvertKubernetesNoWarningForRelativePaths(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "k8s-relative",
+		Resources: ir.Resources{
+			CpuCount: 2,
+		},
+		ScriptBody: "python train.py --config config.yaml",
+	}
+
+	_, warnings := Convert(spec, "job.sh", "kubernetes")
+
+	for _, w := range warnings {
+		if w.Field == "infra" {
+			t.Errorf("unexpected K8s path warning: %s", w.Message)
+		}
+	}
+}
+
+func TestConvertGPUTypeFlowsToAccelerators(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "gpu-job",
+		Resources: ir.Resources{
+			GpuCount: 2,
+			GpuType:  "a100",
+			CpuCount: 4,
+		},
+		Directives: []ir.Directive{
+			{Key: "gres", Value: "gpu:a100:2", Raw: "#SBATCH --gres=gpu:a100:2", Explicit: true},
+		},
+	}
+
+	task, _ := Convert(spec, "gpu.sh", "")
+
+	assert.Equal(t, "A100:2", task.Resources.Accelerators)
+}
