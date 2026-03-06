@@ -20,6 +20,9 @@ type SkyTask struct {
 	// Resources holds the mapped Sky Pilot resource fields
 	Resources SkyResources
 
+	// Infra is the cloud/region target (e.g., "aws/us-west-2", "kubernetes")
+	Infra string
+
 	// Autostop holds autostop configuration derived from walltime
 	Autostop *SkyAutostop
 
@@ -58,6 +61,11 @@ func BuildYAMLDocument(task *SkyTask, sourceFile string) (*yaml.Node, error) {
 	// resources
 	resNode := &yaml.Node{Kind: yaml.MappingNode}
 	hasResources := false
+
+	if task.Infra != "" {
+		addScalarPair(resNode, "infra", task.Infra, "")
+		hasResources = true
+	}
 
 	if task.Resources.Cpus != "" {
 		addScalarPair(resNode, "cpus", task.Resources.Cpus, task.prov("cpus"))

@@ -48,7 +48,7 @@ func MapResources(spec *ir.JobSpec) MapResourcesResult {
 	res := SkyResources{
 		Cpus:         mapCpus(spec.CpuCount),
 		Memory:       mem,
-		Accelerators: mapGPU(spec.GpuCount),
+		Accelerators: mapGPU(spec.GpuCount, spec.GpuType),
 	}
 
 	autostop := walltimeToAutostop(spec.Walltime)
@@ -128,11 +128,39 @@ func NormalizeMemory(raw string) (string, error) {
 	return numStr + unit, nil
 }
 
-// mapGPU converts an HPC GPU count to a Sky Pilot accelerators string.
+// gpuTypeMap maps lowercase HPC GPU names to SkyPilot accelerator names.
+var gpuTypeMap = map[string]string{
+	"a100": "A100", "a100-80g": "A100-80GB", "a100-80gb": "A100-80GB",
+	"a100-sxm": "A100-80GB-SXM", "h100": "H100", "h100-sxm": "H100-SXM",
+	"h200": "H200", "v100": "V100", "t4": "T4",
+	"l4": "L4", "l40": "L40", "l40s": "L40S",
+	"a10": "A10", "a10g": "A10G", "a40": "A40", "a6000": "A6000",
+	"rtx3090": "RTX3090", "rtx4090": "RTX4090",
+}
+
+// NormalizeGPUType looks up an HPC GPU type name in gpuTypeMap and returns
+// the SkyPilot accelerator name. Returns empty string if unknown.
+func NormalizeGPUType(gpuType string) string {
+	if gpuType == "" {
+		return ""
+	}
+	normalized := strings.ToLower(gpuType)
+	if skyName, ok := gpuTypeMap[normalized]; ok {
+		return skyName
+	}
+	return ""
+}
+
+// mapGPU converts an HPC GPU count and optional type to a Sky Pilot accelerators string.
 // Returns empty string if no GPUs requested.
-func mapGPU(gpuCount int) string {
+func mapGPU(gpuCount int, gpuType string) string {
 	if gpuCount <= 0 {
 		return ""
+	}
+	if gpuType != "" {
+		if skyName := NormalizeGPUType(gpuType); skyName != "" {
+			return fmt.Sprintf("%s:%d", skyName, gpuCount)
+		}
 	}
 	return fmt.Sprintf("GPU:%d", gpuCount)
 }

@@ -74,7 +74,7 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	}
 
 	// Convert to SkyTask
-	task, warnings := skypilot.Convert(jobspec, scriptPath)
+	task, warnings := skypilot.Convert(jobspec, scriptPath, "")
 
 	// Determine cluster name
 	clusterName := deployCluster

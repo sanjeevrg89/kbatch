@@ -11,14 +11,21 @@ import (
 // hpcCommandPatterns matches common HPC-specific commands that won't work in cloud.
 var hpcCommandPatterns = regexp.MustCompile(`\b(srun|mpirun|mpiexec|ibrun|module\s+load|module\s+purge|module\s+swap)\b`)
 
+// absolutePathPattern matches absolute filesystem paths in script bodies.
+var absolutePathPattern = regexp.MustCompile(`/\w+/\w+`)
+
 // Convert transforms a parsed JobSpec into a SkyTask with correct resource mapping.
 // It builds a provenance map linking each SkyTask field to its source directive raw text,
 // and emits warnings for HPC constructs that cannot be directly mapped to Sky Pilot.
-func Convert(spec *ir.JobSpec, sourceFile string) (*SkyTask, []Warning) {
+// The infra parameter specifies the target cloud/region (e.g., "aws/us-west-2", "kubernetes").
+func Convert(spec *ir.JobSpec, sourceFile string, infra string) (*SkyTask, []Warning) {
 	task := &SkyTask{
 		Provenance: make(map[string]string),
 	}
 	var warnings []Warning
+
+	// Set infra target
+	task.Infra = infra
 
 	// Record scheduler provenance
 	if spec.SourceScheduler != "" {
@@ -108,6 +115,19 @@ func Convert(spec *ir.JobSpec, sourceFile string) (*SkyTask, []Warning) {
 			Field:   "array",
 			Message: fmt.Sprintf("array job index %q is not directly mappable to Sky Pilot; consider using Sky Pilot's spot job queue or launching multiple tasks", spec.ArrayIndex),
 		})
+	}
+
+	// Warn about absolute paths in script body when targeting Kubernetes
+	if infra != "" && (strings.Contains(strings.ToLower(infra), "kubernetes") || strings.Contains(strings.ToLower(infra), "k8s")) {
+		if spec.ScriptBody != "" {
+			if paths := absolutePathPattern.FindAllString(spec.ScriptBody, -1); len(paths) > 0 {
+				unique := uniqueStrings(paths)
+				warnings = append(warnings, Warning{
+					Field:   "infra",
+					Message: fmt.Sprintf("script contains absolute paths that may not exist on Kubernetes pods: %s", strings.Join(unique, ", ")),
+				})
+			}
+		}
 	}
 
 	return task, warnings
