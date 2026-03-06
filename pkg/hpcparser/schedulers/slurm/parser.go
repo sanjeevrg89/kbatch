@@ -5,6 +5,7 @@ package slurm
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -59,7 +60,7 @@ func (p *slurmParser) Name() string {
 // Regex patterns for parsing #SBATCH directives
 var sbatchRegex = map[string]*regexp.Regexp{
 	"nodes":          regexp.MustCompile(`#SBATCH\s+(?:--nodes?|-N)\s*=?\s*(\d+)`),
-	"gres":           regexp.MustCompile(`#SBATCH\s+--gres\s*=?\s*(?:gpu:)?(\d+)`),
+	"gres":           regexp.MustCompile(`#SBATCH\s+--gres\s*=?\s*gpu(?::([a-zA-Z0-9_-]+))?:(\d+)`),
 	"partition":      regexp.MustCompile(`#SBATCH\s+(?:--partition|-p)\s*=?\s*(\S+)`),
 	"account":        regexp.MustCompile(`#SBATCH\s+(?:--account|-A)\s*=?\s*([\w-]+)`),
 	"time":           regexp.MustCompile(`#SBATCH\s+(?:--time|-t)\s*=?\s*(\S+)`),
@@ -176,10 +177,16 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, line string, lineNum int,
 	}
 
 	if m := sbatchRegex["gres"].FindStringSubmatch(line); m != nil {
-		val, _ := strconv.Atoi(m[1])
+		gpuType := m[1] // optional GPU type (e.g., "a100"), empty if just gpu:N
+		val, _ := strconv.Atoi(m[2])
 		spec.Resources.GpuCount = val
+		spec.Resources.GpuType = gpuType
+		directiveValue := fmt.Sprintf("gpu:%d", val)
+		if gpuType != "" {
+			directiveValue = fmt.Sprintf("gpu:%s:%d", gpuType, val)
+		}
 		spec.Directives = append(spec.Directives, ir.Directive{
-			Line: lineNum, Key: "gres", Value: m[1], Raw: line, Explicit: true,
+			Line: lineNum, Key: "gres", Value: directiveValue, Raw: line, Explicit: true,
 		})
 		matched = true
 	}
