@@ -42,10 +42,15 @@ func NewRunner() (*Runner, error) {
 
 // Launch runs "sky launch" with the given YAML file and cluster name.
 // If dryRun is true, --dryrun is appended instead of executing.
+// If infra is non-empty, --infra is passed to target specific infrastructure
+// (e.g., "aws", "gcp/us-central1", "kubernetes").
 // The --yes flag is always included to skip confirmation prompts.
 // The --down flag is included to auto-terminate when the job completes.
-func (r *Runner) Launch(yamlPath, clusterName string, dryRun bool) error {
+func (r *Runner) Launch(yamlPath, clusterName string, dryRun bool, infra string) error {
 	args := []string{"launch", yamlPath, "-c", clusterName, "--yes"}
+	if infra != "" {
+		args = append(args, "--infra", infra)
+	}
 	if dryRun {
 		args = append(args, "--dryrun")
 	}
