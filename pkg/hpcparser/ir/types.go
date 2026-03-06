@@ -19,6 +19,9 @@ type Resources struct {
 	// GpuCount is the number of GPUs requested
 	GpuCount int `json:"gpuCount" yaml:"gpuCount"`
 
+	// GpuType is the GPU type requested (e.g., "a100", "v100")
+	GpuType string `json:"gpuType" yaml:"gpuType"`
+
 	// Memory is the memory request in raw format (e.g., "4G", "4096M")
 	Memory string `json:"memory" yaml:"memory"`
 
