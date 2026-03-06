@@ -127,6 +127,10 @@ Recent decisions affecting current work:
 | 07-02 | Always --yes on launch/cancel/down to skip interactive prompts | Sky CLI defaults to prompting; non-interactive subprocess execution |
 | 07-02 | Always --down on launch for auto-terminate | Clusters auto-terminate when job completes per user autostop decision |
 | 07-02 | Mock testing via temp shell scripts | Realistic subprocess testing without requiring sky CLI installed |
+| 07-03 | Provenance built from explicit directives only | Non-explicit defaults excluded from source tracing |
+| 07-03 | HPC command regex detects srun, mpirun, module load/purge/swap | Warns about cloud-incompatible commands |
+| 07-03 | SanitizeClusterName truncates to 40 chars | Fallback to hpcparser-job for empty/invalid names |
+| 07-03 | parseJobScript extracted as shared helper | Reuse by sky-config and future deploy command |
 | 07-04 | deploy checks sky CLI only after confirmation | Dry-run works without sky installed |
 | 07-04 | Cluster name fallback: flag -> job name -> filename -> default | Sensible defaults for cluster naming |
 | 07-04 | Commands defined but NOT registered in main.go | Deferred to Plan 05 for wiring |
