@@ -133,14 +133,14 @@ Plans:
   2. `hpcparser sky-config <script>` generates valid Sky Pilot YAML
   3. HPC resources (nodes, GPUs, memory) correctly map to Sky Pilot resources
   4. Parsed scripts can run on any Sky Pilot-supported cloud
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] 07-01: Integrate Sky Pilot library
-- [ ] 07-02: Implement JobSpec to Sky Pilot YAML converter
-- [ ] 07-03: Add deploy command (direct launch)
-- [ ] 07-04: Add sky-config command (YAML generation only)
-- [ ] 07-05: Map HPC resources to Sky Pilot task resources
+- [ ] 07-01-PLAN.md — Resource mapping and YAML node builder foundation
+- [ ] 07-02-PLAN.md — Sky CLI subprocess runner
+- [ ] 07-03-PLAN.md — JobSpec-to-SkyTask conversion and sky-config command
+- [ ] 07-04-PLAN.md — Deploy command and lifecycle wrappers (status, cancel, logs)
+- [ ] 07-05-PLAN.md — Command registration and end-to-end integration
 
 ### Phase 8: Cloud Provider Support
 **Goal**: Support all major clouds, GPU clouds, and on-prem Kubernetes clusters
@@ -195,6 +195,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 4. CLI Tool | 1/1 | Complete | 2026-03-03 |
 | 5. Python SDK | 3/3 | Complete | 2026-03-03 |
 | 6. Testing Infrastructure | 4/4 | Complete | 2026-03-03 | - |
-| 7. Sky Pilot Integration | 0/TBD | Not started | - |
+| 7. Sky Pilot Integration | 0/5 | Not started | - |
 | 8. Cloud Provider Support | 0/TBD | Not started | - |
 | 9. Deployment Features | 0/TBD | Not started | - |
