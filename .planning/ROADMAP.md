@@ -17,8 +17,8 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: New Scheduler Support** - Implement HTCondor and LoadLeveler parsers ✓
 - [x] **Phase 4: CLI Tool** - Build hpcparser CLI with parse, validate, detect commands ✓
 - [x] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper ✓
-- [ ] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD
-- [ ] **Phase 7: Sky Pilot Integration** - Integrate Sky Pilot for multi-cloud job deployment
+- [x] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD ✓
+- [x] **Phase 7: Sky Pilot Integration** - Integrate Sky Pilot for multi-cloud job deployment ✓
 - [ ] **Phase 8: Cloud Provider Support** - Add support for all major clouds, GPU clouds, and on-prem
 - [ ] **Phase 9: Deployment Features** - Advanced deployment features (auto-selection, spot instances, monitoring)
 
@@ -136,11 +136,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 07-01-PLAN.md — Resource mapping and YAML node builder foundation
-- [ ] 07-02-PLAN.md — Sky CLI subprocess runner
-- [ ] 07-03-PLAN.md — JobSpec-to-SkyTask conversion and sky-config command
-- [ ] 07-04-PLAN.md — Deploy command and lifecycle wrappers (status, cancel, logs)
-- [ ] 07-05-PLAN.md — Command registration and end-to-end integration
+- [x] 07-01-PLAN.md — Resource mapping and YAML node builder foundation ✓
+- [x] 07-02-PLAN.md — Sky CLI subprocess runner ✓
+- [x] 07-03-PLAN.md — JobSpec-to-SkyTask conversion and sky-config command ✓
+- [x] 07-04-PLAN.md — Deploy command and lifecycle wrappers (status, cancel, logs) ✓
+- [x] 07-05-PLAN.md — Command registration and end-to-end integration ✓
 
 ### Phase 8: Cloud Provider Support
 **Goal**: Support all major clouds, GPU clouds, and on-prem Kubernetes clusters
@@ -195,6 +195,6 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 4. CLI Tool | 1/1 | Complete | 2026-03-03 |
 | 5. Python SDK | 3/3 | Complete | 2026-03-03 |
 | 6. Testing Infrastructure | 4/4 | Complete | 2026-03-03 | - |
-| 7. Sky Pilot Integration | 0/5 | Not started | - |
+| 7. Sky Pilot Integration | 5/5 | Complete | 2026-03-05 |
 | 8. Cloud Provider Support | 0/TBD | Not started | - |
 | 9. Deployment Features | 0/TBD | Not started | - |

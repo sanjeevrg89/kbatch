@@ -5,7 +5,7 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Parse any HPC job script, anywhere, with perfect accuracy and extensibility.
-**Current focus:** Phase 7 - Sky Pilot Integration
+**Current focus:** Phase 8 - Cloud Provider Support
 
 ## Current Position
 
