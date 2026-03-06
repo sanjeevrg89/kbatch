@@ -14,6 +14,7 @@ import (
 
 var deployDryRun bool
 var deployCluster string
+var deployInfra string
 
 var deployCmd = &cobra.Command{
 	Use:   "deploy [script]",
@@ -24,9 +25,12 @@ Parses the script, converts to Sky Pilot YAML, shows a resource summary,
 and prompts for confirmation before launching.
 
 Examples:
-  hpcparser deploy job.sh                Deploy with auto-detected scheduler
-  hpcparser deploy job.sh --dry-run      Show what would happen without launching
-  hpcparser deploy job.sh -c mycluster   Launch with a specific cluster name
+  hpcparser deploy job.sh                    Deploy with auto-detected scheduler
+  hpcparser deploy job.sh --dry-run          Show what would happen without launching
+  hpcparser deploy job.sh -c mycluster       Launch with a specific cluster name
+  hpcparser deploy job.sh --infra aws        Deploy to AWS
+  hpcparser deploy job.sh --infra gcp/us-west1  Deploy to GCP region
+  hpcparser deploy job.sh --infra kubernetes Deploy to local K8s
 
 The deploy command:
   1. Parses the HPC script (auto-detects scheduler)
@@ -42,6 +46,7 @@ The deploy command:
 func init() {
 	deployCmd.Flags().BoolVar(&deployDryRun, "dry-run", false, "Show what would happen without launching")
 	deployCmd.Flags().StringVarP(&deployCluster, "cluster", "c", "", "Cluster name (default: derived from job name)")
+	deployCmd.Flags().StringVar(&deployInfra, "infra", "", "Target infrastructure (e.g., aws, gcp/us-central1, kubernetes)")
 }
 
 // requireSky creates a new skypilot.Runner, returning a user-friendly error
@@ -51,7 +56,7 @@ func requireSky() (*skypilot.Runner, error) {
 	if err != nil {
 		return nil, fmt.Errorf("Sky Pilot CLI is required for this command.\n\n"+
 			"Install with:\n"+
-			"  pip install 'skypilot[aws,gcp,azure]'\n\n"+
+			"  pip install 'skypilot[aws,gcp,azure,oci,ibm,lambda,runpod,coreweave,kubernetes]'\n\n"+
 			"See: https://docs.skypilot.co/en/stable/getting-started/installation.html\n\n"+
 			"Underlying error: %w", err)
 	}
@@ -74,7 +79,7 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	}
 
 	// Convert to SkyTask
-	task, warnings := skypilot.Convert(jobspec, scriptPath, "")
+	task, warnings := skypilot.Convert(jobspec, scriptPath, deployInfra)
 
 	// Determine cluster name
 	clusterName := deployCluster
@@ -95,6 +100,9 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	fmt.Fprintln(os.Stderr, "=== Deploy Summary ===")
 	fmt.Fprintf(os.Stderr, "Source:    %s (%s)\n", scriptPath, jobspec.DetectedScheduler)
 	fmt.Fprintf(os.Stderr, "Cluster:   %s\n", clusterName)
+	if deployInfra != "" {
+		fmt.Fprintf(os.Stderr, "Infra:     %s\n", deployInfra)
+	}
 	fmt.Fprintln(os.Stderr)
 
 	fmt.Fprintln(os.Stderr, "Resources:")
@@ -180,5 +188,5 @@ func deployRun(cmd *cobra.Command, args []string) error {
 
 	// Launch with streaming output
 	fmt.Fprintf(os.Stderr, "\nLaunching via sky launch %s -c %s ...\n\n", tmpFile.Name(), clusterName)
-	return runner.Launch(tmpFile.Name(), clusterName, false)
+	return runner.Launch(tmpFile.Name(), clusterName, false, deployInfra)
 }
