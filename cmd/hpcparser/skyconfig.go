@@ -27,10 +27,13 @@ equivalents, and outputs valid YAML to stdout with provenance comments showing
 where each value originated.
 
 Examples:
-  hpcparser sky-config job.sh                  Generate Sky Pilot YAML
-  hpcparser sky-config job.sh > task.yaml      Save to file
-  hpcparser sky-config job.sh -s slurm         Use explicit scheduler
-  cat job.sh | hpcparser sky-config             Parse from stdin
+  hpcparser sky-config job.sh                       Generate Sky Pilot YAML
+  hpcparser sky-config job.sh > task.yaml           Save to file
+  hpcparser sky-config job.sh -s slurm              Use explicit scheduler
+  hpcparser sky-config job.sh --infra aws           Target AWS infrastructure
+  hpcparser sky-config job.sh --infra gcp/us-central1  Target GCP region
+  hpcparser sky-config job.sh --infra kubernetes    Target local K8s
+  cat job.sh | hpcparser sky-config                 Parse from stdin
 
 Warnings about unmappable resources are printed to stderr.`,
 	Args: cobra.MaximumNArgs(1),
@@ -38,9 +41,11 @@ Warnings about unmappable resources are printed to stderr.`,
 }
 
 var skyConfigScheduler string
+var skyConfigInfra string
 
 func init() {
 	skyConfigCmd.Flags().StringVarP(&skyConfigScheduler, "scheduler", "s", "", "Scheduler type (slurm, pbs, lsf, gridengine, htcondor, loadleveler)")
+	skyConfigCmd.Flags().StringVar(&skyConfigInfra, "infra", "", "Target infrastructure (e.g., aws, gcp/us-central1, kubernetes)")
 }
 
 func runSkyConfig(cmd *cobra.Command, args []string) error {
@@ -76,7 +81,7 @@ func runSkyConfig(cmd *cobra.Command, args []string) error {
 	var jobspec = parseJobScript(content, skyConfigScheduler)
 
 	// Convert JobSpec to SkyTask
-	task, warnings := skypilot.Convert(jobspec, sourceFile, "")
+	task, warnings := skypilot.Convert(jobspec, sourceFile, skyConfigInfra)
 
 	// Print warnings to stderr
 	for _, w := range warnings {
