@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: Python SDK** - Create Python package with subprocess-based Go wrapper ✓
 - [x] **Phase 6: Testing Infrastructure** - Comprehensive tests, fuzzing, fixtures, CI/CD ✓
 - [x] **Phase 7: Sky Pilot Integration** - Integrate Sky Pilot for multi-cloud job deployment ✓
-- [ ] **Phase 8: Cloud Provider Support** - Add support for all major clouds, GPU clouds, and on-prem
+- [x] **Phase 8: Cloud Provider Support** - Add support for all major clouds, GPU clouds, and on-prem ✓
 - [ ] **Phase 9: Deployment Features** - Advanced deployment features (auto-selection, spot instances, monitoring)
 
 ## Phase Details
@@ -156,10 +156,10 @@ Plans:
 **Plans**: 4 plans
 
 Plans:
-- [ ] 08-01-PLAN.md — GPU type capture in IR/Slurm and infra field plumbing in SkyTask/YAML
-- [ ] 08-02-PLAN.md — Wire --infra flag through CLI commands and Runner.Launch
-- [ ] 08-03-PLAN.md — Tests for GPU type mapping, infra field, K8s warnings, gres variants
-- [ ] 08-04-PLAN.md — Per-cloud setup documentation for all 9 supported clouds
+- [x] 08-01-PLAN.md — GPU type capture in IR/Slurm and infra field plumbing in SkyTask/YAML ✓
+- [x] 08-02-PLAN.md — Wire --infra flag through CLI commands and Runner.Launch ✓
+- [x] 08-03-PLAN.md — Tests for GPU type mapping, infra field, K8s warnings, gres variants ✓
+- [x] 08-04-PLAN.md — Per-cloud setup documentation for all 9 supported clouds ✓
 
 ### Phase 9: Deployment Features
 **Goal**: Advanced deployment features for production workloads
@@ -194,5 +194,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 5. Python SDK | 3/3 | Complete | 2026-03-03 |
 | 6. Testing Infrastructure | 4/4 | Complete | 2026-03-03 | - |
 | 7. Sky Pilot Integration | 5/5 | Complete | 2026-03-05 |
-| 8. Cloud Provider Support | 0/4 | Not started | - |
+| 8. Cloud Provider Support | 4/4 | Complete | 2026-03-06 |
 | 9. Deployment Features | 0/TBD | Not started | - |
