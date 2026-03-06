@@ -10,16 +10,16 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 7 of 9 (Sky Pilot Integration)
-Plan: 01 of 5 in phase
+Plan: 04 of 5 in phase
 Status: In progress
-Last activity: 2026-03-06 - Completed 07-01-PLAN.md (Resource Mapping & YAML Gen)
+Last activity: 2026-03-06 - Completed 07-04-PLAN.md (CLI Deploy & Lifecycle Commands)
 
-Progress: [███████████████████████████████████████░░] ~92% (22/24 plans)
+Progress: [███████████████████████████████████████░░] ~96% (23/24 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 22
+- Total plans completed: 23
 - Average duration: 3 min
 - Total execution time: 1.0 hours
 
@@ -33,10 +33,10 @@ Progress: [███████████████████████
 | 04-cli-tool | 1 | 15min | 15min |
 | 05-python-sdk | 3 | 13min | 4min |
 | 06-testing-infrastructure | 4 | 15min | 4min |
-| 07-sky-pilot-integration | 1 | 3min | 3min |
+| 07-sky-pilot-integration | 2 | 4min | 2min |
 
 **Recent Trend:**
-- Last 5 plans: 5min, 4min, 4min, 4min, 2min
+- Last 5 plans: 4min, 4min, 4min, 2min, 1min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -127,6 +127,9 @@ Recent decisions affecting current work:
 | 07-02 | Always --yes on launch/cancel/down to skip interactive prompts | Sky CLI defaults to prompting; non-interactive subprocess execution |
 | 07-02 | Always --down on launch for auto-terminate | Clusters auto-terminate when job completes per user autostop decision |
 | 07-02 | Mock testing via temp shell scripts | Realistic subprocess testing without requiring sky CLI installed |
+| 07-04 | deploy checks sky CLI only after confirmation | Dry-run works without sky installed |
+| 07-04 | Cluster name fallback: flag -> job name -> filename -> default | Sensible defaults for cluster naming |
+| 07-04 | Commands defined but NOT registered in main.go | Deferred to Plan 05 for wiring |
 
 ### Pending Todos
 
@@ -142,6 +145,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-06 02:02 UTC
-Stopped at: Completed 07-01-PLAN.md (Resource Mapping & YAML Gen)
+Last session: 2026-03-06 02:06 UTC
+Stopped at: Completed 07-04-PLAN.md (CLI Deploy & Lifecycle Commands)
 Resume file: None
