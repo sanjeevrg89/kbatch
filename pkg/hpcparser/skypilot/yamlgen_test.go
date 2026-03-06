@@ -233,3 +233,73 @@ func TestBuildYAMLDocument(t *testing.T) {
 		}
 	})
 }
+
+func TestBuildYAMLDocumentWithInfra(t *testing.T) {
+	task := &SkyTask{
+		Name:  "cloud-job",
+		Infra: "aws/us-west-2",
+		Resources: SkyResources{
+			Cpus:   "4+",
+			Memory: "16GB",
+		},
+		Run: "echo test",
+	}
+
+	doc, err := BuildYAMLDocument(task, "test.sh")
+	require.NoError(t, err)
+
+	out, err := yaml.Marshal(doc)
+	require.NoError(t, err)
+	yamlStr := string(out)
+
+	assert.Contains(t, yamlStr, "infra: aws/us-west-2")
+	assert.Contains(t, yamlStr, "cpus: 4+")
+	assert.Contains(t, yamlStr, "memory: 16GB")
+
+	// Verify infra appears before other resource fields
+	infraIdx := strings.Index(yamlStr, "infra:")
+	cpusIdx := strings.Index(yamlStr, "cpus:")
+	assert.True(t, infraIdx < cpusIdx, "infra should appear before cpus in resources")
+}
+
+func TestBuildYAMLDocumentWithoutInfra(t *testing.T) {
+	task := &SkyTask{
+		Infra: "",
+		Resources: SkyResources{
+			Cpus: "2+",
+		},
+		Run: "echo test",
+	}
+
+	doc, err := BuildYAMLDocument(task, "test.sh")
+	require.NoError(t, err)
+
+	out, err := yaml.Marshal(doc)
+	require.NoError(t, err)
+	yamlStr := string(out)
+
+	assert.NotContains(t, yamlStr, "infra:")
+	assert.Contains(t, yamlStr, "cpus: 2+")
+}
+
+func TestBuildYAMLDocumentKubernetes(t *testing.T) {
+	task := &SkyTask{
+		Name:  "k8s-job",
+		Infra: "kubernetes",
+		Resources: SkyResources{
+			Cpus:         "8+",
+			Accelerators: "A100:2",
+		},
+		Run: "python train.py",
+	}
+
+	doc, err := BuildYAMLDocument(task, "k8s.sh")
+	require.NoError(t, err)
+
+	out, err := yaml.Marshal(doc)
+	require.NoError(t, err)
+	yamlStr := string(out)
+
+	assert.Contains(t, yamlStr, "infra: kubernetes")
+	assert.Contains(t, yamlStr, "accelerators: A100:2")
+}
