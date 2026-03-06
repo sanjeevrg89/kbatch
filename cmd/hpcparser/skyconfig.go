@@ -76,7 +76,7 @@ func runSkyConfig(cmd *cobra.Command, args []string) error {
 	var jobspec = parseJobScript(content, skyConfigScheduler)
 
 	// Convert JobSpec to SkyTask
-	task, warnings := skypilot.Convert(jobspec, sourceFile)
+	task, warnings := skypilot.Convert(jobspec, sourceFile, "")
 
 	// Print warnings to stderr
 	for _, w := range warnings {

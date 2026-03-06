@@ -50,18 +50,52 @@ func TestMapGPU(t *testing.T) {
 	tests := []struct {
 		name     string
 		gpuCount int
+		gpuType  string
 		want     string
 	}{
-		{"zero GPUs", 0, ""},
-		{"negative GPUs", -1, ""},
-		{"two GPUs", 2, "GPU:2"},
-		{"four GPUs", 4, "GPU:4"},
-		{"one GPU", 1, "GPU:1"},
+		{"zero GPUs", 0, "", ""},
+		{"negative GPUs", -1, "", ""},
+		{"two GPUs no type", 2, "", "GPU:2"},
+		{"four GPUs no type", 4, "", "GPU:4"},
+		{"one GPU no type", 1, "", "GPU:1"},
+		{"a100 two GPUs", 2, "a100", "A100:2"},
+		{"h100 four GPUs", 4, "h100", "H100:4"},
+		{"v100 one GPU", 1, "v100", "V100:1"},
+		{"t4 one GPU", 1, "t4", "T4:1"},
+		{"unknown type falls back", 2, "custom_gpu", "GPU:2"},
+		{"a100-80gb", 2, "a100-80gb", "A100-80GB:2"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, mapGPU(tt.gpuCount))
+			assert.Equal(t, tt.want, mapGPU(tt.gpuCount, tt.gpuType))
+		})
+	}
+}
+
+func TestNormalizeGPUType(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		want    string
+	}{
+		{"empty", "", ""},
+		{"a100", "a100", "A100"},
+		{"A100 uppercase", "A100", "A100"},
+		{"h100", "h100", "H100"},
+		{"v100", "v100", "V100"},
+		{"t4", "t4", "T4"},
+		{"l4", "l4", "L4"},
+		{"l40s", "l40s", "L40S"},
+		{"a100-80gb", "a100-80gb", "A100-80GB"},
+		{"a100-80g", "a100-80g", "A100-80GB"},
+		{"rtx4090", "rtx4090", "RTX4090"},
+		{"unknown", "custom_gpu", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, NormalizeGPUType(tt.input))
 		})
 	}
 }
