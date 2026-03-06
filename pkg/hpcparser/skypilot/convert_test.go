@@ -1,0 +1,329 @@
+package skypilot
+
+import (
+	"testing"
+	"time"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestConvert_BasicJobSpec(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName:           "my-training-job",
+		SourceScheduler:   "slurm",
+		DetectedScheduler: "slurm",
+		Resources: ir.Resources{
+			NodeCount: 1,
+			CpuCount:  4,
+			GpuCount:  2,
+			Memory:    "16G",
+			Walltime:  2 * time.Hour,
+		},
+		Environment: map[string]string{
+			"CUDA_VISIBLE_DEVICES": "0,1",
+			"BATCH_SIZE":           "64",
+		},
+		ScriptBody: "python train.py --epochs 100",
+		Directives: []ir.Directive{
+			{Key: "job-name", Value: "my-training-job", Raw: "#SBATCH --job-name=my-training-job", Explicit: true},
+			{Key: "cpus", Value: "4", Raw: "#SBATCH --cpus-per-task=4", Explicit: true},
+			{Key: "mem", Value: "16G", Raw: "#SBATCH --mem=16G", Explicit: true},
+			{Key: "gres", Value: "gpu:2", Raw: "#SBATCH --gres=gpu:2", Explicit: true},
+			{Key: "time", Value: "02:00:00", Raw: "#SBATCH --time=02:00:00", Explicit: true},
+		},
+	}
+
+	task, warnings := Convert(spec, "job.sh")
+
+	require.NotNil(t, task)
+	assert.Equal(t, "my-training-job", task.Name)
+	assert.Equal(t, "4+", task.Resources.Cpus)
+	assert.Equal(t, "16GB", task.Resources.Memory)
+	assert.Equal(t, "GPU:2", task.Resources.Accelerators)
+	assert.NotNil(t, task.Autostop)
+	assert.Equal(t, 120, task.Autostop.IdleMinutes)
+	assert.True(t, task.Autostop.Down)
+	assert.Equal(t, 0, task.NumNodes) // single node, no num_nodes
+	assert.Equal(t, "python train.py --epochs 100", task.Run)
+	assert.Equal(t, "0,1", task.Envs["CUDA_VISIBLE_DEVICES"])
+	assert.Equal(t, "64", task.Envs["BATCH_SIZE"])
+
+	// Check provenance
+	assert.Equal(t, "slurm", task.Provenance["scheduler"])
+	assert.Equal(t, "#SBATCH --job-name=my-training-job", task.Provenance["name"])
+	assert.Equal(t, "#SBATCH --cpus-per-task=4", task.Provenance["cpus"])
+	assert.Equal(t, "#SBATCH --mem=16G", task.Provenance["memory"])
+	assert.Equal(t, "#SBATCH --gres=gpu:2", task.Provenance["accelerators"])
+	assert.Equal(t, "#SBATCH --time=02:00:00", task.Provenance["walltime"])
+
+	// No warnings expected for a clean job
+	for _, w := range warnings {
+		assert.NotEqual(t, "run", w.Field, "unexpected run warning")
+		assert.NotEqual(t, "num_nodes", w.Field, "unexpected multi-node warning")
+	}
+}
+
+func TestConvert_MultiNodeWarning(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "distributed-job",
+		Resources: ir.Resources{
+			NodeCount: 4,
+			CpuCount:  8,
+		},
+		ScriptBody: "python distributed_train.py",
+	}
+
+	task, warnings := Convert(spec, "dist.sh")
+
+	assert.Equal(t, 4, task.NumNodes)
+
+	// Should warn about multi-node coordination
+	found := false
+	for _, w := range warnings {
+		if w.Field == "num_nodes" {
+			found = true
+			assert.Contains(t, w.Message, "distributed coordination")
+			assert.Contains(t, w.Message, "4 nodes")
+		}
+	}
+	assert.True(t, found, "expected multi-node warning")
+}
+
+func TestConvert_HPCCommandsWarning(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "hpc-job",
+		Resources: ir.Resources{
+			CpuCount: 4,
+		},
+		ScriptBody: `module load cuda/11.8
+srun --ntasks=4 python train.py
+module purge`,
+	}
+
+	task, warnings := Convert(spec, "hpc.sh")
+
+	assert.Contains(t, task.Run, "module load")
+	assert.Contains(t, task.Run, "srun")
+
+	// Should warn about HPC commands
+	found := false
+	for _, w := range warnings {
+		if w.Field == "run" {
+			found = true
+			assert.Contains(t, w.Message, "HPC commands")
+			assert.Contains(t, w.Message, "srun")
+			assert.Contains(t, w.Message, "module load")
+		}
+	}
+	assert.True(t, found, "expected HPC commands warning")
+}
+
+func TestConvert_ArrayJobWarning(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName:    "array-job",
+		ArrayIndex: "1-100:2",
+		Resources: ir.Resources{
+			CpuCount: 1,
+		},
+	}
+
+	_, warnings := Convert(spec, "array.sh")
+
+	found := false
+	for _, w := range warnings {
+		if w.Field == "array" {
+			found = true
+			assert.Contains(t, w.Message, "1-100:2")
+		}
+	}
+	assert.True(t, found, "expected array job warning")
+}
+
+func TestConvert_EmptySpec(t *testing.T) {
+	spec := &ir.JobSpec{}
+
+	task, _ := Convert(spec, "empty.sh")
+
+	assert.Empty(t, task.Name)
+	assert.Empty(t, task.Resources.Cpus)
+	assert.Empty(t, task.Resources.Memory)
+	assert.Nil(t, task.Autostop)
+	assert.Equal(t, 0, task.NumNodes)
+	assert.Empty(t, task.Run)
+	assert.Nil(t, task.Envs)
+}
+
+func TestConvert_DetectedSchedulerFallback(t *testing.T) {
+	spec := &ir.JobSpec{
+		DetectedScheduler: "pbs",
+		Resources: ir.Resources{
+			CpuCount: 2,
+		},
+	}
+
+	task, _ := Convert(spec, "pbs.sh")
+
+	assert.Equal(t, "pbs", task.Provenance["scheduler"])
+}
+
+func TestConvert_NoEnvironment(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "simple",
+		Resources: ir.Resources{
+			CpuCount: 1,
+		},
+	}
+
+	task, _ := Convert(spec, "simple.sh")
+
+	assert.Nil(t, task.Envs)
+}
+
+func TestSanitizeClusterName(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{
+			name:     "already valid",
+			input:    "my-job",
+			expected: "my-job",
+		},
+		{
+			name:     "uppercase to lowercase",
+			input:    "MY-TRAINING-JOB",
+			expected: "my-training-job",
+		},
+		{
+			name:     "spaces to hyphens",
+			input:    "my training job",
+			expected: "my-training-job",
+		},
+		{
+			name:     "underscores to hyphens",
+			input:    "my_training_job",
+			expected: "my-training-job",
+		},
+		{
+			name:     "special characters",
+			input:    "job@v2.0!test",
+			expected: "job-v2-0-test",
+		},
+		{
+			name:     "multiple consecutive special chars",
+			input:    "job---name___here",
+			expected: "job-name-here",
+		},
+		{
+			name:     "leading/trailing special chars",
+			input:    "---my-job---",
+			expected: "my-job",
+		},
+		{
+			name:     "empty string fallback",
+			input:    "",
+			expected: "hpcparser-job",
+		},
+		{
+			name:     "all special chars fallback",
+			input:    "!!!@@@",
+			expected: "hpcparser-job",
+		},
+		{
+			name:     "truncate long name",
+			input:    "this-is-a-very-long-job-name-that-exceeds-the-forty-character-limit",
+			expected: "this-is-a-very-long-job-name-that-exceed",
+		},
+		{
+			name:     "truncate removes trailing hyphen",
+			input:    "this-is-a-very-long-job-name-that-exceed-s-more",
+			expected: "this-is-a-very-long-job-name-that-exceed",
+		},
+		{
+			name:     "numeric only",
+			input:    "12345",
+			expected: "12345",
+		},
+		{
+			name:     "mixed case with numbers",
+			input:    "GPU_Job_V2",
+			expected: "gpu-job-v2",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := SanitizeClusterName(tt.input)
+			assert.Equal(t, tt.expected, result)
+		})
+	}
+}
+
+func TestConvert_ConstraintsWarning(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName:     "constrained-job",
+		Constraints: "gpu-v100",
+		Resources: ir.Resources{
+			CpuCount: 4,
+		},
+	}
+
+	_, warnings := Convert(spec, "job.sh")
+
+	found := false
+	for _, w := range warnings {
+		if w.Field == "constraints" {
+			found = true
+			assert.Contains(t, w.Message, "gpu-v100")
+		}
+	}
+	assert.True(t, found, "expected constraints warning from MapResources")
+}
+
+func TestConvert_ProvenanceMapFromDirectives(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "prov-test",
+		Resources: ir.Resources{
+			NodeCount: 2,
+			CpuCount:  8,
+			Memory:    "32G",
+			Walltime:  1 * time.Hour,
+		},
+		Directives: []ir.Directive{
+			{Key: "job-name", Value: "prov-test", Raw: "#SBATCH -J prov-test", Explicit: true},
+			{Key: "nodes", Value: "2", Raw: "#SBATCH -N 2", Explicit: true},
+			{Key: "ntasks", Value: "8", Raw: "#SBATCH --ntasks=8", Explicit: true},
+			{Key: "memory", Value: "32G", Raw: "#SBATCH --mem=32G", Explicit: true},
+			{Key: "time", Value: "01:00:00", Raw: "#SBATCH --time=01:00:00", Explicit: true},
+		},
+	}
+
+	task, _ := Convert(spec, "prov.sh")
+
+	assert.Equal(t, "#SBATCH -J prov-test", task.Provenance["name"])
+	assert.Equal(t, "#SBATCH -N 2", task.Provenance["num_nodes"])
+	assert.Equal(t, "#SBATCH --ntasks=8", task.Provenance["cpus"])
+	assert.Equal(t, "#SBATCH --mem=32G", task.Provenance["memory"])
+	assert.Equal(t, "#SBATCH --time=01:00:00", task.Provenance["walltime"])
+}
+
+func TestConvert_NonExplicitDirectivesIgnored(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "defaults",
+		Resources: ir.Resources{
+			CpuCount: 1,
+		},
+		Directives: []ir.Directive{
+			{Key: "cpus", Value: "1", Raw: "#SBATCH --cpus-per-task=1", Explicit: false},
+		},
+	}
+
+	task, _ := Convert(spec, "defaults.sh")
+
+	// Non-explicit directives should not appear in provenance
+	_, hasCpus := task.Provenance["cpus"]
+	assert.False(t, hasCpus, "non-explicit directive should not be in provenance")
+}
