@@ -9,11 +9,12 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 6 of 9 (Testing Infrastructure)
-Status: Phase complete
-Last activity: 2026-03-03 - Completed 06-03-PLAN.md (Fuzzing Tests)
+Phase: 7 of 9 (Sky Pilot Integration)
+Plan: 02 of N in phase
+Status: In progress
+Last activity: 2026-03-05 - Completed 07-02-PLAN.md (Sky CLI Runner)
 
-Progress: [███████████████████████████████████████] 100% (21/21 plans)
+Progress: [███████████████████████████████████████░░] ~95% (22/23+ plans)
 
 ## Performance Metrics
 
@@ -117,6 +118,9 @@ Recent decisions affecting current work:
 | 06-04 | CI triggers on all branches (not just main) | Early issue detection during feature development |
 | 06-04 | Coverage gate blocks PRs below 95% parser threshold | Enforces code quality on critical parser code |
 | 06-04 | Quick fuzz tests (30s per target) on PRs | Keeps CI fast while ensuring parser robustness |
+| 07-02 | Always --yes on launch/cancel/down to skip interactive prompts | Sky CLI defaults to prompting; non-interactive subprocess execution |
+| 07-02 | Always --down on launch for auto-terminate | Clusters auto-terminate when job completes per user autostop decision |
+| 07-02 | Mock testing via temp shell scripts | Realistic subprocess testing without requiring sky CLI installed |
 
 ### Pending Todos
 
@@ -132,6 +136,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-03 21:25 UTC
-Stopped at: Completed 06-03-PLAN.md (Fuzzing Tests)
+Last session: 2026-03-06 02:00 UTC
+Stopped at: Completed 07-02-PLAN.md (Sky CLI Runner)
 Resume file: None
