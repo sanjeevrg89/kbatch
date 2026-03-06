@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 7 of 9 (Sky Pilot Integration)
-Plan: 02 of N in phase
+Plan: 01 of 5 in phase
 Status: In progress
-Last activity: 2026-03-05 - Completed 07-02-PLAN.md (Sky CLI Runner)
+Last activity: 2026-03-06 - Completed 07-01-PLAN.md (Resource Mapping & YAML Gen)
 
-Progress: [███████████████████████████████████████░░] ~95% (22/23+ plans)
+Progress: [███████████████████████████████████████░░] ~92% (22/24 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 21
+- Total plans completed: 22
 - Average duration: 3 min
-- Total execution time: 0.9 hours
+- Total execution time: 1.0 hours
 
 **By Phase:**
 
@@ -33,6 +33,7 @@ Progress: [███████████████████████
 | 04-cli-tool | 1 | 15min | 15min |
 | 05-python-sdk | 3 | 13min | 4min |
 | 06-testing-infrastructure | 4 | 15min | 4min |
+| 07-sky-pilot-integration | 1 | 3min | 3min |
 
 **Recent Trend:**
 - Last 5 plans: 5min, 4min, 4min, 4min, 2min
@@ -118,6 +119,11 @@ Recent decisions affecting current work:
 | 06-04 | CI triggers on all branches (not just main) | Early issue detection during feature development |
 | 06-04 | Coverage gate blocks PRs below 95% parser threshold | Enforces code quality on critical parser code |
 | 06-04 | Quick fuzz tests (30s per target) on PRs | Keeps CI fast while ensuring parser robustness |
+| 07-01 | MapResources returns MapResourcesResult struct | Cleaner API than multiple return values |
+| 07-01 | Memory with no unit assumes MB | Common HPC convention |
+| 07-01 | CPU mapped to N+ format (minimum CPUs) | Sky Pilot "at least N" semantics |
+| 07-01 | Walltime maps to autostop with Down=true | Per user decision; provenance comment notes semantic difference |
+| 07-01 | Envs sorted alphabetically in YAML | Deterministic output |
 | 07-02 | Always --yes on launch/cancel/down to skip interactive prompts | Sky CLI defaults to prompting; non-interactive subprocess execution |
 | 07-02 | Always --down on launch for auto-terminate | Clusters auto-terminate when job completes per user autostop decision |
 | 07-02 | Mock testing via temp shell scripts | Realistic subprocess testing without requiring sky CLI installed |
@@ -136,6 +142,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-06 02:00 UTC
-Stopped at: Completed 07-02-PLAN.md (Sky CLI Runner)
+Last session: 2026-03-06 02:02 UTC
+Stopped at: Completed 07-01-PLAN.md (Resource Mapping & YAML Gen)
 Resume file: None
