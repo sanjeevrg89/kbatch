@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 8 of 9 (Cloud Provider Support)
-Plan: 01 of 4 in phase
-Status: In progress
-Last activity: 2026-03-06 - Completed 08-01-PLAN.md (GPU Type Mapping and Infra Plumbing)
+Plan: 02 of 4 in phase
+Status: In progress, Wave 2 complete
+Last activity: 2026-03-06 - Completed 08-02-PLAN.md (CLI Infra Flag Wiring)
 
-Progress: [████████████████████████████████████████░] 93% (26/28 plans)
+Progress: [█████████████████████████████████████████░] 96% (27/28 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 26
+- Total plans completed: 27
 - Average duration: 3 min
-- Total execution time: 1.2 hours
+- Total execution time: 1.25 hours
 
 **By Phase:**
 
@@ -35,10 +35,10 @@ Progress: [███████████████████████
 | 06-testing-infrastructure | 4 | 15min | 4min |
 | 07-sky-pilot-integration | 5 | 5min | 1min |
 
-| 08-cloud-provider-support | 2 | 7min | 4min |
+| 08-cloud-provider-support | 3 | 10min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: 2min, 1min, 1min, 3min, 4min
+- Last 5 plans: 1min, 1min, 3min, 4min, 3min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -144,6 +144,8 @@ Recent decisions affecting current work:
 | 08-04 | Consistent 6-section structure for cloud guides | Easy navigation across all 9 clouds |
 | 08-04 | K8s guide warns about absolute paths | HPC scripts use /scratch etc. which fail in pods |
 | 08-04 | CoreWeave as first-class cloud despite CKS interface | SkyPilot treats it separately from generic K8s |
+| 08-02 | --infra placed before --dryrun in Launch args | SkyPilot convention: resource flags before execution flags |
+| 08-02 | Install suggestion expanded to all 9 cloud extras | Users targeting any cloud need the appropriate extra installed |
 
 ### Pending Todos
 
@@ -159,6 +161,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-06 13:20 UTC
-Stopped at: Completed 08-01-PLAN.md (GPU Type Mapping and Infra Plumbing)
+Last session: 2026-03-06 13:32 UTC
+Stopped at: Completed 08-02-PLAN.md (CLI Infra Flag Wiring)
 Resume file: None
