@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = "0.1.0"
+var version = "0.2.0"
 
 // Global registry initialized in main (NOT via init())
 var registry *parser.Registry
@@ -21,11 +21,19 @@ var rootCmd = &cobra.Command{
 Parse job scripts from Slurm, PBS, LSF, Grid Engine, HTCondor, and LoadLeveler.
 Outputs structured JSON/YAML for programmatic consumption.
 
+Sky Pilot integration converts HPC scripts to cloud-native tasks, enabling
+seamless migration from on-premise clusters to cloud infrastructure.
+
 Examples:
-  hpcparser parse job.sh              Parse and output as JSON
+  hpcparser parse job.sh                 Parse and output as JSON
   hpcparser parse job.sh --format yaml   Output as YAML
-  hpcparser detect job.sh             Detect scheduler type
-  hpcparser validate job.sh           Validate syntax
+  hpcparser detect job.sh                Detect scheduler type
+  hpcparser validate job.sh              Validate syntax
+  hpcparser sky-config job.sh            Generate Sky Pilot YAML
+  hpcparser deploy job.sh                Deploy to cloud via Sky Pilot
+  hpcparser status                       Show Sky Pilot cluster status
+  hpcparser cancel mycluster             Cancel cluster jobs
+  hpcparser logs mycluster -f            Stream cluster logs
 
 Supported Schedulers:
   Slurm (#SBATCH), PBS (#PBS), LSF (#BSUB),
@@ -41,6 +49,13 @@ func main() {
 	rootCmd.AddCommand(parseCmd)
 	rootCmd.AddCommand(validateCmd)
 	rootCmd.AddCommand(detectCmd)
+
+	// Sky Pilot integration commands
+	rootCmd.AddCommand(skyConfigCmd)
+	rootCmd.AddCommand(deployCmd)
+	rootCmd.AddCommand(statusCmd)
+	rootCmd.AddCommand(cancelCmd)
+	rootCmd.AddCommand(logsCmd)
 
 	// Execute root command
 	if err := rootCmd.Execute(); err != nil {
