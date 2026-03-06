@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 8 of 9 (Cloud Provider Support)
-Plan: 02 of 4 in phase
-Status: In progress, Wave 2 complete
-Last activity: 2026-03-06 - Completed 08-02-PLAN.md (CLI Infra Flag Wiring)
+Plan: 03 of 4 in phase
+Status: In progress, Wave 3 complete
+Last activity: 2026-03-06 - Completed 08-03-PLAN.md (Phase 8 Test Coverage)
 
-Progress: [█████████████████████████████████████████░] 96% (27/28 plans)
+Progress: [██████████████████████████████████████████] 100% (28/28 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 27
+- Total plans completed: 28
 - Average duration: 3 min
-- Total execution time: 1.25 hours
+- Total execution time: 1.30 hours
 
 **By Phase:**
 
@@ -35,10 +35,10 @@ Progress: [███████████████████████
 | 06-testing-infrastructure | 4 | 15min | 4min |
 | 07-sky-pilot-integration | 5 | 5min | 1min |
 
-| 08-cloud-provider-support | 3 | 10min | 3min |
+| 08-cloud-provider-support | 4 | 13min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: 1min, 1min, 3min, 4min, 3min
+- Last 5 plans: 1min, 3min, 4min, 3min, 3min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -146,6 +146,8 @@ Recent decisions affecting current work:
 | 08-04 | CoreWeave as first-class cloud despite CKS interface | SkyPilot treats it separately from generic K8s |
 | 08-02 | --infra placed before --dryrun in Launch args | SkyPilot convention: resource flags before execution flags |
 | 08-02 | Install suggestion expanded to all 9 cloud extras | Users targeting any cloud need the appropriate extra installed |
+| 08-03 | Vendor-prefixed GPU names fall back to generic GPU:N | gpuTypeMap uses bare names; vendor prefixes are site-specific |
+| 08-03 | absolutePathPattern matches substrings with /word/word | Relative paths containing slash-separated segments trigger K8s warning |
 
 ### Pending Todos
 
@@ -161,6 +163,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-06 13:32 UTC
-Stopped at: Completed 08-02-PLAN.md (CLI Infra Flag Wiring)
+Last session: 2026-03-06 13:36 UTC
+Stopped at: Completed 08-03-PLAN.md (Phase 8 Test Coverage)
 Resume file: None
