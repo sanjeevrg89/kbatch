@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Parse any HPC job script, anywhere, with perfect accuracy and extensibility.
-**Current focus:** Phase 8 - Cloud Provider Support
+**Current focus:** Phase 9 - Deployment Features
 
 ## Current Position
 
 Phase: 8 of 9 (Cloud Provider Support)
-Plan: 03 of 4 in phase
-Status: In progress, Wave 3 complete
-Last activity: 2026-03-06 - Completed 08-03-PLAN.md (Phase 8 Test Coverage)
+Plan: 04 of 4 in phase
+Status: Phase complete
+Last activity: 2026-03-06 - Completed Phase 8 (Cloud Provider Support)
 
 Progress: [██████████████████████████████████████████] 100% (28/28 plans)
 
