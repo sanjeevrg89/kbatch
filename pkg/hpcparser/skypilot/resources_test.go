@@ -75,27 +75,89 @@ func TestMapGPU(t *testing.T) {
 
 func TestNormalizeGPUType(t *testing.T) {
 	tests := []struct {
-		name    string
-		input   string
-		want    string
+		name  string
+		input string
+		want  string
 	}{
+		// Empty / unknown
 		{"empty", "", ""},
+		{"unknown type", "custom_gpu", ""},
+		{"unknown vendor prefix", "nvidia_a100", ""},
+
+		// All gpuTypeMap entries
 		{"a100", "a100", "A100"},
 		{"A100 uppercase", "A100", "A100"},
+		{"a100-80g", "a100-80g", "A100-80GB"},
+		{"a100-80gb", "a100-80gb", "A100-80GB"},
+		{"a100-sxm", "a100-sxm", "A100-80GB-SXM"},
 		{"h100", "h100", "H100"},
+		{"H100 uppercase", "H100", "H100"},
+		{"h100-sxm", "h100-sxm", "H100-SXM"},
+		{"h200", "h200", "H200"},
 		{"v100", "v100", "V100"},
 		{"t4", "t4", "T4"},
 		{"l4", "l4", "L4"},
+		{"l40", "l40", "L40"},
 		{"l40s", "l40s", "L40S"},
-		{"a100-80gb", "a100-80gb", "A100-80GB"},
-		{"a100-80g", "a100-80g", "A100-80GB"},
+		{"a10", "a10", "A10"},
+		{"a10g", "a10g", "A10G"},
+		{"a40", "a40", "A40"},
+		{"a6000", "a6000", "A6000"},
+		{"rtx3090", "rtx3090", "RTX3090"},
 		{"rtx4090", "rtx4090", "RTX4090"},
-		{"unknown", "custom_gpu", ""},
+
+		// Mixed case normalization
+		{"mixed case A100", "A100", "A100"},
+		{"mixed case H100", "h100", "H100"},
+		{"mixed case L40S", "L40S", "L40S"},
+		{"mixed case RTX4090", "RTX4090", "RTX4090"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Equal(t, tt.want, NormalizeGPUType(tt.input))
+		})
+	}
+}
+
+func TestMapGPUWithType(t *testing.T) {
+	tests := []struct {
+		name     string
+		count    int
+		gpuType  string
+		expected string
+	}{
+		{"a100 x2", 2, "a100", "A100:2"},
+		{"h100 x4", 4, "h100", "H100:4"},
+		{"unknown falls back to GPU", 1, "unknown_gpu", "GPU:1"},
+		{"empty type falls back to GPU", 2, "", "GPU:2"},
+		{"zero count returns empty", 0, "a100", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, mapGPU(tt.count, tt.gpuType))
+		})
+	}
+}
+
+func TestMapGPUWithVendorPrefix(t *testing.T) {
+	// Vendor-prefixed GPU names (e.g., "nvidia_a100") are not in the gpuTypeMap,
+	// so they should fall back to generic GPU:N format.
+	tests := []struct {
+		name     string
+		count    int
+		gpuType  string
+		expected string
+	}{
+		{"nvidia_a100 fallback", 2, "nvidia_a100", "GPU:2"},
+		{"nvidia_h100 fallback", 4, "nvidia_h100", "GPU:4"},
+		{"amd_mi250 fallback", 1, "amd_mi250", "GPU:1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.expected, mapGPU(tt.count, tt.gpuType))
 		})
 	}
 }
