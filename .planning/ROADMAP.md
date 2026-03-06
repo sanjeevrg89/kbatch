@@ -153,15 +153,13 @@ Plans:
   4. Jobs can deploy to GPU clouds (Lambda Labs, CoreWeave, RunPod)
   5. Jobs can deploy to on-prem Kubernetes clusters
   6. Jobs can deploy to IBM Cloud and Oracle Cloud
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 08-01: Add AWS deployment support
-- [ ] 08-02: Add GCP deployment support
-- [ ] 08-03: Add Azure deployment support
-- [ ] 08-04: Add GPU cloud providers (Lambda, CoreWeave, RunPod)
-- [ ] 08-05: Add on-prem Kubernetes support
-- [ ] 08-06: Add IBM Cloud and Oracle Cloud support
+- [ ] 08-01-PLAN.md — GPU type capture in IR/Slurm and infra field plumbing in SkyTask/YAML
+- [ ] 08-02-PLAN.md — Wire --infra flag through CLI commands and Runner.Launch
+- [ ] 08-03-PLAN.md — Tests for GPU type mapping, infra field, K8s warnings, gres variants
+- [ ] 08-04-PLAN.md — Per-cloud setup documentation for all 9 supported clouds
 
 ### Phase 9: Deployment Features
 **Goal**: Advanced deployment features for production workloads
@@ -196,5 +194,5 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 5. Python SDK | 3/3 | Complete | 2026-03-03 |
 | 6. Testing Infrastructure | 4/4 | Complete | 2026-03-03 | - |
 | 7. Sky Pilot Integration | 5/5 | Complete | 2026-03-05 |
-| 8. Cloud Provider Support | 0/TBD | Not started | - |
+| 8. Cloud Provider Support | 0/4 | Not started | - |
 | 9. Deployment Features | 0/TBD | Not started | - |
