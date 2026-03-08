@@ -36,8 +36,13 @@ Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
 
 ### Active
 
-- [ ] World-class documentation and examples
-- [ ] Semantic versioning and reproducible builds
+**v1.1 — Open Source Release Polish:**
+- [ ] Code cleanup (dead code, SDK gpu_type fix, missing parser tests, benchmarks)
+- [ ] Documentation (godoc, README, Python SDK docs, examples, CITATION.cff)
+- [ ] Release infrastructure (goreleaser, shell completions, Homebrew, PyPI, CHANGELOG)
+- [ ] Community readiness (LICENSE, CODE_OF_CONDUCT, SECURITY.md, issue templates, semver)
+
+**v2.0 (deferred):**
 - [ ] Array job parsing (Slurm --array, PBS -J, SGE -t)
 - [ ] Dependency graph parsing
 - [ ] WASM compilation for browser/edge deployment
@@ -85,5 +90,9 @@ Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
 | Managed jobs for spot | sky jobs launch handles preemption recovery | Good |
 | Auto-teardown on cancel | sky down --yes prevents orphaned resources | Good |
 
+## Current Milestone: v1.1 Open Source Polish
+
+**Goal:** Make hpcparser ready for public open source release with world-class documentation, automated releases, and community governance.
+
 ---
-*Last updated: 2026-03-07 after v1.0 milestone*
+*Last updated: 2026-03-08 after v1.1 milestone start*
