@@ -8,6 +8,13 @@ import (
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 )
 
+// ConvertOptions holds options for the Convert function.
+type ConvertOptions struct {
+	Infra   string  // target cloud/region (e.g., "aws/us-west-2", "kubernetes")
+	Spot    bool    // use spot/preemptible instances
+	MaxCost float64 // max hourly cost (0 = no limit)
+}
+
 // hpcCommandPatterns matches common HPC-specific commands that won't work in cloud.
 var hpcCommandPatterns = regexp.MustCompile(`\b(srun|mpirun|mpiexec|ibrun|module\s+load|module\s+purge|module\s+swap)\b`)
 
@@ -17,15 +24,15 @@ var absolutePathPattern = regexp.MustCompile(`/\w+/\w+`)
 // Convert transforms a parsed JobSpec into a SkyTask with correct resource mapping.
 // It builds a provenance map linking each SkyTask field to its source directive raw text,
 // and emits warnings for HPC constructs that cannot be directly mapped to Sky Pilot.
-// The infra parameter specifies the target cloud/region (e.g., "aws/us-west-2", "kubernetes").
-func Convert(spec *ir.JobSpec, sourceFile string, infra string) (*SkyTask, []Warning) {
+// The opts parameter specifies conversion options including target cloud/region and spot settings.
+func Convert(spec *ir.JobSpec, sourceFile string, opts ConvertOptions) (*SkyTask, []Warning) {
 	task := &SkyTask{
 		Provenance: make(map[string]string),
 	}
 	var warnings []Warning
 
 	// Set infra target
-	task.Infra = infra
+	task.Infra = opts.Infra
 
 	// Record scheduler provenance
 	if spec.SourceScheduler != "" {
@@ -51,6 +58,17 @@ func Convert(spec *ir.JobSpec, sourceFile string, infra string) (*SkyTask, []War
 	task.Autostop = result.Autostop
 	task.NumNodes = result.NumNodes
 	warnings = append(warnings, result.Warnings...)
+
+	// Apply spot instance settings
+	if opts.Spot {
+		task.Resources.UseSpot = true
+		task.Resources.JobRecovery = "FAILOVER"
+	}
+
+	// Apply max cost
+	if opts.MaxCost > 0 {
+		task.MaxCost = opts.MaxCost
+	}
 
 	// Set resource provenance from directives
 	if raw, ok := provMap["nodes"]; ok {
@@ -118,7 +136,7 @@ func Convert(spec *ir.JobSpec, sourceFile string, infra string) (*SkyTask, []War
 	}
 
 	// Warn about absolute paths in script body when targeting Kubernetes
-	if infra != "" && (strings.Contains(strings.ToLower(infra), "kubernetes") || strings.Contains(strings.ToLower(infra), "k8s")) {
+	if opts.Infra != "" && (strings.Contains(strings.ToLower(opts.Infra), "kubernetes") || strings.Contains(strings.ToLower(opts.Infra), "k8s")) {
 		if spec.ScriptBody != "" {
 			if paths := absolutePathPattern.FindAllString(spec.ScriptBody, -1); len(paths) > 0 {
 				unique := uniqueStrings(paths)

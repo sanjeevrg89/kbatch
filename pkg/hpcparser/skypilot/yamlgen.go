@@ -23,6 +23,9 @@ type SkyTask struct {
 	// Infra is the cloud/region target (e.g., "aws/us-west-2", "kubernetes")
 	Infra string
 
+	// MaxCost is the maximum hourly cost limit (0 = no limit)
+	MaxCost float64
+
 	// Autostop holds autostop configuration derived from walltime
 	Autostop *SkyAutostop
 

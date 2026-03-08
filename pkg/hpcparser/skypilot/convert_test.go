@@ -35,7 +35,7 @@ func TestConvert_BasicJobSpec(t *testing.T) {
 		},
 	}
 
-	task, warnings := Convert(spec, "job.sh", "")
+	task, warnings := Convert(spec, "job.sh", ConvertOptions{})
 
 	require.NotNil(t, task)
 	assert.Equal(t, "my-training-job", task.Name)
@@ -75,7 +75,7 @@ func TestConvert_MultiNodeWarning(t *testing.T) {
 		ScriptBody: "python distributed_train.py",
 	}
 
-	task, warnings := Convert(spec, "dist.sh", "")
+	task, warnings := Convert(spec, "dist.sh", ConvertOptions{})
 
 	assert.Equal(t, 4, task.NumNodes)
 
@@ -102,7 +102,7 @@ srun --ntasks=4 python train.py
 module purge`,
 	}
 
-	task, warnings := Convert(spec, "hpc.sh", "")
+	task, warnings := Convert(spec, "hpc.sh", ConvertOptions{})
 
 	assert.Contains(t, task.Run, "module load")
 	assert.Contains(t, task.Run, "srun")
@@ -129,7 +129,7 @@ func TestConvert_ArrayJobWarning(t *testing.T) {
 		},
 	}
 
-	_, warnings := Convert(spec, "array.sh", "")
+	_, warnings := Convert(spec, "array.sh", ConvertOptions{})
 
 	found := false
 	for _, w := range warnings {
@@ -144,7 +144,7 @@ func TestConvert_ArrayJobWarning(t *testing.T) {
 func TestConvert_EmptySpec(t *testing.T) {
 	spec := &ir.JobSpec{}
 
-	task, _ := Convert(spec, "empty.sh", "")
+	task, _ := Convert(spec, "empty.sh", ConvertOptions{})
 
 	assert.Empty(t, task.Name)
 	assert.Empty(t, task.Resources.Cpus)
@@ -163,7 +163,7 @@ func TestConvert_DetectedSchedulerFallback(t *testing.T) {
 		},
 	}
 
-	task, _ := Convert(spec, "pbs.sh", "")
+	task, _ := Convert(spec, "pbs.sh", ConvertOptions{})
 
 	assert.Equal(t, "pbs", task.Provenance["scheduler"])
 }
@@ -176,7 +176,7 @@ func TestConvert_NoEnvironment(t *testing.T) {
 		},
 	}
 
-	task, _ := Convert(spec, "simple.sh", "")
+	task, _ := Convert(spec, "simple.sh", ConvertOptions{})
 
 	assert.Nil(t, task.Envs)
 }
@@ -271,7 +271,7 @@ func TestConvert_ConstraintsWarning(t *testing.T) {
 		},
 	}
 
-	_, warnings := Convert(spec, "job.sh", "")
+	_, warnings := Convert(spec, "job.sh", ConvertOptions{})
 
 	found := false
 	for _, w := range warnings {
@@ -301,7 +301,7 @@ func TestConvert_ProvenanceMapFromDirectives(t *testing.T) {
 		},
 	}
 
-	task, _ := Convert(spec, "prov.sh", "")
+	task, _ := Convert(spec, "prov.sh", ConvertOptions{})
 
 	assert.Equal(t, "#SBATCH -J prov-test", task.Provenance["name"])
 	assert.Equal(t, "#SBATCH -N 2", task.Provenance["num_nodes"])
@@ -321,7 +321,7 @@ func TestConvert_NonExplicitDirectivesIgnored(t *testing.T) {
 		},
 	}
 
-	task, _ := Convert(spec, "defaults.sh", "")
+	task, _ := Convert(spec, "defaults.sh", ConvertOptions{})
 
 	// Non-explicit directives should not appear in provenance
 	_, hasCpus := task.Provenance["cpus"]
@@ -337,7 +337,7 @@ func TestConvertWithInfra(t *testing.T) {
 		ScriptBody: "echo hello",
 	}
 
-	task, _ := Convert(spec, "job.sh", "aws/us-west-2")
+	task, _ := Convert(spec, "job.sh", ConvertOptions{Infra: "aws/us-west-2"})
 
 	assert.Equal(t, "aws/us-west-2", task.Infra)
 }
@@ -350,7 +350,7 @@ func TestConvertWithEmptyInfra(t *testing.T) {
 		},
 	}
 
-	task, _ := Convert(spec, "job.sh", "")
+	task, _ := Convert(spec, "job.sh", ConvertOptions{})
 
 	assert.Empty(t, task.Infra)
 }
@@ -364,7 +364,7 @@ func TestConvertKubernetesPathWarning(t *testing.T) {
 		ScriptBody: "python /scratch/user/data/train.py",
 	}
 
-	_, warnings := Convert(spec, "job.sh", "kubernetes")
+	_, warnings := Convert(spec, "job.sh", ConvertOptions{Infra: "kubernetes"})
 
 	found := false
 	for _, w := range warnings {
@@ -386,7 +386,7 @@ func TestConvertKubernetesNoWarningForRelativePaths(t *testing.T) {
 		ScriptBody: "python train.py --config config.yaml",
 	}
 
-	_, warnings := Convert(spec, "job.sh", "kubernetes")
+	_, warnings := Convert(spec, "job.sh", ConvertOptions{Infra: "kubernetes"})
 
 	for _, w := range warnings {
 		if w.Field == "infra" {
@@ -408,7 +408,7 @@ func TestConvertGPUTypeFlowsToAccelerators(t *testing.T) {
 		},
 	}
 
-	task, _ := Convert(spec, "gpu.sh", "")
+	task, _ := Convert(spec, "gpu.sh", ConvertOptions{})
 
 	assert.Equal(t, "A100:2", task.Resources.Accelerators)
 }
