@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -15,6 +16,8 @@ import (
 var deployDryRun bool
 var deployCluster string
 var deployInfra string
+var deploySpot bool
+var deployMaxCost float64
 
 var deployCmd = &cobra.Command{
 	Use:   "deploy [script]",
@@ -31,6 +34,8 @@ Examples:
   hpcparser deploy job.sh --infra aws        Deploy to AWS
   hpcparser deploy job.sh --infra gcp/us-west1  Deploy to GCP region
   hpcparser deploy job.sh --infra kubernetes Deploy to local K8s
+  hpcparser deploy job.sh --spot              Use spot instances for cost savings
+  hpcparser deploy job.sh --max-cost 2.50     Set $2.50/hr budget limit
 
 The deploy command:
   1. Parses the HPC script (auto-detects scheduler)
@@ -38,7 +43,7 @@ The deploy command:
   3. Shows a resource summary with any warnings
   4. Prompts for y/N confirmation
   5. Writes Sky Pilot YAML to a temp file
-  6. Launches via "sky launch" with streaming output`,
+  6. Launches via "sky launch" (or "sky jobs launch" for spot) with streaming output`,
 	Args: cobra.ExactArgs(1),
 	RunE: deployRun,
 }
@@ -47,6 +52,8 @@ func init() {
 	deployCmd.Flags().BoolVar(&deployDryRun, "dry-run", false, "Show what would happen without launching")
 	deployCmd.Flags().StringVarP(&deployCluster, "cluster", "c", "", "Cluster name (default: derived from job name)")
 	deployCmd.Flags().StringVar(&deployInfra, "infra", "", "Target infrastructure (e.g., aws, gcp/us-central1, kubernetes)")
+	deployCmd.Flags().BoolVar(&deploySpot, "spot", false, "Use spot/preemptible instances (managed by SkyPilot)")
+	deployCmd.Flags().Float64Var(&deployMaxCost, "max-cost", 0, "Maximum hourly cost in USD (0 = no limit)")
 }
 
 // requireSky creates a new skypilot.Runner, returning a user-friendly error
@@ -61,6 +68,47 @@ func requireSky() (*skypilot.Runner, error) {
 			"Underlying error: %w", err)
 	}
 	return runner, nil
+}
+
+// captureDryrunCostReasoning runs "sky launch --dryrun" on the YAML file and
+// parses the output for cost/cloud selection reasoning. Returns a human-readable
+// selection string, or a fallback message if parsing fails.
+func captureDryrunCostReasoning(yamlPath string) string {
+	fallback := "auto (SkyPilot picks cheapest cloud meeting requirements)"
+
+	skyPath, err := exec.LookPath("sky")
+	if err != nil {
+		return fallback
+	}
+
+	cmd := exec.Command(skyPath, "launch", "--dryrun", yamlPath, "--yes")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		return fallback
+	}
+
+	// Parse output for cost reasoning lines
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.Contains(trimmed, "Chosen resources:") ||
+			strings.Contains(trimmed, "chosen resources:") {
+			return trimmed
+		}
+	}
+
+	// Look for lines with cost summary patterns (e.g., "$X.XX/hr")
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if strings.Contains(trimmed, "$/hr") || strings.Contains(trimmed, "/hr") {
+			if strings.Contains(trimmed, "cloud") || strings.Contains(trimmed, "Cloud") ||
+				strings.Contains(trimmed, "region") || strings.Contains(trimmed, "Region") {
+				return trimmed
+			}
+		}
+	}
+
+	return fallback
 }
 
 func deployRun(cmd *cobra.Command, args []string) error {
@@ -78,8 +126,12 @@ func deployRun(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("parse error: %w", err)
 	}
 
-	// Convert to SkyTask
-	task, warnings := skypilot.Convert(jobspec, scriptPath, skypilot.ConvertOptions{Infra: deployInfra})
+	// Convert to SkyTask with all options
+	task, warnings := skypilot.Convert(jobspec, scriptPath, skypilot.ConvertOptions{
+		Infra:   deployInfra,
+		Spot:    deploySpot,
+		MaxCost: deployMaxCost,
+	})
 
 	// Determine cluster name
 	clusterName := deployCluster
@@ -102,6 +154,12 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	fmt.Fprintf(os.Stderr, "Cluster:   %s\n", clusterName)
 	if deployInfra != "" {
 		fmt.Fprintf(os.Stderr, "Infra:     %s\n", deployInfra)
+	}
+	if deploySpot {
+		fmt.Fprintf(os.Stderr, "Mode:      spot (managed, auto-recovery on preemption)\n")
+	}
+	if deployMaxCost > 0 {
+		fmt.Fprintf(os.Stderr, "Budget:    $%.2f/hr maximum\n", deployMaxCost)
 	}
 	fmt.Fprintln(os.Stderr)
 
@@ -186,7 +244,19 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	enc.Close()
 	tmpFile.Close()
 
+	// Cost reasoning: when no infra specified, capture dryrun cost selection
+	if deployInfra == "" {
+		fmt.Fprintln(os.Stderr, "\nCloud auto-selection:")
+		selection := captureDryrunCostReasoning(tmpFile.Name())
+		fmt.Fprintf(os.Stderr, "  Selection: %s\n", selection)
+		fmt.Fprintln(os.Stderr)
+	}
+
 	// Launch with streaming output
-	fmt.Fprintf(os.Stderr, "\nLaunching via sky launch %s -c %s ...\n\n", tmpFile.Name(), clusterName)
-	return runner.Launch(tmpFile.Name(), clusterName, false, deployInfra, false)
+	launchCmd := "sky launch"
+	if deploySpot {
+		launchCmd = "sky jobs launch"
+	}
+	fmt.Fprintf(os.Stderr, "Launching via %s %s ...\n\n", launchCmd, tmpFile.Name())
+	return runner.Launch(tmpFile.Name(), clusterName, false, deployInfra, deploySpot)
 }
