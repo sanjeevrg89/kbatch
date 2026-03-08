@@ -9,17 +9,17 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 
 ## Current Position
 
-Phase: 8 of 9 (Cloud Provider Support)
-Plan: 04 of 4 in phase
-Status: Phase complete
-Last activity: 2026-03-06 - Completed Phase 8 (Cloud Provider Support)
+Phase: 9 of 9 (Deployment Features)
+Plan: 02 of 5 in phase
+Status: In progress
+Last activity: 2026-03-07 - Completed 09-02-PLAN.md (HPC Distributed Command Translation)
 
-Progress: [██████████████████████████████████████████] 100% (28/28 plans)
+Progress: [████████████████████████████████████░░░░░] 88% (29/33 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 28
+- Total plans completed: 29
 - Average duration: 3 min
 - Total execution time: 1.30 hours
 
@@ -36,9 +36,10 @@ Progress: [███████████████████████
 | 07-sky-pilot-integration | 5 | 5min | 1min |
 
 | 08-cloud-provider-support | 4 | 13min | 3min |
+| 09-deployment-features | 1 | 3min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: 1min, 3min, 4min, 3min, 3min
+- Last 5 plans: 3min, 4min, 3min, 3min, 3min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -148,6 +149,10 @@ Recent decisions affecting current work:
 | 08-02 | Install suggestion expanded to all 9 cloud extras | Users targeting any cloud need the appropriate extra installed |
 | 08-03 | Vendor-prefixed GPU names fall back to generic GPU:N | gpuTypeMap uses bare names; vendor prefixes are site-specific |
 | 08-03 | absolutePathPattern matches substrings with /word/word | Relative paths containing slash-separated segments trigger K8s warning |
+| 09-02 | srun/mpirun/ibrun all map to torchrun with SkyPilot env vars | Unified distributed launch command for cloud |
+| 09-02 | module load/purge/swap/unload stripped with explanation | No module system in cloud; pip/conda in setup |
+| 09-02 | mpirun/mpiexec/ibrun get approximate translation WARNING | Translation may not be exact for all MPI programs |
+| 09-02 | Distributed commands translated regardless of numNodes | srun is a distributed command even on single node |
 
 ### Pending Todos
 
@@ -163,6 +168,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-06 13:36 UTC
-Stopped at: Completed 08-03-PLAN.md (Phase 8 Test Coverage)
+Last session: 2026-03-08 02:27 UTC
+Stopped at: Completed 09-02-PLAN.md (HPC Distributed Command Translation)
 Resume file: None
