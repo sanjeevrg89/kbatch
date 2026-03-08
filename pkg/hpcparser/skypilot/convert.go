@@ -105,22 +105,29 @@ func Convert(spec *ir.JobSpec, sourceFile string, opts ConvertOptions) (*SkyTask
 		}
 	}
 
-	// Map script body
+	// Map script body and translate HPC commands
+	hpcTranslated := false
 	if spec.ScriptBody != "" {
 		task.Run = spec.ScriptBody
 
-		// Warn about HPC-specific commands in script body
-		if matches := hpcCommandPatterns.FindAllString(spec.ScriptBody, -1); len(matches) > 0 {
-			unique := uniqueStrings(matches)
-			warnings = append(warnings, Warning{
-				Field:   "run",
-				Message: fmt.Sprintf("script contains HPC commands that may not work in cloud: %s", strings.Join(unique, ", ")),
-			})
+		// Translate HPC commands (srun, mpirun, mpiexec, ibrun, module load/purge/swap/unload)
+		// if multi-node or script contains distributed launch commands.
+		if spec.Resources.NodeCount > 1 || hpcCommandPatterns.MatchString(spec.ScriptBody) {
+			result := TranslateHPCCommands(spec.ScriptBody, spec.Resources.NodeCount)
+			if result.Changed {
+				task.Run = result.Script
+				hpcTranslated = true
+				for _, w := range result.Warnings {
+					warnings = append(warnings, Warning{Field: "run", Message: w})
+				}
+			}
 		}
 	}
 
-	// Warn about multi-node jobs needing distributed coordination
-	if task.NumNodes > 1 {
+	// Warn about multi-node jobs needing distributed coordination only if
+	// TranslateHPCCommands did NOT change the script (no HPC commands to translate
+	// but still multi-node).
+	if task.NumNodes > 1 && !hpcTranslated {
 		warnings = append(warnings, Warning{
 			Field:   "num_nodes",
 			Message: fmt.Sprintf("multi-node job (%d nodes) requires distributed coordination; ensure your script handles inter-node communication", task.NumNodes),

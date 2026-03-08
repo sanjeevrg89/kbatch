@@ -1,6 +1,7 @@
 package skypilot
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -91,7 +92,30 @@ func TestConvert_MultiNodeWarning(t *testing.T) {
 	assert.True(t, found, "expected multi-node warning")
 }
 
-func TestConvert_HPCCommandsWarning(t *testing.T) {
+func TestConvert_MultiNodeWithHPCCommandsNoCoordinationWarning(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "distributed-hpc",
+		Resources: ir.Resources{
+			NodeCount: 4,
+			CpuCount:  8,
+		},
+		ScriptBody: "srun --ntasks=4 python train.py",
+	}
+
+	task, warnings := Convert(spec, "dist.sh", ConvertOptions{})
+
+	assert.Equal(t, 4, task.NumNodes)
+	assert.Contains(t, task.Run, "torchrun")
+
+	// Should NOT have multi-node coordination warning since HPC commands were translated
+	for _, w := range warnings {
+		if w.Field == "num_nodes" {
+			t.Error("should not have multi-node coordination warning when HPC commands were translated")
+		}
+	}
+}
+
+func TestConvert_HPCCommandsTranslated(t *testing.T) {
 	spec := &ir.JobSpec{
 		JobName: "hpc-job",
 		Resources: ir.Resources{
@@ -104,20 +128,35 @@ module purge`,
 
 	task, warnings := Convert(spec, "hpc.sh", ConvertOptions{})
 
-	assert.Contains(t, task.Run, "module load")
-	assert.Contains(t, task.Run, "srun")
+	// Script should be translated: module commands removed, srun replaced with torchrun
+	assert.Contains(t, task.Run, "torchrun")
+	assert.Contains(t, task.Run, "[hpcparser] Removed")
+	assert.Contains(t, task.Run, "[hpcparser] Translated from")
+	// Original srun should not appear as an executable line (only in comments)
+	for _, line := range strings.Split(task.Run, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+		assert.NotContains(t, trimmed, "srun", "srun should be translated, not left as executable")
+		assert.NotContains(t, trimmed, "module load", "module load should be removed")
+	}
 
-	// Should warn about HPC commands
-	found := false
+	// Should have translation warnings from TranslateHPCCommands
+	foundSrun := false
+	foundModule := false
 	for _, w := range warnings {
 		if w.Field == "run" {
-			found = true
-			assert.Contains(t, w.Message, "HPC commands")
-			assert.Contains(t, w.Message, "srun")
-			assert.Contains(t, w.Message, "module load")
+			if strings.Contains(w.Message, "srun") {
+				foundSrun = true
+			}
+			if strings.Contains(w.Message, "module") {
+				foundModule = true
+			}
 		}
 	}
-	assert.True(t, found, "expected HPC commands warning")
+	assert.True(t, foundSrun, "expected srun translation warning")
+	assert.True(t, foundModule, "expected module removal warning")
 }
 
 func TestConvert_ArrayJobWarning(t *testing.T) {
