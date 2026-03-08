@@ -34,6 +34,8 @@ Examples:
   hpcparser status                       Show Sky Pilot cluster status
   hpcparser cancel mycluster             Cancel cluster jobs
   hpcparser logs mycluster -f            Stream cluster logs
+  hpcparser jobs                         Show managed spot job queue
+  hpcparser jobs cancel 42               Cancel managed spot job
 
 Supported Schedulers:
   Slurm (#SBATCH), PBS (#PBS), LSF (#BSUB),
@@ -56,6 +58,7 @@ func main() {
 	rootCmd.AddCommand(statusCmd)
 	rootCmd.AddCommand(cancelCmd)
 	rootCmd.AddCommand(logsCmd)
+	rootCmd.AddCommand(jobsCmd)
 
 	// Execute root command
 	if err := rootCmd.Execute(); err != nil {

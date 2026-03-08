@@ -12,6 +12,8 @@ var statusCmd = &cobra.Command{
 If a cluster name is provided, shows only that cluster's status.
 Without a cluster name, shows all clusters.
 
+For managed spot jobs (launched with --spot), use "hpcparser jobs" instead.
+
 Examples:
   hpcparser status              Show all clusters
   hpcparser status mycluster    Show specific cluster status
