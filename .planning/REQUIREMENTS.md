@@ -72,32 +72,32 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| QUAL-07 | - | Pending |
-| QUAL-08 | - | Pending |
-| QUAL-09 | - | Pending |
-| QUAL-10 | - | Pending |
-| QUAL-11 | - | Pending |
-| DOCS-01 | - | Pending |
-| DOCS-02 | - | Pending |
-| DOCS-03 | - | Pending |
-| DOCS-04 | - | Pending |
-| DOCS-05 | - | Pending |
-| REL-01 | - | Pending |
-| REL-02 | - | Pending |
-| REL-03 | - | Pending |
-| REL-04 | - | Pending |
-| REL-05 | - | Pending |
-| COMM-01 | - | Pending |
-| COMM-02 | - | Pending |
-| COMM-03 | - | Pending |
-| COMM-04 | - | Pending |
-| COMM-05 | - | Pending |
+| QUAL-07 | Phase 10 | Pending |
+| QUAL-08 | Phase 10 | Pending |
+| QUAL-09 | Phase 10 | Pending |
+| QUAL-10 | Phase 10 | Pending |
+| QUAL-11 | Phase 10 | Pending |
+| DOCS-01 | Phase 11 | Pending |
+| DOCS-02 | Phase 11 | Pending |
+| DOCS-03 | Phase 11 | Pending |
+| DOCS-04 | Phase 11 | Pending |
+| DOCS-05 | Phase 11 | Pending |
+| REL-01 | Phase 12 | Pending |
+| REL-02 | Phase 12 | Pending |
+| REL-03 | Phase 12 | Pending |
+| REL-04 | Phase 12 | Pending |
+| REL-05 | Phase 12 | Pending |
+| COMM-01 | Phase 13 | Pending |
+| COMM-02 | Phase 13 | Pending |
+| COMM-03 | Phase 13 | Pending |
+| COMM-04 | Phase 13 | Pending |
+| COMM-05 | Phase 13 | Pending |
 
 **Coverage:**
 - v1.1 requirements: 20 total
-- Mapped to phases: 0 (pending roadmap)
-- Unmapped: 20
+- Mapped to phases: 20
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-08*
-*Last updated: 2026-03-08 after initial definition*
+*Last updated: 2026-03-08 after roadmap creation*
