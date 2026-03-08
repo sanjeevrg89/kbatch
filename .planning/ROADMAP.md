@@ -171,14 +171,14 @@ Plans:
   3. Multi-node distributed jobs deploy correctly
   4. Job status can be monitored from CLI
   5. Jobs can be cancelled and resources cleaned up
-**Plans**: TBD
+**Plans**: 5 plans
 
 Plans:
-- [ ] 09-01: Implement cloud auto-selection logic
-- [ ] 09-02: Add spot/preemptible instance support
-- [ ] 09-03: Add multi-node job support
-- [ ] 09-04: Add job status monitoring
-- [ ] 09-05: Add job cancellation and cleanup
+- [ ] 09-01-PLAN.md — Spot instance data model and YAML generation
+- [ ] 09-02-PLAN.md — HPC distributed command translation
+- [ ] 09-03-PLAN.md — Deploy command enhancements (--spot, --max-cost, auto-selection)
+- [ ] 09-04-PLAN.md — Managed job lifecycle and auto-teardown on cancel
+- [ ] 09-05-PLAN.md — Comprehensive tests for all deployment features
 
 ## Progress
 
@@ -195,4 +195,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9
 | 6. Testing Infrastructure | 4/4 | Complete | 2026-03-03 | - |
 | 7. Sky Pilot Integration | 5/5 | Complete | 2026-03-05 |
 | 8. Cloud Provider Support | 4/4 | Complete | 2026-03-06 |
-| 9. Deployment Features | 0/TBD | Not started | - |
+| 9. Deployment Features | 0/5 | Not started | - |
