@@ -505,3 +505,105 @@ func TestConvertWithZeroMaxCost(t *testing.T) {
 
 	assert.Equal(t, 0.0, task.MaxCost)
 }
+
+func TestConvert_DistributedTranslation(t *testing.T) {
+	// Multi-node job with srun should be translated to torchrun
+	spec := &ir.JobSpec{
+		JobName: "distributed-train",
+		Resources: ir.Resources{
+			NodeCount: 2,
+			CpuCount:  8,
+			GpuCount:  4,
+		},
+		ScriptBody: "srun python train.py --distributed",
+	}
+
+	task, warnings := Convert(spec, "dist.sh", ConvertOptions{})
+
+	// srun should be translated to torchrun
+	assert.Contains(t, task.Run, "torchrun")
+	assert.NotContains(t, task.Run, "\nsrun ") // srun should not appear as executable line
+
+	// Should have translation warning about srun
+	foundSrun := false
+	for _, w := range warnings {
+		if w.Field == "run" && strings.Contains(w.Message, "srun") {
+			foundSrun = true
+		}
+	}
+	assert.True(t, foundSrun, "expected srun translation warning")
+}
+
+func TestConvert_SingleNodeNoTranslation(t *testing.T) {
+	// Single-node job with no HPC commands should pass script through unchanged
+	scriptBody := "python train.py --epochs 50 --lr 0.001"
+	spec := &ir.JobSpec{
+		JobName: "single-node",
+		Resources: ir.Resources{
+			NodeCount: 1,
+			CpuCount:  4,
+		},
+		ScriptBody: scriptBody,
+	}
+
+	task, warnings := Convert(spec, "single.sh", ConvertOptions{})
+
+	assert.Equal(t, scriptBody, task.Run)
+
+	// No run or num_nodes warnings expected
+	for _, w := range warnings {
+		if w.Field == "run" {
+			t.Errorf("unexpected run warning: %s", w.Message)
+		}
+		if w.Field == "num_nodes" {
+			t.Errorf("unexpected num_nodes warning: %s", w.Message)
+		}
+	}
+}
+
+func TestConvert_ConvertOptionsInfra(t *testing.T) {
+	// Verify ConvertOptions.Infra flows through correctly (backward compat)
+	spec := &ir.JobSpec{
+		JobName: "opts-infra-test",
+		Resources: ir.Resources{
+			CpuCount: 2,
+		},
+		ScriptBody: "echo hello",
+	}
+
+	task, _ := Convert(spec, "job.sh", ConvertOptions{Infra: "aws"})
+
+	assert.Equal(t, "aws", task.Infra)
+}
+
+func TestConvert_SpotWithDistributed(t *testing.T) {
+	// Spot + distributed: both features should work together
+	spec := &ir.JobSpec{
+		JobName: "spot-distributed",
+		Resources: ir.Resources{
+			NodeCount: 2,
+			CpuCount:  8,
+			GpuCount:  4,
+		},
+		ScriptBody: "srun python train.py",
+	}
+
+	task, warnings := Convert(spec, "job.sh", ConvertOptions{Spot: true, MaxCost: 2.50})
+
+	// Spot fields
+	assert.True(t, task.Resources.UseSpot)
+	assert.Equal(t, "FAILOVER", task.Resources.JobRecovery)
+	assert.Equal(t, 2.50, task.MaxCost)
+
+	// Distributed translation
+	assert.Contains(t, task.Run, "torchrun")
+
+	// Should have translation warning
+	foundSrun := false
+	for _, w := range warnings {
+		if w.Field == "run" && strings.Contains(w.Message, "srun") {
+			foundSrun = true
+		}
+	}
+	assert.True(t, foundSrun, "expected srun translation warning")
+}
