@@ -14,6 +14,8 @@ type SkyResources struct {
 	Memory       string
 	Accelerators string
 	DiskSize     int
+	UseSpot      bool   // whether to use spot/preemptible instances
+	JobRecovery  string // recovery strategy for managed spot jobs (e.g., "FAILOVER")
 }
 
 // SkyAutostop holds autostop configuration derived from HPC walltime.
