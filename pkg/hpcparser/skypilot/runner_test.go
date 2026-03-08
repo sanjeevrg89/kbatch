@@ -286,3 +286,75 @@ func TestRunnerRunCaptureError(t *testing.T) {
 	assert.Contains(t, err.Error(), "sky version failed")
 	assert.Empty(t, output)
 }
+
+func TestRunner_LaunchSpot(t *testing.T) {
+	runner, stdout, _ := newTestRunner(t, 0)
+
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "", true)
+	require.NoError(t, err)
+
+	output := strings.TrimSpace(stdout.String())
+	// spot=true should use "sky jobs launch"
+	assert.Contains(t, output, "jobs")
+	assert.Contains(t, output, "launch")
+	assert.Contains(t, output, "/tmp/task.yaml")
+	assert.Contains(t, output, "--yes")
+	// Managed spot jobs should NOT have --down or -c flags
+	assert.NotContains(t, output, "--down")
+	assert.NotContains(t, output, "-c")
+}
+
+func TestRunner_LaunchNonSpot(t *testing.T) {
+	runner, stdout, _ := newTestRunner(t, 0)
+
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "", false)
+	require.NoError(t, err)
+
+	output := strings.TrimSpace(stdout.String())
+	// spot=false should use "sky launch" with --down and -c
+	assert.Contains(t, output, "launch")
+	assert.Contains(t, output, "--down")
+	assert.Contains(t, output, "-c")
+	assert.Contains(t, output, "my-cluster")
+	assert.Contains(t, output, "--yes")
+	// Should NOT contain "jobs" subcommand
+	assert.NotContains(t, output, "jobs")
+}
+
+func TestRunner_LaunchSpotWithInfra(t *testing.T) {
+	runner, stdout, _ := newTestRunner(t, 0)
+
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "aws", true)
+	require.NoError(t, err)
+
+	output := strings.TrimSpace(stdout.String())
+	assert.Contains(t, output, "jobs")
+	assert.Contains(t, output, "launch")
+	assert.Contains(t, output, "--infra")
+	assert.Contains(t, output, "aws")
+	assert.NotContains(t, output, "--down")
+}
+
+func TestRunner_JobsQueue(t *testing.T) {
+	runner, stdout, _ := newTestRunner(t, 0)
+
+	err := runner.JobsQueue()
+	require.NoError(t, err)
+
+	output := strings.TrimSpace(stdout.String())
+	assert.Contains(t, output, "jobs")
+	assert.Contains(t, output, "queue")
+}
+
+func TestRunner_JobsCancel(t *testing.T) {
+	runner, stdout, _ := newTestRunner(t, 0)
+
+	err := runner.JobsCancel("42")
+	require.NoError(t, err)
+
+	output := strings.TrimSpace(stdout.String())
+	assert.Contains(t, output, "jobs")
+	assert.Contains(t, output, "cancel")
+	assert.Contains(t, output, "42")
+	assert.Contains(t, output, "--yes")
+}
