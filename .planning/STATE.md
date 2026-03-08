@@ -5,7 +5,7 @@
 See: .planning/PROJECT.md (updated 2026-02-22)
 
 **Core value:** Parse any HPC job script, anywhere, with perfect accuracy and extensibility.
-**Current focus:** Phase 9 - Deployment Features
+**Current focus:** Complete — all phases finished
 
 ## Current Position
 
