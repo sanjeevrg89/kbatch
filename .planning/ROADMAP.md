@@ -41,13 +41,13 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full details.
   3. skyconfig.go and deploy.go share a single parseJobScript implementation with no duplicated logic
   4. `go test -bench .` runs benchmarks for all 6 parsers reporting ops/sec and bytes/alloc
   5. PBS, LSF, GridEngine, and LoadLeveler each have dedicated test files with directive-level coverage matching Slurm's test depth
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 10-01: Remove dead code and deduplicate parseJobScript
-- [ ] 10-02: Add gpu_type to Python SDK models
-- [ ] 10-03: Add benchmark tests for all parsers
-- [ ] 10-04: Add dedicated unit tests for PBS, LSF, GridEngine, LoadLeveler
+- [ ] 10-01-PLAN.md -- Remove dead code and deduplicate parseJobScript
+- [ ] 10-02-PLAN.md -- Add gpu_type to Python SDK models
+- [ ] 10-03-PLAN.md -- Add benchmark tests for all parsers
+- [ ] 10-04-PLAN.md -- Add dedicated unit tests for PBS, LSF, GridEngine, LoadLeveler
 
 ### Phase 11: Documentation
 **Goal**: Developers can understand, use, and cite hpcparser from godoc, README, and examples alone
