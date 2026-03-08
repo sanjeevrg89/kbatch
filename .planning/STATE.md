@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-02-22)
 ## Current Position
 
 Phase: 9 of 9 (Deployment Features)
-Plan: 01 of 5 in phase
+Plan: 04 of 5 in phase
 Status: In progress
-Last activity: 2026-03-07 - Completed 09-01-PLAN.md (Spot Instance Data Model)
+Last activity: 2026-03-07 - Completed 09-04-PLAN.md (Spot Launch Routing and Managed Jobs)
 
-Progress: [██████████████████████████████████████░░░] 91% (30/33 plans)
+Progress: [████████████████████████████████████████░] 94% (31/33 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 30
+- Total plans completed: 31
 - Average duration: 3 min
-- Total execution time: 1.30 hours
+- Total execution time: 1.37 hours
 
 **By Phase:**
 
@@ -36,10 +36,10 @@ Progress: [███████████████████████
 | 07-sky-pilot-integration | 5 | 5min | 1min |
 
 | 08-cloud-provider-support | 4 | 13min | 3min |
-| 09-deployment-features | 2 | 18min | 9min |
+| 09-deployment-features | 3 | 22min | 7min |
 
 **Recent Trend:**
-- Last 5 plans: 4min, 3min, 3min, 3min, 15min
+- Last 5 plans: 3min, 3min, 3min, 15min, 4min
 - Trend: On track
 
 *Updated after each plan completion*
@@ -157,6 +157,9 @@ Recent decisions affecting current work:
 | 09-02 | module load/purge/swap/unload stripped with explanation | No module system in cloud; pip/conda in setup |
 | 09-02 | mpirun/mpiexec/ibrun get approximate translation WARNING | Translation may not be exact for all MPI programs |
 | 09-02 | Distributed commands translated regardless of numNodes | srun is a distributed command even on single node |
+| 09-04 | sky down --yes for cancel default | Avoids cancel+down race condition per RESEARCH.md Pitfall 2 |
+| 09-04 | Spot launch omits --down and -c flags | Managed jobs handle lifecycle and don't use cluster names |
+| 09-04 | Job ID with cancel requires --no-teardown | sky down tears down entire cluster, can't target single job |
 
 ### Pending Todos
 
@@ -172,6 +175,6 @@ None currently.
 
 ## Session Continuity
 
-Last session: 2026-03-08 02:39 UTC
-Stopped at: Completed 09-01-PLAN.md (Spot Instance Data Model)
+Last session: 2026-03-08 02:45 UTC
+Stopped at: Completed 09-04-PLAN.md (Spot Launch Routing and Managed Jobs)
 Resume file: None
