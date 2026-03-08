@@ -188,5 +188,5 @@ func deployRun(cmd *cobra.Command, args []string) error {
 
 	// Launch with streaming output
 	fmt.Fprintf(os.Stderr, "\nLaunching via sky launch %s -c %s ...\n\n", tmpFile.Name(), clusterName)
-	return runner.Launch(tmpFile.Name(), clusterName, false, deployInfra)
+	return runner.Launch(tmpFile.Name(), clusterName, false, deployInfra, false)
 }

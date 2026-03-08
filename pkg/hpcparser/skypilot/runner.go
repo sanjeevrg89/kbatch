@@ -40,21 +40,38 @@ func NewRunner() (*Runner, error) {
 	}, nil
 }
 
-// Launch runs "sky launch" with the given YAML file and cluster name.
+// Launch runs "sky launch" (or "sky jobs launch" when spot is true) with the
+// given YAML file and cluster name.
 // If dryRun is true, --dryrun is appended instead of executing.
 // If infra is non-empty, --infra is passed to target specific infrastructure
 // (e.g., "aws", "gcp/us-central1", "kubernetes").
 // The --yes flag is always included to skip confirmation prompts.
-// The --down flag is included to auto-terminate when the job completes.
-func (r *Runner) Launch(yamlPath, clusterName string, dryRun bool, infra string) error {
-	args := []string{"launch", yamlPath, "-c", clusterName, "--yes"}
+//
+// When spot is false (normal launch):
+//   - Uses "sky launch" with --down and -c clusterName
+//
+// When spot is true (managed spot job):
+//   - Uses "sky jobs launch" (managed jobs handle lifecycle)
+//   - Omits --down (managed jobs auto-recover from preemptions)
+//   - Omits -c cluster name (managed jobs don't use cluster names)
+func (r *Runner) Launch(yamlPath, clusterName string, dryRun bool, infra string, spot bool) error {
+	var args []string
+	if spot {
+		// Managed spot job: sky jobs launch <yaml> --yes [--infra ...]
+		args = []string{"jobs", "launch", yamlPath, "--yes"}
+	} else {
+		// Normal launch: sky launch <yaml> -c <cluster> --yes --down [--infra ...]
+		args = []string{"launch", yamlPath, "-c", clusterName, "--yes"}
+	}
 	if infra != "" {
 		args = append(args, "--infra", infra)
 	}
 	if dryRun {
 		args = append(args, "--dryrun")
 	}
-	args = append(args, "--down")
+	if !spot {
+		args = append(args, "--down")
+	}
 	return r.runStreaming(args...)
 }
 
@@ -96,6 +113,17 @@ func (r *Runner) Logs(clusterName string, follow bool) error {
 func (r *Runner) Down(clusterName string) error {
 	args := []string{"down", clusterName, "--yes"}
 	return r.runStreaming(args...)
+}
+
+// JobsQueue runs "sky jobs queue" to list managed spot jobs.
+func (r *Runner) JobsQueue() error {
+	return r.runStreaming("jobs", "queue")
+}
+
+// JobsCancel runs "sky jobs cancel" to cancel a managed spot job by ID.
+// The --yes flag is included to skip confirmation prompts.
+func (r *Runner) JobsCancel(jobID string) error {
+	return r.runStreaming("jobs", "cancel", jobID, "--yes")
 }
 
 // runStreaming executes the sky CLI with the given arguments, streaming

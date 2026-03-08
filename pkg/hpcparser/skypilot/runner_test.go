@@ -85,7 +85,7 @@ func newTestRunner(t *testing.T, exitCode int) (*Runner, *bytes.Buffer, *bytes.B
 func TestRunnerLaunch(t *testing.T) {
 	runner, stdout, _ := newTestRunner(t, 0)
 
-	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "")
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "", false)
 	require.NoError(t, err)
 
 	output := strings.TrimSpace(stdout.String())
@@ -102,7 +102,7 @@ func TestRunnerLaunch(t *testing.T) {
 func TestRunnerLaunchWithInfra(t *testing.T) {
 	runner, stdout, _ := newTestRunner(t, 0)
 
-	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "aws")
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "aws", false)
 	require.NoError(t, err)
 
 	output := strings.TrimSpace(stdout.String())
@@ -116,7 +116,7 @@ func TestRunnerLaunchWithInfra(t *testing.T) {
 func TestRunnerLaunchWithInfraRegion(t *testing.T) {
 	runner, stdout, _ := newTestRunner(t, 0)
 
-	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "gcp/us-central1")
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", false, "gcp/us-central1", false)
 	require.NoError(t, err)
 
 	output := strings.TrimSpace(stdout.String())
@@ -127,7 +127,7 @@ func TestRunnerLaunchWithInfraRegion(t *testing.T) {
 func TestRunnerLaunchDryRun(t *testing.T) {
 	runner, stdout, _ := newTestRunner(t, 0)
 
-	err := runner.Launch("/tmp/task.yaml", "my-cluster", true, "")
+	err := runner.Launch("/tmp/task.yaml", "my-cluster", true, "", false)
 	require.NoError(t, err)
 
 	output := strings.TrimSpace(stdout.String())
@@ -221,7 +221,7 @@ func TestRunnerDown(t *testing.T) {
 func TestRunnerErrorPropagation(t *testing.T) {
 	runner, _, _ := newTestRunner(t, 1)
 
-	err := runner.Launch("/tmp/task.yaml", "fail-cluster", false, "")
+	err := runner.Launch("/tmp/task.yaml", "fail-cluster", false, "", false)
 	assert.Error(t, err)
 	assert.Contains(t, err.Error(), "sky launch failed")
 }
