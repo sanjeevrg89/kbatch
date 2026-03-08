@@ -412,3 +412,57 @@ func TestConvertGPUTypeFlowsToAccelerators(t *testing.T) {
 
 	assert.Equal(t, "A100:2", task.Resources.Accelerators)
 }
+
+func TestConvertWithSpotOption(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "spot-job",
+		Resources: ir.Resources{
+			CpuCount: 4,
+		},
+	}
+
+	task, _ := Convert(spec, "job.sh", ConvertOptions{Spot: true})
+
+	assert.True(t, task.Resources.UseSpot)
+	assert.Equal(t, "FAILOVER", task.Resources.JobRecovery)
+}
+
+func TestConvertWithoutSpotOption(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "no-spot",
+		Resources: ir.Resources{
+			CpuCount: 2,
+		},
+	}
+
+	task, _ := Convert(spec, "job.sh", ConvertOptions{})
+
+	assert.False(t, task.Resources.UseSpot)
+	assert.Empty(t, task.Resources.JobRecovery)
+}
+
+func TestConvertWithMaxCost(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "cost-job",
+		Resources: ir.Resources{
+			CpuCount: 4,
+		},
+	}
+
+	task, _ := Convert(spec, "job.sh", ConvertOptions{MaxCost: 3.50})
+
+	assert.Equal(t, 3.50, task.MaxCost)
+}
+
+func TestConvertWithZeroMaxCost(t *testing.T) {
+	spec := &ir.JobSpec{
+		JobName: "no-cost",
+		Resources: ir.Resources{
+			CpuCount: 2,
+		},
+	}
+
+	task, _ := Convert(spec, "job.sh", ConvertOptions{MaxCost: 0})
+
+	assert.Equal(t, 0.0, task.MaxCost)
+}
