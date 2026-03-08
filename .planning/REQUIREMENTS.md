@@ -161,11 +161,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | CLOUD-04 | Phase 8 | Complete |
 | CLOUD-05 | Phase 8 | Complete |
 | CLOUD-06 | Phase 8 | Complete |
-| DEPLOY-01 | Phase 9 | Pending |
-| DEPLOY-02 | Phase 9 | Pending |
-| DEPLOY-03 | Phase 9 | Pending |
-| DEPLOY-04 | Phase 9 | Pending |
-| DEPLOY-05 | Phase 9 | Pending |
+| DEPLOY-01 | Phase 9 | Complete |
+| DEPLOY-02 | Phase 9 | Complete |
+| DEPLOY-03 | Phase 9 | Complete |
+| DEPLOY-04 | Phase 9 | Complete |
+| DEPLOY-05 | Phase 9 | Complete |
 
 **Coverage:**
 - v1 requirements: 47 total
