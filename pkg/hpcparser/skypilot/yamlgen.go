@@ -86,6 +86,14 @@ func BuildYAMLDocument(task *SkyTask, sourceFile string) (*yaml.Node, error) {
 		addIntPair(resNode, "disk_size", task.Resources.DiskSize, "")
 		hasResources = true
 	}
+	if task.Resources.UseSpot {
+		addBoolPair(resNode, "use_spot", true)
+		hasResources = true
+	}
+	if task.Resources.JobRecovery != "" {
+		addScalarPair(resNode, "job_recovery", task.Resources.JobRecovery, "")
+		hasResources = true
+	}
 
 	// autostop nested under resources
 	if task.Autostop != nil {
@@ -105,6 +113,9 @@ func BuildYAMLDocument(task *SkyTask, sourceFile string) (*yaml.Node, error) {
 
 	if hasResources {
 		resourcesKey := &yaml.Node{Kind: yaml.ScalarNode, Value: "resources"}
+		if task.MaxCost > 0 {
+			resourcesKey.LineComment = fmt.Sprintf("max hourly cost: $%.2f", task.MaxCost)
+		}
 		root.Content = append(root.Content, resourcesKey, resNode)
 	}
 

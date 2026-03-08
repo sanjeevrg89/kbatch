@@ -282,6 +282,73 @@ func TestBuildYAMLDocumentWithoutInfra(t *testing.T) {
 	assert.Contains(t, yamlStr, "cpus: 2+")
 }
 
+func TestBuildYAMLDocumentWithSpot(t *testing.T) {
+	task := &SkyTask{
+		Name: "spot-job",
+		Resources: SkyResources{
+			Cpus:        "4+",
+			UseSpot:     true,
+			JobRecovery: "FAILOVER",
+		},
+		Run: "python train.py",
+	}
+
+	doc, err := BuildYAMLDocument(task, "spot.sh")
+	require.NoError(t, err)
+
+	out, err := yaml.Marshal(doc)
+	require.NoError(t, err)
+	yamlStr := string(out)
+
+	assert.Contains(t, yamlStr, "use_spot: true")
+	assert.Contains(t, yamlStr, "job_recovery: FAILOVER")
+
+	// Verify field order: cpus before use_spot before job_recovery
+	cpusIdx := strings.Index(yamlStr, "cpus:")
+	spotIdx := strings.Index(yamlStr, "use_spot:")
+	recoveryIdx := strings.Index(yamlStr, "job_recovery:")
+	assert.True(t, cpusIdx < spotIdx, "cpus should appear before use_spot")
+	assert.True(t, spotIdx < recoveryIdx, "use_spot should appear before job_recovery")
+}
+
+func TestBuildYAMLDocumentWithoutSpot(t *testing.T) {
+	task := &SkyTask{
+		Resources: SkyResources{
+			Cpus: "2+",
+		},
+		Run: "echo test",
+	}
+
+	doc, err := BuildYAMLDocument(task, "test.sh")
+	require.NoError(t, err)
+
+	out, err := yaml.Marshal(doc)
+	require.NoError(t, err)
+	yamlStr := string(out)
+
+	assert.NotContains(t, yamlStr, "use_spot")
+	assert.NotContains(t, yamlStr, "job_recovery")
+}
+
+func TestBuildYAMLDocumentMaxCostComment(t *testing.T) {
+	task := &SkyTask{
+		Resources: SkyResources{
+			Cpus: "4+",
+		},
+		MaxCost: 2.50,
+		Run:     "echo test",
+	}
+
+	doc, err := BuildYAMLDocument(task, "test.sh")
+	require.NoError(t, err)
+
+	out, err := yaml.Marshal(doc)
+	require.NoError(t, err)
+	yamlStr := string(out)
+
+	assert.Contains(t, yamlStr, "max hourly cost: $2.50")
+}
+
 func TestBuildYAMLDocumentKubernetes(t *testing.T) {
 	task := &SkyTask{
 		Name:  "k8s-job",
