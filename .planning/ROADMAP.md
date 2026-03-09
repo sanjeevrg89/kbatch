@@ -77,13 +77,12 @@ Plans:
   3. `brew install <tap>/hpcparser` installs a working binary on macOS
   4. `pip install hpcparser` installs the Python SDK from PyPI with all dependencies
   5. CHANGELOG.md documents all notable changes for v1.0 and v1.1 in Keep a Changelog format
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 12-01: Add goreleaser config and shell completion commands
-- [ ] 12-02: Create Homebrew tap formula
-- [ ] 12-03: Automate PyPI publishing workflow
-- [ ] 12-04: Create CHANGELOG.md
+- [ ] 12-01-PLAN.md -- Add shell completion command, goreleaser config, and Docker release image
+- [ ] 12-02-PLAN.md -- Create CHANGELOG.md with v1.0 and v1.1 entries
+- [ ] 12-03-PLAN.md -- Replace release workflow with goreleaser + PyPI pipeline
 
 ### Phase 13: Community Readiness
 **Goal**: Repository has all governance and contribution files expected of a professional open source project
@@ -111,9 +110,9 @@ Phases execute in numeric order: 10 -> 11 -> 12 -> 13
 | 1-9 | v1.0 MVP | 33/33 | Complete | 2026-03-07 |
 | 10. Code Quality | v1.1 | 4/4 | Complete | 2026-03-08 |
 | 11. Documentation | v1.1 | 4/4 | Complete | 2026-03-08 |
-| 12. Release Infrastructure | v1.1 | 0/4 | Not started | - |
+| 12. Release Infrastructure | v1.1 | 0/3 | Not started | - |
 | 13. Community Readiness | v1.1 | 0/2 | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-08 after Phase 11 completion*
+*Last updated: 2026-03-08 after Phase 12 planning*
