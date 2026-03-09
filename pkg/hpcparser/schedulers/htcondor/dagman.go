@@ -1,0 +1,199 @@
+package htcondor
+
+import (
+	"bufio"
+	"io"
+	"strings"
+
+	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+)
+
+// dagKeywords are the keywords that indicate a DAGMan workflow file.
+var dagKeywords = []string{"JOB ", "PARENT ", "CHILD ", "SCRIPT ", "VARS ", "RETRY ", "ABORT-DAG-ON ", "DOT ", "CATEGORY ", "MAXJOBS ", "CONFIG "}
+
+// IsDAGManFile checks if the content represents a DAGMan workflow file.
+// DAGMan files contain JOB, PARENT/CHILD, SCRIPT, and other DAG-specific keywords.
+func IsDAGManFile(content string) bool {
+	lines := strings.Split(content, "\n")
+	dagScore := 0
+
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+
+		upper := strings.ToUpper(trimmed)
+		for _, keyword := range dagKeywords {
+			if strings.HasPrefix(upper, keyword) {
+				dagScore++
+				break
+			}
+		}
+	}
+
+	// Need at least 2 DAG keywords to be confident
+	return dagScore >= 2
+}
+
+// DAGJob represents a single job in a DAGMan workflow.
+type DAGJob struct {
+	Name       string
+	SubmitFile string
+	Dir        string
+	Noop       bool
+	Done       bool
+	Priority   int
+	Category   string
+	Retry      int
+	RetryUnlessExit int
+	Vars       map[string]string
+	Scripts    map[string]string // pre/post scripts
+}
+
+// ParseDAG parses a DAGMan workflow file and returns a JobSpec.
+// The DAG structure is stored in Extensions for downstream processing.
+func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
+	spec := &ir.JobSpec{
+		SourceScheduler: "htcondor",
+		Environment:     make(map[string]string),
+		Extensions:      make(map[string]interface{}),
+		Directives:      []ir.Directive{},
+	}
+
+	spec.Extensions["dagman"] = true
+
+	jobs := make(map[string]*DAGJob)
+	var dependencies [][]string // each is [parent, child]
+
+	scanner := bufio.NewScanner(r)
+	lineNum := 0
+
+	for scanner.Scan() {
+		lineNum++
+		line := scanner.Text()
+		trimmed := strings.TrimSpace(line)
+
+		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			continue
+		}
+
+		upper := strings.ToUpper(trimmed)
+
+		// JOB jobname submit_file [DIR directory] [NOOP] [DONE]
+		if strings.HasPrefix(upper, "JOB ") {
+			fields := strings.Fields(trimmed[4:])
+			if len(fields) >= 2 {
+				job := &DAGJob{
+					Name:       fields[0],
+					SubmitFile: fields[1],
+					Vars:       make(map[string]string),
+					Scripts:    make(map[string]string),
+				}
+
+				// Parse optional keywords
+				for i := 2; i < len(fields); i++ {
+					switch strings.ToUpper(fields[i]) {
+					case "DIR":
+						if i+1 < len(fields) {
+							job.Dir = fields[i+1]
+							i++
+						}
+					case "NOOP":
+						job.Noop = true
+					case "DONE":
+						job.Done = true
+					}
+				}
+
+				jobs[job.Name] = job
+				spec.Directives = append(spec.Directives, ir.Directive{
+					Line: lineNum, Key: "JOB", Value: job.Name, Raw: trimmed, Explicit: true,
+				})
+			}
+		}
+
+		// PARENT parent1 [parent2 ...] CHILD child1 [child2 ...]
+		if strings.HasPrefix(upper, "PARENT ") {
+			childIdx := strings.Index(upper, "CHILD ")
+			if childIdx > 0 {
+				parentPart := strings.TrimSpace(trimmed[7:childIdx])
+				childPart := strings.TrimSpace(trimmed[childIdx+6:])
+				parents := strings.Fields(parentPart)
+				children := strings.Fields(childPart)
+
+				for _, p := range parents {
+					for _, c := range children {
+						dependencies = append(dependencies, []string{p, c})
+					}
+				}
+
+				spec.Directives = append(spec.Directives, ir.Directive{
+					Line: lineNum, Key: "PARENT/CHILD", Value: trimmed[7:], Raw: trimmed, Explicit: true,
+				})
+			}
+		}
+
+		// SCRIPT PRE|POST jobname script [args]
+		if strings.HasPrefix(upper, "SCRIPT ") {
+			fields := strings.Fields(trimmed[7:])
+			if len(fields) >= 3 {
+				scriptType := strings.ToLower(fields[0]) // pre or post
+				jobName := fields[1]
+				scriptPath := strings.Join(fields[2:], " ")
+
+				if job, ok := jobs[jobName]; ok {
+					job.Scripts[scriptType] = scriptPath
+				}
+
+				spec.Directives = append(spec.Directives, ir.Directive{
+					Line: lineNum, Key: "SCRIPT", Value: trimmed[7:], Raw: trimmed, Explicit: true,
+				})
+			}
+		}
+
+		// VARS jobname key="value" [key2="value2" ...]
+		if strings.HasPrefix(upper, "VARS ") {
+			fields := strings.Fields(trimmed[5:])
+			if len(fields) >= 2 {
+				jobName := fields[0]
+				if job, ok := jobs[jobName]; ok {
+					for _, kv := range fields[1:] {
+						parts := strings.SplitN(kv, "=", 2)
+						if len(parts) == 2 {
+							key := parts[0]
+							val := strings.Trim(parts[1], "\"")
+							job.Vars[key] = val
+						}
+					}
+				}
+
+				spec.Directives = append(spec.Directives, ir.Directive{
+					Line: lineNum, Key: "VARS", Value: trimmed[5:], Raw: trimmed, Explicit: true,
+				})
+			}
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, &hpcerrors.ParseError{
+			Kind:    hpcerrors.KindError,
+			Line:    lineNum,
+			Message: "failed to read DAGMan input",
+			Err:     err,
+		}
+	}
+
+	// Store DAG structure in Extensions
+	spec.Extensions["dagJobs"] = jobs
+	spec.Extensions["dagDependencies"] = dependencies
+	spec.Extensions["dagJobCount"] = len(jobs)
+
+	// Set job name from DAG structure
+	if len(jobs) > 0 {
+		spec.JobName = "dagman-workflow"
+	}
+
+	return spec, nil
+}
