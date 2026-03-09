@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.1.0] - 2026-03-XX
+## [1.1.0] - 2026-03-09
 
 ### Added
 - PBS Pro job script parser (`#PBS` directives)
@@ -22,7 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Python SDK with bundled Go binary (`pip install hpcparser`)
 - Homebrew tap installation (`brew install sanjeevrg89/tap/hpcparser`)
 - Automated cross-platform binary releases via goreleaser
-- Docker images on GHCR (`ghcr.io/lifeiscrazy/hpcparser`)
+- Docker images on GHCR (`ghcr.io/sanjeevrg89/hpcparser`)
 - Benchmark tests for all 6 parsers
 - CITATION.cff for academic citations
 - Comprehensive godoc comments on all exported symbols
@@ -45,6 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Script validation with error reporting
 - Unified JobSpec model for structured job representation
 
-[Unreleased]: https://github.com/lifeiscrazy/quantumhpc/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/lifeiscrazy/quantumhpc/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/lifeiscrazy/quantumhpc/releases/tag/v1.0.0
+[Unreleased]: https://github.com/sanjeevrg89/quantumhpc/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/sanjeevrg89/quantumhpc/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/sanjeevrg89/quantumhpc/releases/tag/v1.0.0

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml/badge.svg)](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml)
 [![Coverage](https://codecov.io/gh/sanjeevrg89/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/sanjeevrg89/quantumhpc)
-[![Go Report Card](https://goreportcard.com/badge/github.com/lifeiscrazy/quantumhpc)](https://goreportcard.com/report/github.com/lifeiscrazy/quantumhpc)
+[![Go Report Card](https://goreportcard.com/badge/github.com/sanjeevrg89/quantumhpc)](https://goreportcard.com/report/github.com/sanjeevrg89/quantumhpc)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
 **Parse any HPC job script. Deploy anywhere on any cloud.**
