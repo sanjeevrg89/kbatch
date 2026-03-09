@@ -94,11 +94,11 @@ Plans:
   3. SECURITY.md documents how to privately report vulnerabilities (not via public issues)
   4. `.github/ISSUE_TEMPLATE/` contains bug report and feature request templates, and `PULL_REQUEST_TEMPLATE.md` exists
   5. A VERSIONING.md or section in README documents semver policy and what constitutes breaking vs non-breaking changes
-**Plans**: TBD
+**Plans**: 2 plans
 
 Plans:
-- [ ] 13-01: Add LICENSE, CODE_OF_CONDUCT, and SECURITY.md
-- [ ] 13-02: Add GitHub issue/PR templates and versioning policy
+- [ ] 13-01-PLAN.md -- Add LICENSE, CODE_OF_CONDUCT.md, and SECURITY.md
+- [ ] 13-02-PLAN.md -- Add GitHub issue/PR templates and versioning policy
 
 ## Progress
 
