@@ -25,11 +25,11 @@ Requirements for open source release polish. Each maps to roadmap phases.
 
 ### Release Infrastructure
 
-- [ ] **REL-01**: Add .goreleaser.yml for automated cross-platform binary releases
-- [ ] **REL-02**: Add shell completion scripts (bash, zsh, fish) via cobra
-- [ ] **REL-03**: Create Homebrew tap formula for macOS installation
-- [ ] **REL-04**: Publish Python SDK to PyPI with automated workflow
-- [ ] **REL-05**: Create CHANGELOG.md with v1.0 and v1.1 entries
+- [x] **REL-01**: Add .goreleaser.yml for automated cross-platform binary releases
+- [x] **REL-02**: Add shell completion scripts (bash, zsh, fish) via cobra
+- [x] **REL-03**: Create Homebrew tap formula for macOS installation
+- [x] **REL-04**: Publish Python SDK to PyPI with automated workflow
+- [x] **REL-05**: Create CHANGELOG.md with v1.0 and v1.1 entries
 
 ### Community Readiness
 
@@ -82,11 +82,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DOCS-03 | Phase 11 | Complete |
 | DOCS-04 | Phase 11 | Complete |
 | DOCS-05 | Phase 11 | Complete |
-| REL-01 | Phase 12 | Pending |
-| REL-02 | Phase 12 | Pending |
-| REL-03 | Phase 12 | Pending |
-| REL-04 | Phase 12 | Pending |
-| REL-05 | Phase 12 | Pending |
+| REL-01 | Phase 12 | Complete |
+| REL-02 | Phase 12 | Complete |
+| REL-03 | Phase 12 | Complete |
+| REL-04 | Phase 12 | Complete |
+| REL-05 | Phase 12 | Complete |
 | COMM-01 | Phase 13 | Pending |
 | COMM-02 | Phase 13 | Pending |
 | COMM-03 | Phase 13 | Pending |
@@ -100,4 +100,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-03-08*
-*Last updated: 2026-03-08 after roadmap creation*
+*Last updated: 2026-03-09 after Phase 12 completion*

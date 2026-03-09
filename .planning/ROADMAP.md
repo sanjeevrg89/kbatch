@@ -26,7 +26,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full details.
 
 - [x] **Phase 10: Code Quality** - Clean up technical debt and add missing test coverage
 - [x] **Phase 11: Documentation** - Add godoc, examples, and polished README for developers
-- [ ] **Phase 12: Release Infrastructure** - Automate binary releases, package distribution, and changelogs
+- [x] **Phase 12: Release Infrastructure** - Automate binary releases, package distribution, and changelogs
 - [ ] **Phase 13: Community Readiness** - Add governance files and contribution infrastructure
 
 ## Phase Details
@@ -80,9 +80,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 12-01-PLAN.md -- Add shell completion command, goreleaser config, and Docker release image
-- [ ] 12-02-PLAN.md -- Create CHANGELOG.md with v1.0 and v1.1 entries
-- [ ] 12-03-PLAN.md -- Replace release workflow with goreleaser + PyPI pipeline
+- [x] 12-01-PLAN.md -- Add shell completion command, goreleaser config, and Docker release image
+- [x] 12-02-PLAN.md -- Create CHANGELOG.md with v1.0 and v1.1 entries
+- [x] 12-03-PLAN.md -- Replace release workflow with goreleaser + PyPI pipeline
 
 ### Phase 13: Community Readiness
 **Goal**: Repository has all governance and contribution files expected of a professional open source project
@@ -110,9 +110,9 @@ Phases execute in numeric order: 10 -> 11 -> 12 -> 13
 | 1-9 | v1.0 MVP | 33/33 | Complete | 2026-03-07 |
 | 10. Code Quality | v1.1 | 4/4 | Complete | 2026-03-08 |
 | 11. Documentation | v1.1 | 4/4 | Complete | 2026-03-08 |
-| 12. Release Infrastructure | v1.1 | 0/3 | Not started | - |
+| 12. Release Infrastructure | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 13. Community Readiness | v1.1 | 0/2 | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-08 after Phase 12 planning*
+*Last updated: 2026-03-09 after Phase 12 completion*
