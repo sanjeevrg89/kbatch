@@ -33,19 +33,19 @@ srun python train.py --epochs 100 --distributed
 **Output (`hpcparser parse train.sh`):**
 ```json
 {
-  "jobName": "ml-training",
-  "nodeCount": 2,
-  "cpuCount": 8,
-  "gpuCount": 4,
-  "gpuType": "a100",
-  "memory": "64G",
-  "walltime": 86400000000000,
+  "source_scheduler": "slurm",
+  "job_name": "ml-training",
   "queue": "gpu",
-  "outputFile": "train_%j.out",
-  "sourceScheduler": "slurm",
-  "scriptBody": "srun python train.py --epochs 100 --distributed",
-  "detectedScheduler": "slurm",
-  "confidenceScore": 1.0
+  "resources": {
+    "node_count": 2,
+    "cpu_count": 8,
+    "memory": "64G",
+    "gpu_count": 4,
+    "gpu_type": "a100",
+    "walltime": 86400000000000
+  },
+  "output_file": "train_%j.out",
+  "script_body": "srun python train.py --epochs 100 --distributed"
 }
 ```
 
@@ -58,6 +58,12 @@ No YAML templates. No manual translation. Just structured data you can feed into
 ### Install
 
 ```bash
+# Homebrew (macOS/Linux)
+brew install lifeiscrazy/tap/hpcparser
+
+# Python SDK
+pip install hpcparser
+
 # From source
 go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
 
@@ -114,7 +120,7 @@ package main
 import (
     "encoding/json"
     "fmt"
-    "os"
+    "log"
 
     "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
     "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
@@ -122,25 +128,25 @@ import (
 
 func main() {
     // Create a registry with all 6 parsers
-    registry := schedulers.NewDefaultRegistry()
+    registry := parser.NewRegistry()
+    schedulers.RegisterAll(registry)
 
     // Read a script
-    script, _ := os.ReadFile("train.sh")
+    script := `#!/bin/bash
+#SBATCH --job-name=ml-training
+#SBATCH --nodes=2
+#SBATCH --gres=gpu:a100:4
+srun python train.py`
 
-    // Detect the scheduler automatically
-    detection := registry.Detect(string(script))
-    fmt.Printf("Detected: %s (%.0f%% confidence)\n",
-        detection.Scheduler, detection.Confidence*100)
-
-    // Parse the script
-    spec, err := registry.Parse(string(script), detection.Scheduler)
+    // Parse with automatic scheduler detection
+    spec, err := registry.ParseWithDetection(script)
     if err != nil {
-        panic(err)
+        log.Fatal(err)
     }
 
     // Use the structured result
     fmt.Printf("Job: %s, Nodes: %d, GPUs: %d\n",
-        spec.JobName, spec.NodeCount, spec.GpuCount)
+        spec.JobName, spec.Resources.NodeCount, spec.Resources.GpuCount)
 
     // Or serialize to JSON
     out, _ := json.MarshalIndent(spec, "", "  ")
