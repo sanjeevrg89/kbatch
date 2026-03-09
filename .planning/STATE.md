@@ -10,12 +10,12 @@ See: .planning/PROJECT.md (updated 2026-03-08)
 ## Current Position
 
 Phase: 12 of 13 (Release Infrastructure)
-Plan: 1 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-03-09 — Completed 12-01-PLAN.md
+Last activity: 2026-03-09 — Completed 12-03-PLAN.md
 
 Progress: v1.0 [########################################] 100%
-Progress: v1.1 [###########################.............] 71% (10/14 plans)
+Progress: v1.1 [#################################.......] 86% (12/14 plans)
 
 ## Performance Metrics
 
@@ -26,9 +26,9 @@ Progress: v1.1 [###########################.............] 71% (10/14 plans)
 - Timeline: 11 days (2026-02-25 to 2026-03-07)
 
 **v1.1 Velocity:**
-- Total plans completed: 10
+- Total plans completed: 12
 - Average duration: 4 min
-- Total execution time: 0.71 hours
+- Total execution time: 0.75 hours
 
 ## Accumulated Context
 
@@ -49,6 +49,7 @@ See PROJECT.md Key Decisions table for full list.
 | Recreated 21 corrupted source files with godoc | 11-01 | All pkg/hpcparser source files had OS filesystem timeouts, rebuilt from test contracts |
 | Keep a Changelog 1.1.0 format for CHANGELOG.md | 12-02 | Industry standard, awk-extractable for goreleaser |
 | Cobra built-in completion, scratch Docker, goreleaser v2 | 12-01 | Standard patterns for Go CLI release infrastructure |
+| Trusted publishing for PyPI, unified tag-triggered workflow | 12-03 | Zero-secret PyPI deploys via id-token, single workflow replaces two |
 
 ### Pending Todos
 
@@ -61,5 +62,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 12-01-PLAN.md
+Stopped at: Completed 12-03-PLAN.md
 Resume file: None
