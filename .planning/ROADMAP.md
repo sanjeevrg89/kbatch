@@ -3,7 +3,7 @@
 ## Milestones
 
 - v1.0 MVP - Phases 1-9 (shipped 2026-03-07)
-- v1.1 Open Source Polish - Phases 10-13 (in progress)
+- v1.1 Open Source Polish - Phases 10-15 (in progress)
 
 ## Phases
 
@@ -27,7 +27,9 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full details.
 - [x] **Phase 10: Code Quality** - Clean up technical debt and add missing test coverage
 - [x] **Phase 11: Documentation** - Add godoc, examples, and polished README for developers
 - [x] **Phase 12: Release Infrastructure** - Automate binary releases, package distribution, and changelogs
-- [ ] **Phase 13: Community Readiness** - Add governance files and contribution infrastructure
+- [~] **Phase 13: Community Readiness** - Add governance files and contribution infrastructure (partial — 13-02 done, 13-01 skipped)
+- [ ] **Phase 14: Documentation Fixes** - Fix README accuracy, license consistency, CONTRIBUTING rewrite, owner standardization
+- [ ] **Phase 15: Community Governance Files** - Add CODE_OF_CONDUCT.md and SECURITY.md
 
 ## Phase Details
 
@@ -100,10 +102,36 @@ Plans:
 - [ ] 13-01-PLAN.md -- Add LICENSE, CODE_OF_CONDUCT.md, and SECURITY.md
 - [ ] 13-02-PLAN.md -- Add GitHub issue/PR templates and versioning policy
 
+### Phase 14: Documentation Fixes
+**Goal**: README, CONTRIBUTING, and config files are accurate and consistent so new users and contributors aren't misled
+**Depends on**: Phase 13
+**Requirements**: (gap closure — fixes DOCS-02, REL-03 accuracy)
+**Gap Closure**: Closes gaps from v1.1 audit
+**Success Criteria** (what must be TRUE):
+  1. README Go library example compiles and uses actual API (`parser.NewRegistry`, `schedulers.RegisterAll`, `registry.ParseWithDetection`)
+  2. README JSON output matches actual `ir.JobSpec` serialization (snake_case, nested resources)
+  3. All files referencing license say Apache 2.0 (pyproject.toml, .goreleaser.yml, SDK README)
+  4. CONTRIBUTING.md describes hpcparser project with correct prerequisites (Go 1.25+, Python 3.9+)
+  5. GitHub owner is consistent across README, CITATION.cff, .goreleaser.yml, and clone URLs
+  6. README Quick Start includes Homebrew installation
+  7. CITATION.cff version is 1.1.0
+  8. Issue template config.yml links to CONTRIBUTING.md
+**Plans**: TBD (created during `/gsd:plan-phase 14`)
+
+### Phase 15: Community Governance Files
+**Goal**: Repository has CODE_OF_CONDUCT.md and SECURITY.md as expected of a professional open source project
+**Depends on**: Phase 14
+**Requirements**: COMM-02, COMM-03
+**Gap Closure**: Closes gaps from v1.1 audit
+**Success Criteria** (what must be TRUE):
+  1. CODE_OF_CONDUCT.md references Contributor Covenant and uses GitHub private reporting for enforcement
+  2. SECURITY.md instructs users to report vulnerabilities privately (not via public issues) with response timelines
+**Plans**: TBD (created during `/gsd:plan-phase 15`)
+
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 10 -> 11 -> 12 -> 13
+Phases execute in numeric order: 10 -> 11 -> 12 -> 13 -> 14 -> 15
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -111,8 +139,10 @@ Phases execute in numeric order: 10 -> 11 -> 12 -> 13
 | 10. Code Quality | v1.1 | 4/4 | Complete | 2026-03-08 |
 | 11. Documentation | v1.1 | 4/4 | Complete | 2026-03-08 |
 | 12. Release Infrastructure | v1.1 | 3/3 | Complete | 2026-03-09 |
-| 13. Community Readiness | v1.1 | 0/2 | Not started | - |
+| 13. Community Readiness | v1.1 | 1/2 | Partial | 2026-03-09 |
+| 14. Documentation Fixes | v1.1 | 0/? | Not started | - |
+| 15. Community Governance | v1.1 | 0/? | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-09 after Phase 12 completion*
+*Last updated: 2026-03-09 after gap closure phases added*
