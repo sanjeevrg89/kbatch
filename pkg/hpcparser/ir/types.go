@@ -1,0 +1,93 @@
+package ir
+
+import "time"
+
+// JobSpec is the scheduler-agnostic intermediate representation of an HPC job.
+// All parsers produce a JobSpec, and all converters consume one, making it the
+// universal exchange format between HPC schedulers and cloud platforms.
+type JobSpec struct {
+	// SourceScheduler identifies which scheduler originally defined the job
+	// (e.g., "slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler").
+	SourceScheduler string `json:"source_scheduler" yaml:"source_scheduler"`
+
+	// JobName is the user-assigned name for the job.
+	JobName string `json:"job_name,omitempty" yaml:"job_name,omitempty"`
+
+	// Queue is the target queue or partition for the job.
+	Queue string `json:"queue,omitempty" yaml:"queue,omitempty"`
+
+	// Account is the billing or accounting group for the job.
+	Account string `json:"account,omitempty" yaml:"account,omitempty"`
+
+	// QoS is the quality-of-service level requested.
+	QoS string `json:"qos,omitempty" yaml:"qos,omitempty"`
+
+	// Resources specifies the compute resources required by the job.
+	Resources Resources `json:"resources" yaml:"resources"`
+
+	// OutputFile is the path for standard output redirection.
+	OutputFile string `json:"output_file,omitempty" yaml:"output_file,omitempty"`
+
+	// ErrorFile is the path for standard error redirection.
+	ErrorFile string `json:"error_file,omitempty" yaml:"error_file,omitempty"`
+
+	// WorkingDirectory is the working directory for the job.
+	WorkingDirectory string `json:"working_directory,omitempty" yaml:"working_directory,omitempty"`
+
+	// MailUser is the email address for job notifications.
+	MailUser string `json:"mail_user,omitempty" yaml:"mail_user,omitempty"`
+
+	// MailType specifies when to send email notifications
+	// (e.g., "BEGIN", "END", "FAIL", "ALL").
+	MailType string `json:"mail_type,omitempty" yaml:"mail_type,omitempty"`
+
+	// Dependencies lists job dependency expressions
+	// (e.g., "afterok:12345", "beforeany:67890").
+	Dependencies []string `json:"dependencies,omitempty" yaml:"dependencies,omitempty"`
+
+	// Constraints specifies node feature requirements
+	// (e.g., "gpu", "haswell", "infiniband").
+	Constraints string `json:"constraints,omitempty" yaml:"constraints,omitempty"`
+
+	// ArrayIndex specifies array job index expression (e.g., "1-100", "1-10:2").
+	ArrayIndex string `json:"array_index,omitempty" yaml:"array_index,omitempty"`
+
+	// ScriptBody is the shell script content after all directives.
+	ScriptBody string `json:"script_body,omitempty" yaml:"script_body,omitempty"`
+
+	// Environment holds environment variables to set for the job.
+	Environment map[string]string `json:"environment,omitempty" yaml:"environment,omitempty"`
+
+	// Extensions holds scheduler-specific fields that do not map to
+	// standard JobSpec fields. Keys are scheduler-dependent.
+	Extensions map[string]interface{} `json:"extensions,omitempty" yaml:"extensions,omitempty"`
+
+	// Directives preserves all parsed directives in order for provenance
+	// tracking and round-trip conversion.
+	Directives []Directive `json:"directives,omitempty" yaml:"directives,omitempty"`
+}
+
+// Resources specifies the compute resources required by a job.
+// All fields use scheduler-neutral units.
+type Resources struct {
+	// NodeCount is the number of compute nodes requested.
+	NodeCount int `json:"node_count,omitempty" yaml:"node_count,omitempty"`
+
+	// CpuCount is the number of CPU cores per task or per node.
+	CpuCount int `json:"cpu_count,omitempty" yaml:"cpu_count,omitempty"`
+
+	// Memory is the memory requirement as a string (e.g., "4G", "2048MB").
+	Memory string `json:"memory,omitempty" yaml:"memory,omitempty"`
+
+	// GpuCount is the number of GPUs requested.
+	GpuCount int `json:"gpu_count,omitempty" yaml:"gpu_count,omitempty"`
+
+	// GpuType is the specific GPU model requested (e.g., "V100", "A100").
+	GpuType string `json:"gpu_type,omitempty" yaml:"gpu_type,omitempty"`
+
+	// Walltime is the maximum wall-clock time allowed for the job.
+	Walltime time.Duration `json:"walltime,omitempty" yaml:"walltime,omitempty"`
+
+	// TasksPerNode is the number of tasks to run per node (for MPI jobs).
+	TasksPerNode int `json:"tasks_per_node,omitempty" yaml:"tasks_per_node,omitempty"`
+}
