@@ -15,8 +15,7 @@ Status: Phase complete
 Last activity: 2026-03-09 — Completed 14-03-PLAN.md
 
 Progress: v1.0 [########################################] 100%
-Progress: v1.1 [########################################] 100% (12/12 plans)
-Progress: v1.2 [########################################] 100% (3/3 plans)
+Progress: v1.1 [################################░░░░░░░░] 80% (15/18 plans)
 
 ## Performance Metrics
 
@@ -55,6 +54,7 @@ See PROJECT.md Key Decisions table for full list.
 | 1-minor deprecation window before major removal | 13-02 | Practical for solo-maintained project |
 | Removed camelCase aliases from Python SDK models | 14-01 | Go uses snake_case JSON tags matching Python field names directly |
 | Backward-compatible properties for flat resource access | 14-01 | spec.node_count delegates to spec.resources.node_count for existing code |
+| GitHub owner is sanjeevrg89 for URLs, lifeiscrazy for Go imports | 14-02 | Go module path in go.mod cannot change without breaking imports |
 
 ### Pending Todos
 

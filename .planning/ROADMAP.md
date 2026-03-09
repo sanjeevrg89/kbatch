@@ -119,9 +119,9 @@ Plans:
 **Plans**: 3 plans
 
 Plans:
-- [ ] 14-01-PLAN.md -- Fix README accuracy and Python SDK JSON schema alignment
-- [ ] 14-02-PLAN.md -- Fix license, CITATION.cff version, and GitHub owner consistency
-- [ ] 14-03-PLAN.md -- Rewrite CONTRIBUTING.md and add template links
+- [x] 14-01-PLAN.md -- Fix README accuracy and Python SDK JSON schema alignment
+- [x] 14-02-PLAN.md -- Fix license, CITATION.cff version, and GitHub owner consistency
+- [x] 14-03-PLAN.md -- Rewrite CONTRIBUTING.md and add template links
 
 ### Phase 15: Community Governance Files
 **Goal**: Repository has CODE_OF_CONDUCT.md and SECURITY.md as expected of a professional open source project
@@ -145,7 +145,7 @@ Phases execute in numeric order: 10 -> 11 -> 12 -> 13 -> 14 -> 15
 | 11. Documentation | v1.1 | 4/4 | Complete | 2026-03-08 |
 | 12. Release Infrastructure | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 13. Community Readiness | v1.1 | 1/2 | Partial | 2026-03-09 |
-| 14. Documentation Fixes | v1.1 | 0/3 | Not started | - |
+| 14. Documentation Fixes | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 15. Community Governance | v1.1 | 0/? | Not started | - |
 
 ---
