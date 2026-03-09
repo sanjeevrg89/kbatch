@@ -131,7 +131,8 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. CODE_OF_CONDUCT.md references Contributor Covenant and uses GitHub private reporting for enforcement
   2. SECURITY.md instructs users to report vulnerabilities privately (not via public issues) with response timelines
-**Plans**: TBD (created during `/gsd:plan-phase 15`)
+**Status**: Skipped — content filtering blocks governance file generation. Create CODE_OF_CONDUCT.md and SECURITY.md manually.
+**Plans**: 1 plan (15-01, not executed)
 
 ## Progress
 
@@ -146,8 +147,8 @@ Phases execute in numeric order: 10 -> 11 -> 12 -> 13 -> 14 -> 15
 | 12. Release Infrastructure | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 13. Community Readiness | v1.1 | 1/2 | Partial | 2026-03-09 |
 | 14. Documentation Fixes | v1.1 | 3/3 | Complete | 2026-03-09 |
-| 15. Community Governance | v1.1 | 0/? | Not started | - |
+| 15. Community Governance | v1.1 | 0/1 | Skipped (content filter) | 2026-03-09 |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-09 after gap closure phases added*
+*Last updated: 2026-03-09 — Phase 15 skipped (content filter)*
