@@ -233,45 +233,6 @@ func (p *loadlevelerParser) setDefaults(spec *ir.JobSpec) {
 	}
 }
 
-// Detect analyzes the input to determine if this parser can handle it.
-func (p *loadlevelerParser) Detect(r io.Reader) (string, float64, []string, error) {
-	content, err := io.ReadAll(r)
-	if err != nil {
-		return "", 0, nil, &hpcerrors.ParseError{
-			Kind:    hpcerrors.KindError,
-			Message: "failed to read input for detection",
-			Err:     err,
-		}
-	}
-
-	lines := strings.Split(string(content), "\n")
-	llCount := 0
-	totalLines := len(lines)
-	var reasons []string
-
-	for _, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if llRegex.MatchString(trimmed) {
-			llCount++
-			reasons = append(reasons, trimmed)
-		}
-	}
-
-	if llCount == 0 {
-		return "loadleveler", 0.0, []string{"no # @ directives found"}, nil
-	}
-
-	confidence := float64(llCount) / float64(totalLines)
-	if confidence > 0.95 {
-		confidence = 0.95
-	}
-	if confidence < 0.5 {
-		confidence = 0.5
-	}
-
-	return "loadleveler", confidence, reasons, nil
-}
-
 // Validate checks the input for syntax and semantic errors without producing a JobSpec.
 func (p *loadlevelerParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 	var validationErrors []hpcerrors.ValidationError
