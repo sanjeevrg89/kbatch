@@ -1,7 +1,7 @@
 # hpcparser
 
-[![CI](https://github.com/lifeiscrazy/quantumhpc/actions/workflows/test.yml/badge.svg)](https://github.com/lifeiscrazy/quantumhpc/actions/workflows/test.yml)
-[![Coverage](https://codecov.io/gh/lifeiscrazy/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/lifeiscrazy/quantumhpc)
+[![CI](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml/badge.svg)](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml)
+[![Coverage](https://codecov.io/gh/sanjeevrg89/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/sanjeevrg89/quantumhpc)
 [![Go Report Card](https://goreportcard.com/badge/github.com/lifeiscrazy/quantumhpc)](https://goreportcard.com/report/github.com/lifeiscrazy/quantumhpc)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
@@ -59,7 +59,7 @@ No YAML templates. No manual translation. Just structured data you can feed into
 
 ```bash
 # Homebrew (macOS/Linux)
-brew install lifeiscrazy/tap/hpcparser
+brew install sanjeevrg89/tap/hpcparser
 
 # Python SDK
 pip install hpcparser
@@ -68,7 +68,7 @@ pip install hpcparser
 go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
 
 # Or clone and build
-git clone https://github.com/lifeiscrazy/quantumhpc.git
+git clone https://github.com/sanjeevrg89/quantumhpc.git
 cd quantumhpc
 go install ./cmd/hpcparser
 ```

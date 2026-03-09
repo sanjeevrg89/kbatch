@@ -38,7 +38,7 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/lifeiscrazy/quantumhpc"
+Homepage = "https://github.com/sanjeevrg89/quantumhpc"
 
 [tool.setuptools.packages.find]
 where = ["src"]

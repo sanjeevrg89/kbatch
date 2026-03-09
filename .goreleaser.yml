@@ -36,7 +36,7 @@ changelog:
 
 release:
   github:
-    owner: lifeiscrazy
+    owner: sanjeevrg89
     name: quantumhpc
   draft: false
   prerelease: auto
@@ -44,12 +44,12 @@ release:
 brews:
   - name: hpcparser
     repository:
-      owner: lifeiscrazy
+      owner: sanjeevrg89
       name: homebrew-tap
       branch: main
       token: "{{.Env.HOMEBREW_TAP_TOKEN}}"
     directory: Formula
-    homepage: "https://github.com/lifeiscrazy/quantumhpc"
+    homepage: "https://github.com/sanjeevrg89/quantumhpc"
     description: "Universal HPC job script parser"
     license: "Apache-2.0"
     install: |
@@ -61,40 +61,40 @@ brews:
 
 dockers:
   - image_templates:
-      - "ghcr.io/lifeiscrazy/hpcparser:{{.Version}}-amd64"
-      - "ghcr.io/lifeiscrazy/hpcparser:latest-amd64"
+      - "ghcr.io/sanjeevrg89/hpcparser:{{.Version}}-amd64"
+      - "ghcr.io/sanjeevrg89/hpcparser:latest-amd64"
     use: buildx
     dockerfile: Dockerfile.release
     build_flag_templates:
       - "--platform=linux/amd64"
       - "--label=org.opencontainers.image.title=hpcparser"
       - "--label=org.opencontainers.image.version={{.Version}}"
-      - "--label=org.opencontainers.image.source=https://github.com/lifeiscrazy/quantumhpc"
+      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/quantumhpc"
       - "--label=org.opencontainers.image.created={{.CommitDate}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
     goarch: amd64
 
   - image_templates:
-      - "ghcr.io/lifeiscrazy/hpcparser:{{.Version}}-arm64"
-      - "ghcr.io/lifeiscrazy/hpcparser:latest-arm64"
+      - "ghcr.io/sanjeevrg89/hpcparser:{{.Version}}-arm64"
+      - "ghcr.io/sanjeevrg89/hpcparser:latest-arm64"
     use: buildx
     dockerfile: Dockerfile.release
     build_flag_templates:
       - "--platform=linux/arm64"
       - "--label=org.opencontainers.image.title=hpcparser"
       - "--label=org.opencontainers.image.version={{.Version}}"
-      - "--label=org.opencontainers.image.source=https://github.com/lifeiscrazy/quantumhpc"
+      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/quantumhpc"
       - "--label=org.opencontainers.image.created={{.CommitDate}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
     goarch: arm64
 
 docker_manifests:
-  - name_template: "ghcr.io/lifeiscrazy/hpcparser:{{.Version}}"
+  - name_template: "ghcr.io/sanjeevrg89/hpcparser:{{.Version}}"
     image_templates:
-      - "ghcr.io/lifeiscrazy/hpcparser:{{.Version}}-amd64"
-      - "ghcr.io/lifeiscrazy/hpcparser:{{.Version}}-arm64"
+      - "ghcr.io/sanjeevrg89/hpcparser:{{.Version}}-amd64"
+      - "ghcr.io/sanjeevrg89/hpcparser:{{.Version}}-arm64"
 
-  - name_template: "ghcr.io/lifeiscrazy/hpcparser:latest"
+  - name_template: "ghcr.io/sanjeevrg89/hpcparser:latest"
     image_templates:
-      - "ghcr.io/lifeiscrazy/hpcparser:latest-amd64"
-      - "ghcr.io/lifeiscrazy/hpcparser:latest-arm64"
+      - "ghcr.io/sanjeevrg89/hpcparser:latest-amd64"
+      - "ghcr.io/sanjeevrg89/hpcparser:latest-arm64"
