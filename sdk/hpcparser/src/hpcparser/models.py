@@ -1,7 +1,10 @@
 """Pydantic V2 models matching Go IR types exactly.
 
 These models deserialize JSON output from the hpcparser Go binary.
-Field names use aliases to match Go's camelCase JSON keys.
+Field names use snake_case matching Go's JSON tags directly.
+
+Resources are nested under a `resources` field. Convenience properties
+on JobSpec provide flat access (e.g., `spec.node_count`).
 
 Reference:
 - pkg/hpcparser/ir/types.go (JobSpec, Resources)
@@ -39,105 +42,94 @@ class Directive(BaseModel):
     )
 
 
-class JobSpec(BaseModel):
-    """Scheduler-agnostic job specification.
+class Resources(BaseModel):
+    """Compute resources required by a job.
 
-    Matches Go: ir.JobSpec in types.go with embedded Resources.
-    Go embeds Resources struct, so all resource fields are flat here.
-
-    Note: Walltime is stored as nanoseconds (Go time.Duration JSON encoding).
-    Use the walltime_timedelta property for a human-readable timedelta.
+    Matches Go: ir.Resources in types.go
 
     Attributes:
         node_count: Number of nodes requested
         cpu_count: Number of CPUs (per node or total, scheduler-dependent)
         gpu_count: Number of GPUs requested
         gpu_type: GPU type requested (e.g., 'a100', 'v100')
-        memory: Memory request in raw format (e.g., "4G", "4096M")
+        memory: Memory request in raw format (e.g., '4G', '4096M')
         walltime: Wall time limit in nanoseconds (Go time.Duration)
+        tasks_per_node: Tasks per node for MPI jobs
+    """
+
+    node_count: int = Field(default=0, ge=0, description="Number of nodes requested")
+    cpu_count: int = Field(default=0, ge=0, description="Number of CPUs")
+    gpu_count: int = Field(default=0, ge=0, description="Number of GPUs requested")
+    gpu_type: str = Field(default="", description="GPU type requested (e.g., 'a100', 'v100')")
+    memory: str = Field(default="", description="Memory request in raw format (e.g., '4G', '4096M')")
+    walltime: int = Field(default=0, ge=0, description="Wall time limit in nanoseconds (Go time.Duration)")
+    tasks_per_node: int = Field(default=0, ge=0, description="Tasks per node for MPI jobs")
+
+    @property
+    def walltime_timedelta(self) -> timedelta:
+        """Convert nanosecond walltime to Python timedelta."""
+        return timedelta(microseconds=self.walltime / 1000) if self.walltime else timedelta()
+
+
+class JobSpec(BaseModel):
+    """Scheduler-agnostic job specification.
+
+    Matches Go: ir.JobSpec in types.go with nested Resources.
+    Resources are nested under a `resources` field. Convenience properties
+    provide flat access (e.g., `spec.node_count`).
+
+    Note: Walltime is stored as nanoseconds (Go time.Duration JSON encoding).
+    Use the walltime_timedelta property for a human-readable timedelta.
+
+    Attributes:
+        source_scheduler: Which scheduler produced this JobSpec
         job_name: Name of the job
-        output_file: Path to standard output file
-        error_file: Path to standard error file
-        working_directory: Directory where job will execute
         queue: Queue/partition name
         account: Account to charge for resources
         qos: Quality of Service level
-        dependencies: List of job IDs that must complete first
-        mail_type: When to send email notifications
+        resources: Compute resources (nested object)
+        output_file: Path to standard output file
+        error_file: Path to standard error file
+        working_directory: Directory where job will execute
         mail_user: Email address for notifications
-        environment: Environment variables to set
-        array_index: Raw array job index range
-        array_step: Step value for array jobs
-        script_body: Raw script content
+        mail_type: When to send email notifications
+        dependencies: List of job IDs that must complete first
         constraints: Constraint expressions
-        source_scheduler: Which scheduler produced this JobSpec
+        array_index: Raw array job index range
+        script_body: Raw script content
+        environment: Environment variables to set
         extensions: Scheduler-specific fields
         directives: Source provenance for parsed directives
-        detected_scheduler: Auto-detected scheduler type
-        confidence_score: Detection confidence (0.0-1.0)
-        detection_reasons: Why this scheduler was detected
     """
 
-    # Resources (from embedded Resources struct in Go)
-    node_count: int = Field(
-        default=0,
-        alias="nodeCount",
-        ge=0,
-        description="Number of nodes requested",
-    )
-    cpu_count: int = Field(
-        default=0,
-        alias="cpuCount",
-        ge=0,
-        description="Number of CPUs",
-    )
-    gpu_count: int = Field(
-        default=0,
-        alias="gpuCount",
-        ge=0,
-        description="Number of GPUs requested",
-    )
-    gpu_type: str = Field(
+    # Source tracking
+    source_scheduler: str = Field(
         default="",
-        alias="gpuType",
-        description="GPU type requested (e.g., 'a100', 'v100', 'h100')",
-    )
-    memory: str = Field(
-        default="",
-        description="Memory request in raw format (e.g., '4G', '4096M')",
-    )
-    walltime: int = Field(
-        default=0,
-        ge=0,
-        description="Wall time limit in nanoseconds (Go time.Duration)",
+        description="Which scheduler produced this JobSpec",
     )
 
     # Job identity
-    job_name: str = Field(
-        default="",
-        alias="jobName",
-        description="Name of the job",
-    )
-    output_file: str = Field(
-        default="",
-        alias="outputFile",
-        description="Path to standard output file",
-    )
-    error_file: str = Field(
-        default="",
-        alias="errorFile",
-        description="Path to standard error file",
-    )
-    working_directory: str = Field(
-        default="",
-        alias="workingDirectory",
-        description="Directory where job will execute",
-    )
-
-    # Scheduling
+    job_name: str = Field(default="", description="Name of the job")
     queue: str = Field(default="", description="Queue/partition name")
     account: str = Field(default="", description="Account to charge")
     qos: str = Field(default="", description="Quality of Service level")
+
+    # Resources (nested)
+    resources: Resources = Field(
+        default_factory=Resources,
+        description="Compute resources",
+    )
+
+    # File paths
+    output_file: str = Field(default="", description="Path to standard output file")
+    error_file: str = Field(default="", description="Path to standard error file")
+    working_directory: str = Field(default="", description="Directory where job will execute")
+
+    # Notifications
+    mail_user: str = Field(default="", description="Email address for notifications")
+    mail_type: str = Field(default="", description="When to send email (e.g., 'BEGIN,END,FAIL')")
+
+    # Scheduling
     dependencies: Optional[List[str]] = Field(
         default=None,
         description="Job IDs that must complete first",
@@ -151,17 +143,11 @@ class JobSpec(BaseModel):
             return []
         return v
 
-    # Notifications
-    mail_type: str = Field(
-        default="",
-        alias="mailType",
-        description="When to send email (e.g., 'BEGIN,END,FAIL')",
-    )
-    mail_user: str = Field(
-        default="",
-        alias="mailUser",
-        description="Email address for notifications",
-    )
+    constraints: str = Field(default="", description="Constraint expressions")
+    array_index: str = Field(default="", description="Raw array job index range (e.g., '1-100:2')")
+
+    # Script content
+    script_body: str = Field(default="", description="Raw script content")
 
     # Environment
     environment: Dict[str, str] = Field(
@@ -169,36 +155,7 @@ class JobSpec(BaseModel):
         description="Environment variables to set",
     )
 
-    # Array jobs
-    array_index: str = Field(
-        default="",
-        alias="arrayIndex",
-        description="Raw array job index range (e.g., '1-100:2')",
-    )
-    array_step: int = Field(
-        default=0,
-        alias="arrayStep",
-        ge=0,
-        description="Step value for array jobs",
-    )
-
-    # Script content
-    script_body: str = Field(
-        default="",
-        alias="scriptBody",
-        description="Raw script content",
-    )
-    constraints: str = Field(
-        default="",
-        description="Constraint expressions",
-    )
-
-    # Source tracking
-    source_scheduler: str = Field(
-        default="",
-        alias="sourceScheduler",
-        description="Which scheduler produced this JobSpec",
-    )
+    # Extensions and directives
     extensions: Dict[str, Any] = Field(
         default_factory=dict,
         description="Scheduler-specific fields",
@@ -208,41 +165,45 @@ class JobSpec(BaseModel):
         description="Source provenance for parsed directives",
     )
 
-    # Detection metadata
-    detected_scheduler: str = Field(
-        default="",
-        alias="detectedScheduler",
-        description="Auto-detected scheduler type",
-    )
-    confidence_score: float = Field(
-        default=0.0,
-        alias="confidenceScore",
-        ge=0.0,
-        le=1.0,
-        description="Detection confidence (0.0-1.0)",
-    )
-    detection_reasons: List[str] = Field(
-        default_factory=list,
-        alias="detectionReasons",
-        description="Why this scheduler was detected",
-    )
-
     model_config = {
-        "populate_by_name": True,  # Allow both field names and aliases
         "extra": "ignore",  # Ignore unknown fields from Go JSON
     }
 
+    # Backward-compatible convenience properties for flat resource access
+    @property
+    def node_count(self) -> int:
+        """Number of nodes requested (delegates to resources.node_count)."""
+        return self.resources.node_count
+
+    @property
+    def cpu_count(self) -> int:
+        """Number of CPUs (delegates to resources.cpu_count)."""
+        return self.resources.cpu_count
+
+    @property
+    def gpu_count(self) -> int:
+        """Number of GPUs requested (delegates to resources.gpu_count)."""
+        return self.resources.gpu_count
+
+    @property
+    def gpu_type(self) -> str:
+        """GPU type requested (delegates to resources.gpu_type)."""
+        return self.resources.gpu_type
+
+    @property
+    def memory(self) -> str:
+        """Memory request (delegates to resources.memory)."""
+        return self.resources.memory
+
+    @property
+    def walltime(self) -> int:
+        """Wall time in nanoseconds (delegates to resources.walltime)."""
+        return self.resources.walltime
+
     @property
     def walltime_timedelta(self) -> timedelta:
-        """Convert walltime from nanoseconds to timedelta.
-
-        Go's time.Duration serializes to nanoseconds (int64).
-        This property provides a human-readable representation.
-
-        Returns:
-            timedelta representation of walltime
-        """
-        return timedelta(microseconds=self.walltime / 1000)
+        """Convert walltime from nanoseconds to timedelta."""
+        return self.resources.walltime_timedelta
 
 
 class DetectionResult(BaseModel):
