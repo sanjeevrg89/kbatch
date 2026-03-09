@@ -44,7 +44,7 @@ release:
 brews:
   - name: hpcparser
     repository:
-      owner: sanjeevrg89
+      owner: lifeiscrazy
       name: homebrew-tap
       branch: main
       token: "{{.Env.HOMEBREW_TAP_TOKEN}}"
