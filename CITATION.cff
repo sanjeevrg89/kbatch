@@ -4,9 +4,9 @@ message: "If you use this software, please cite it as below."
 type: software
 authors:
   - given-names: Sanjeev
-    family-names: RG
-repository-code: "https://github.com/lifeiscrazy/quantumhpc"
-url: "https://github.com/lifeiscrazy/quantumhpc"
+    family-names: Ganjihal
+repository-code: "https://github.com/sanjeevrg89/quantumhpc"
+url: "https://github.com/sanjeevrg89/quantumhpc"
 abstract: >-
   A universal HPC job script parser supporting Slurm, PBS, LSF,
   Grid Engine, HTCondor, and LoadLeveler. Parses scheduler directives
