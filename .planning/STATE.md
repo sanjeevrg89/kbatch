@@ -12,10 +12,10 @@ See: .planning/PROJECT.md (updated 2026-03-08)
 Phase: 12 of 13 (Release Infrastructure)
 Plan: 1 of 4 in current phase
 Status: In progress
-Last activity: 2026-03-09 — Completed 12-02-PLAN.md
+Last activity: 2026-03-09 — Completed 12-01-PLAN.md
 
 Progress: v1.0 [########################################] 100%
-Progress: v1.1 [########################................] 64% (9/14 plans)
+Progress: v1.1 [###########################.............] 71% (10/14 plans)
 
 ## Performance Metrics
 
@@ -26,9 +26,9 @@ Progress: v1.1 [########################................] 64% (9/14 plans)
 - Timeline: 11 days (2026-02-25 to 2026-03-07)
 
 **v1.1 Velocity:**
-- Total plans completed: 9
+- Total plans completed: 10
 - Average duration: 4 min
-- Total execution time: 0.61 hours
+- Total execution time: 0.71 hours
 
 ## Accumulated Context
 
@@ -48,6 +48,7 @@ See PROJECT.md Key Decisions table for full list.
 | Fixed Slurm commentRegex Perl lookahead | 11-04 | Go regexp doesn't support (?!), replaced with helper function |
 | Recreated 21 corrupted source files with godoc | 11-01 | All pkg/hpcparser source files had OS filesystem timeouts, rebuilt from test contracts |
 | Keep a Changelog 1.1.0 format for CHANGELOG.md | 12-02 | Industry standard, awk-extractable for goreleaser |
+| Cobra built-in completion, scratch Docker, goreleaser v2 | 12-01 | Standard patterns for Go CLI release infrastructure |
 
 ### Pending Todos
 
@@ -60,5 +61,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 12-02-PLAN.md
+Stopped at: Completed 12-01-PLAN.md
 Resume file: None
