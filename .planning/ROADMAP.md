@@ -25,7 +25,7 @@ See `.planning/milestones/v1.0-ROADMAP.md` for full details.
 - Decimal phases (10.1, 10.2): Urgent insertions (marked with INSERTED)
 
 - [x] **Phase 10: Code Quality** - Clean up technical debt and add missing test coverage
-- [ ] **Phase 11: Documentation** - Add godoc, examples, and polished README for developers
+- [x] **Phase 11: Documentation** - Add godoc, examples, and polished README for developers
 - [ ] **Phase 12: Release Infrastructure** - Automate binary releases, package distribution, and changelogs
 - [ ] **Phase 13: Community Readiness** - Add governance files and contribution infrastructure
 
@@ -59,13 +59,13 @@ Plans:
   3. Python SDK has docstrings on all public classes/methods and a quickstart example in its README
   4. CITATION.cff exists at repo root and validates with `cff-converter-python --validate`
   5. examples/go/ contains at least one runnable example that parses a script and prints the JobSpec
-**Plans**: TBD
+**Plans**: 4 plans
 
 Plans:
-- [ ] 11-01: Add godoc comments to all exported symbols in pkg/hpcparser/
-- [ ] 11-02: Polish README.md with examples and usage guide
-- [ ] 11-03: Add Python SDK docstrings and documentation
-- [ ] 11-04: Create CITATION.cff and Go usage examples
+- [x] 11-01-PLAN.md -- Add godoc comments to all exported symbols in pkg/hpcparser/
+- [x] 11-02-PLAN.md -- Rewrite README.md with hpcparser branding and examples
+- [x] 11-03-PLAN.md -- Add Python SDK docstrings and README
+- [x] 11-04-PLAN.md -- Create CITATION.cff and Go usage example
 
 ### Phase 12: Release Infrastructure
 **Goal**: Users can install hpcparser via Homebrew, pip, or download pre-built binaries with zero build steps
@@ -110,10 +110,10 @@ Phases execute in numeric order: 10 -> 11 -> 12 -> 13
 |-------|-----------|----------------|--------|-----------|
 | 1-9 | v1.0 MVP | 33/33 | Complete | 2026-03-07 |
 | 10. Code Quality | v1.1 | 4/4 | Complete | 2026-03-08 |
-| 11. Documentation | v1.1 | 0/4 | Not started | - |
+| 11. Documentation | v1.1 | 4/4 | Complete | 2026-03-08 |
 | 12. Release Infrastructure | v1.1 | 0/4 | Not started | - |
 | 13. Community Readiness | v1.1 | 0/2 | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-08 after Phase 10 completion*
+*Last updated: 2026-03-08 after Phase 11 completion*
