@@ -70,14 +70,3 @@ func WithStrictMode(enabled bool) Option {
 		cfg.Strict = enabled
 	}
 }
-
-// applyOptions applies a list of functional options to a default config
-// and returns the resulting configuration.
-// Options are applied in the order they are provided.
-func applyOptions(opts ...Option) *ParserConfig {
-	cfg := defaultConfig()
-	for _, opt := range opts {
-		opt(cfg)
-	}
-	return cfg
-}
