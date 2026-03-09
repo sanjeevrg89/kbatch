@@ -17,11 +17,11 @@ Requirements for open source release polish. Each maps to roadmap phases.
 
 ### Documentation
 
-- [ ] **DOCS-01**: Add godoc comments on all exported types and functions in pkg/hpcparser/
-- [ ] **DOCS-02**: Polish README.md with before/after examples (Slurm script → parsed JSON)
-- [ ] **DOCS-03**: Add Python SDK docstrings and usage examples
-- [ ] **DOCS-04**: Create CITATION.cff for academic citation
-- [ ] **DOCS-05**: Add programmatic Go usage examples (examples/go/)
+- [x] **DOCS-01**: Add godoc comments on all exported types and functions in pkg/hpcparser/
+- [x] **DOCS-02**: Polish README.md with before/after examples (Slurm script → parsed JSON)
+- [x] **DOCS-03**: Add Python SDK docstrings and usage examples
+- [x] **DOCS-04**: Create CITATION.cff for academic citation
+- [x] **DOCS-05**: Add programmatic Go usage examples (examples/go/)
 
 ### Release Infrastructure
 
@@ -77,11 +77,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 | QUAL-09 | Phase 10 | Complete |
 | QUAL-10 | Phase 10 | Complete |
 | QUAL-11 | Phase 10 | Complete |
-| DOCS-01 | Phase 11 | Pending |
-| DOCS-02 | Phase 11 | Pending |
-| DOCS-03 | Phase 11 | Pending |
-| DOCS-04 | Phase 11 | Pending |
-| DOCS-05 | Phase 11 | Pending |
+| DOCS-01 | Phase 11 | Complete |
+| DOCS-02 | Phase 11 | Complete |
+| DOCS-03 | Phase 11 | Complete |
+| DOCS-04 | Phase 11 | Complete |
+| DOCS-05 | Phase 11 | Complete |
 | REL-01 | Phase 12 | Pending |
 | REL-02 | Phase 12 | Pending |
 | REL-03 | Phase 12 | Pending |
