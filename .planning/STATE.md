@@ -12,11 +12,11 @@ See: .planning/PROJECT.md (updated 2026-03-08)
 Phase: 14 of 15 (Documentation Fixes)
 Plan: 2 of 3 in current phase
 Status: In progress
-Last activity: 2026-03-09 — Completed 14-02-PLAN.md
+Last activity: 2026-03-09 — Completed 14-01-PLAN.md and 14-02-PLAN.md
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (12/12 plans)
-Progress: v1.2 [█████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░] 33% (1/3 plans)
+Progress: v1.2 [██████████████████████████░░░░░░░░░░░░░░░] 67% (2/3 plans)
 
 ## Performance Metrics
 
@@ -53,6 +53,8 @@ See PROJECT.md Key Decisions table for full list.
 | Trusted publishing for PyPI, unified tag-triggered workflow | 12-03 | Zero-secret PyPI deploys via id-token, single workflow replaces two |
 | Problem-first feature request template | 13-02 | Forces contributors to articulate need before solution |
 | 1-minor deprecation window before major removal | 13-02 | Practical for solo-maintained project |
+| Removed camelCase aliases from Python SDK models | 14-01 | Go uses snake_case JSON tags matching Python field names directly |
+| Backward-compatible properties for flat resource access | 14-01 | spec.node_count delegates to spec.resources.node_count for existing code |
 
 ### Pending Todos
 
@@ -65,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Completed 14-02-PLAN.md
+Stopped at: Completed 14-01-PLAN.md and 14-02-PLAN.md
 Resume file: None
