@@ -5,17 +5,17 @@
 See: .planning/PROJECT.md (updated 2026-03-08)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v1.1 Open Source Polish - Phase 13 (Community Readiness)
+**Current focus:** v1.1 Open Source Polish - Complete
 
 ## Current Position
 
 Phase: 13 of 13 (Community Readiness)
-Plan: 0 of 2 in current phase
-Status: Ready to plan
-Last activity: 2026-03-09 — Phase 12 (Release Infrastructure) complete
+Plan: 2 of 2 in current phase
+Status: Phase complete - All phases complete
+Last activity: 2026-03-09 — Completed 13-02-PLAN.md
 
 Progress: v1.0 [########################################] 100%
-Progress: v1.1 [####################################....] 92% (11/12 plans)
+Progress: v1.1 [########################################] 100% (12/12 plans)
 
 ## Performance Metrics
 
@@ -26,9 +26,9 @@ Progress: v1.1 [####################################....] 92% (11/12 plans)
 - Timeline: 11 days (2026-02-25 to 2026-03-07)
 
 **v1.1 Velocity:**
-- Total plans completed: 11
+- Total plans completed: 12
 - Average duration: 4 min
-- Total execution time: 0.82 hours
+- Total execution time: 0.85 hours
 
 ## Accumulated Context
 
@@ -50,6 +50,8 @@ See PROJECT.md Key Decisions table for full list.
 | Keep a Changelog 1.1.0 format for CHANGELOG.md | 12-02 | Industry standard, awk-extractable for goreleaser |
 | Cobra built-in completion, scratch Docker, goreleaser v2 | 12-01 | Standard patterns for Go CLI release infrastructure |
 | Trusted publishing for PyPI, unified tag-triggered workflow | 12-03 | Zero-secret PyPI deploys via id-token, single workflow replaces two |
+| Problem-first feature request template | 13-02 | Forces contributors to articulate need before solution |
+| 1-minor deprecation window before major removal | 13-02 | Practical for solo-maintained project |
 
 ### Pending Todos
 
@@ -62,5 +64,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-09
-Stopped at: Phase 12 complete, ready to plan Phase 13
+Stopped at: All phases complete - v1.1 Open Source Polish finished
 Resume file: None
