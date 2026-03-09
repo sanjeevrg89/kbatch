@@ -1,7 +1,0 @@
-# Edge case: Minimal HTCondor submit file
-# Only the required queue statement
-
-executable = /bin/echo
-arguments = "Hello from HTCondor"
-
-queue 1

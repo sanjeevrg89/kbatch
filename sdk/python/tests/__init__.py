@@ -1,3 +1,0 @@
-"""
-QuantumHPC Python SDK Tests
-"""
