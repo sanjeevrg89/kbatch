@@ -4,6 +4,7 @@
 
 - v1.0 MVP - Phases 1-9 (shipped 2026-03-07)
 - v1.1 Open Source Polish - Phases 10-15 (shipped 2026-03-09)
+- v2.0 Parsing Intelligence & Production Readiness - Phases 16-20 (in progress)
 
 ## Phases
 
@@ -25,6 +26,18 @@ See `.planning/milestones/v1.1-ROADMAP.md` for full details.
 
 </details>
 
+### v2.0 Parsing Intelligence & Production Readiness (In Progress)
+
+**Milestone Goal:** Deepen parsing intelligence and production readiness so the parser truly understands real-world HPC scripts -- structured constraint ASTs, environment variable awareness, reverse-direction script generation, and comprehensive diagnostics.
+
+See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
+
+- [ ] **Phase 16: Source Location & Error Recovery** - Parse diagnostics infrastructure with line/column tracking and partial parse results
+- [ ] **Phase 17: Resource Constraint Parsing** - Structured constraint ASTs for Slurm, PBS chunks, and LSF resource requirement strings
+- [ ] **Phase 18: Environment Variable Resolution** - Cross-scheduler variable tables, detection, and translation mappings
+- [ ] **Phase 19: Script Generation** - Reverse direction: JobSpec to Slurm/PBS/LSF/SGE scripts with CLI convert command
+- [ ] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
+
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -36,7 +49,12 @@ See `.planning/milestones/v1.1-ROADMAP.md` for full details.
 | 13. Community Readiness | v1.1 | 1/2 | Partial | 2026-03-09 |
 | 14. Documentation Fixes | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 15. Community Governance | v1.1 | 0/1 | Skipped | 2026-03-09 |
+| 16. Source Location & Error Recovery | v2.0 | 0/TBD | Not started | - |
+| 17. Resource Constraint Parsing | v2.0 | 0/TBD | Not started | - |
+| 18. Environment Variable Resolution | v2.0 | 0/TBD | Not started | - |
+| 19. Script Generation | v2.0 | 0/TBD | Not started | - |
+| 20. Coverage Matrix | v2.0 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-09 — v1.1 milestone archived*
+*Last updated: 2026-03-10 -- v2.0 milestone roadmap added*
