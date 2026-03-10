@@ -42,15 +42,29 @@ Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
 
 ### Active
 
+**Current Milestone: v2.0 — Parsing Intelligence & Production Readiness**
+
+Goal: Deepen parsing intelligence and production readiness so the parser truly understands real-world HPC scripts.
+
+*Parsing Intelligence:*
+- [ ] Resource constraint parsing (Slurm --constraint, PBS select, LSF rusage)
+- [ ] Environment variable resolution ($SLURM_NTASKS, $PBS_NODEFILE → IR)
+- [ ] Script generation — reverse direction (JobSpec → Slurm/PBS/LSF scripts)
+
+*Production Readiness:*
+- [ ] Partial parsing / error recovery (collect everything, don't bail on first error)
+- [ ] Source location tracking (line numbers, character offsets on every parsed field)
+- [ ] Coverage matrix (document directives per parser, expose gaps programmatically)
+
+**Deferred (v2.0+):**
+- [ ] Array job parsing (Slurm --array, PBS -J, SGE -t)
+- [ ] Dependency graph parsing
+- [ ] WASM compilation for browser/edge deployment
+
 **Manual tasks (v1.1 leftover — content filter blocked):**
 - [ ] LICENSE file (Apache 2.0 full text)
 - [ ] CODE_OF_CONDUCT.md (Contributor Covenant v2.1)
 - [ ] SECURITY.md (private vulnerability reporting)
-
-**v2.0 (deferred):**
-- [ ] Array job parsing (Slurm --array, PBS -J, SGE -t)
-- [ ] Dependency graph parsing
-- [ ] WASM compilation for browser/edge deployment
 
 ### Out of Scope
 
@@ -106,4 +120,4 @@ Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
 - v1.1 Open Source Polish (2026-03-09) — 6 phases, 15 plans
 
 ---
-*Last updated: 2026-03-09 after v1.1 milestone completion*
+*Last updated: 2026-03-10 after v2.0 milestone started*

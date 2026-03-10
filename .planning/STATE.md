@@ -2,20 +2,21 @@
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-09)
+See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** Milestone complete — planning next milestone
+**Current focus:** v2.0 — Parsing Intelligence & Production Readiness
 
 ## Current Position
 
-Phase: N/A (between milestones)
-Plan: N/A
-Status: v1.1 shipped, ready for next milestone
-Last activity: 2026-03-09 — v1.1 milestone archived
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-10 — Milestone v2.0 started
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
+Progress: v2.0 [░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░] 0%
 
 ## Performance Metrics
 
@@ -49,6 +50,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-09
-Stopped at: v1.1 milestone archived
+Last session: 2026-03-10
+Stopped at: v2.0 milestone initialization
 Resume file: None
