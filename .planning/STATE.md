@@ -54,6 +54,8 @@ v2.0 Phase 17 decisions:
 - Pointer fields for optional single structs, nil slices for optional lists on JobSpec
 - Python flat_features() returns tuple(list, bool) matching Go convention
 - All new Python models use extra="ignore" for forward compat
+- Slurm grammar types isolated in slurm_grammar.go (participle struct tags cause go vet -structtag warnings)
+- Left-to-right folding flattens same-op chains into n-ary nodes (a&b&c -> And with 3 children)
 - PBS excl is context-sensitive: arrangement when first, sharing when after another arrangement
 - LSF rusage duration/decay associate with preceding resource entry via streaming parse
 - LSF merge: select joined with &&, span/order/same use last-wins semantics
