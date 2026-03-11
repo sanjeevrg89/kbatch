@@ -126,7 +126,7 @@ func runParse(cmd *cobra.Command, args []string) error {
 		}
 	} else {
 		// Use auto-detection
-		result, err = registry.ParseDetailedWithDetection(string(content))
+		result, err = registry.ParseDetailedWithDetection(strings.NewReader(string(content)))
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Parse error: %v\n", err)
 			os.Exit(1)

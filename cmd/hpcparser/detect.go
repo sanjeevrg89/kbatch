@@ -71,15 +71,15 @@ func runDetect(cmd *cobra.Command, args []string) error {
 	}
 
 	// Detect scheduler
-	schedulerName, confidence := parser.DetectScheduler(string(content))
+	info := parser.DetectScheduler(string(content))
 
 	// Format output
 	output := struct {
 		Scheduler  string  `json:"scheduler" yaml:"scheduler"`
 		Confidence float64 `json:"confidence" yaml:"confidence"`
 	}{
-		Scheduler:  schedulerName,
-		Confidence: confidence,
+		Scheduler:  info.Scheduler,
+		Confidence: info.Confidence,
 	}
 
 	switch detectFormat {
