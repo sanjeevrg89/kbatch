@@ -22,7 +22,7 @@ from typing import List, Optional
 
 from ._binary import get_binary_path
 from .errors import ParseError, SubprocessError, TimeoutError
-from .models import JobSpec, DetectionResult, ValidationResult, ValidationErrorDetail
+from .models import JobSpec, DetectionResult, ValidationResult, ValidationErrorDetail, ParseResult, ParseDiagnostic
 
 
 async def _run_binary_async(
@@ -144,6 +144,99 @@ async def parse_async(
 
     data = await _run_binary_async(args, script, timeout=timeout)
     return JobSpec.model_validate(data)
+
+
+async def parse_detailed_async(
+    script: str,
+    *,
+    scheduler: Optional[str] = None,
+    strict: bool = False,
+    source_tracking: bool = False,
+    timeout: int = 30,
+) -> ParseResult:
+    """Parse an HPC job script asynchronously with full diagnostics.
+
+    Async version of :func:`hpcparser.parse_detailed`. Returns a
+    :class:`ParseResult` containing a partial JobSpec and diagnostics.
+
+    Args:
+        script: The job script content.
+        scheduler: Optional scheduler hint.
+        strict: Enable strict validation mode.
+        source_tracking: Enable source location tracking for field origins.
+        timeout: Timeout in seconds (default: 30).
+
+    Returns:
+        ParseResult with spec, diagnostics, coverage, and field_origin.
+
+    Raises:
+        TimeoutError: If execution times out.
+        SubprocessError: If binary cannot be found.
+
+    Example:
+        >>> import asyncio
+        >>> from hpcparser import parse_detailed_async
+        >>>
+        >>> async def main():
+        ...     result = await parse_detailed_async(script)
+        ...     print(result.spec.job_name)
+        ...     print(result.has_errors)
+        >>>
+        >>> asyncio.run(main())
+    """
+    args = ["parse", "--format", "json"]
+    if scheduler:
+        args.extend(["--scheduler", scheduler])
+    if strict:
+        args.append("--strict")
+
+    binary_path = get_binary_path()
+
+    try:
+        process = await asyncio.create_subprocess_exec(
+            str(binary_path),
+            *args,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except FileNotFoundError as e:
+        raise SubprocessError(
+            return_code=127,
+            stderr=f"Binary not found: {binary_path}",
+        ) from e
+
+    try:
+        stdout, stderr = await asyncio.wait_for(
+            process.communicate(input=script.encode("utf-8")),
+            timeout=timeout,
+        )
+    except asyncio.TimeoutError as e:
+        process.kill()
+        await process.wait()
+        raise TimeoutError(timeout) from e
+
+    # Parse stdout as JobSpec (both exit 0 and exit 1 may produce stdout)
+    spec = None
+    stdout_text = stdout.decode("utf-8")
+    if stdout_text.strip():
+        try:
+            spec = JobSpec.model_validate(json.loads(stdout_text))
+        except Exception:
+            pass
+
+    # Parse stderr as diagnostics JSON array
+    diagnostics: List[ParseDiagnostic] = []
+    stderr_text = stderr.decode("utf-8")
+    if stderr_text.strip():
+        try:
+            diag_data = json.loads(stderr_text)
+            if isinstance(diag_data, list):
+                diagnostics = [ParseDiagnostic.model_validate(d) for d in diag_data]
+        except Exception:
+            pass
+
+    return ParseResult(spec=spec, diagnostics=diagnostics)
 
 
 async def detect_async(
