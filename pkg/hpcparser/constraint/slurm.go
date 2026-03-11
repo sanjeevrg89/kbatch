@@ -28,35 +28,8 @@ var slurmLexer = lexer.MustSimple([]lexer.SimpleRule{
 	{Name: "Whitespace", Pattern: `\s+`},
 })
 
-// ---------- Grammar AST (participle) ----------
-
-// slurmExpr is a flat chain of terms connected by operators.
-// Slurm evaluates & and | left-to-right at the same precedence.
-type slurmExpr struct {
-	First *slurmTerm    `@@`
-	Rest  []*slurmOpTerm `@@*`
-}
-
-type slurmOpTerm struct {
-	Op   string     `@("&" | "|")`
-	Term *slurmTerm `@@`
-}
-
-type slurmTerm struct {
-	Group   *slurmExpr    `( "(" @@ ")"`
-	MatchOr *slurmMatchOr `| @@`
-	Feature *slurmFeature `| @@ )`
-}
-
-type slurmFeature struct {
-	Name  string `@Ident`
-	Count *int   `( "*" @Int )?`
-}
-
-type slurmMatchOr struct {
-	First string   `"[" @Ident`
-	Rest  []string `( "|" @Ident )* "]"`
-}
+// Grammar types are in slurm_grammar.go (separated for go vet compatibility
+// with participle's non-standard struct tag DSL).
 
 // ---------- Parser ----------
 
