@@ -73,6 +73,160 @@ class Resources(BaseModel):
         return timedelta(microseconds=self.walltime / 1000) if self.walltime else timedelta()
 
 
+class RusageEntry(BaseModel):
+    """Single resource usage reservation within an LSF -R rusage[] section.
+
+    Matches Go: ir.RusageEntry in resource_requirement.go
+
+    Attributes:
+        resource: Name of the reserved resource (e.g., 'mem', 'tmp', 'ngpus')
+        value: Amount of the resource to reserve (e.g., '4096', '2')
+        duration: Reservation duration in minutes (0 = unlimited)
+        decay: Whether the reservation decreases over time (0 = no decay)
+    """
+
+    resource: str = Field(default="", description="Resource name (e.g., 'mem', 'tmp')")
+    value: str = Field(default="", description="Amount to reserve")
+    duration: int = Field(default=0, ge=0, description="Duration in minutes (0 = unlimited)")
+    decay: int = Field(default=0, ge=0, description="Decay rate (0 = no decay)")
+
+    model_config = {"extra": "ignore"}
+
+
+class ResourceRequirement(BaseModel):
+    """Parsed LSF -R resource requirement string.
+
+    Matches Go: ir.ResourceRequirement in resource_requirement.go
+
+    Attributes:
+        select: Boolean expression for host selection
+        order: How matching hosts are sorted for allocation
+        rusage: Resource usage reservations with optional duration and decay
+        span: How tasks are distributed across hosts
+        same: Constrain allocation to hosts sharing the same resource value
+        raw: Original -R string for round-trip preservation
+    """
+
+    select: str = Field(default="", description="Host selection expression")
+    order: str = Field(default="", description="Host sort order")
+    rusage: List[RusageEntry] = Field(default_factory=list, description="Resource usage reservations")
+    span: str = Field(default="", description="Task distribution across hosts")
+    same: str = Field(default="", description="Homogeneous resource constraint")
+    raw: str = Field(default="", description="Original -R string")
+
+    model_config = {"extra": "ignore"}
+
+
+class Chunk(BaseModel):
+    """Single PBS heterogeneous resource chunk from a select= directive.
+
+    Matches Go: ir.Chunk in chunk.go
+
+    Attributes:
+        count: Number of this chunk type requested
+        ncpus: Number of CPUs per chunk
+        mem: Memory requirement as a string (e.g., '4gb')
+        ngpus: Number of GPUs per chunk
+        mpiprocs: Number of MPI processes per chunk
+        custom: Additional resource key-value pairs
+    """
+
+    count: int = Field(default=0, ge=0, description="Number of chunks")
+    ncpus: int = Field(default=0, ge=0, description="CPUs per chunk")
+    mem: str = Field(default="", description="Memory requirement (e.g., '4gb')")
+    ngpus: int = Field(default=0, ge=0, description="GPUs per chunk")
+    mpiprocs: int = Field(default=0, ge=0, description="MPI processes per chunk")
+    custom: Dict[str, str] = Field(default_factory=dict, description="Additional resources")
+
+    model_config = {"extra": "ignore"}
+
+
+class Placement(BaseModel):
+    """Parsed PBS -l place= directive controlling chunk distribution.
+
+    Matches Go: ir.Placement in chunk.go
+
+    Attributes:
+        arrangement: Placement strategy (pack, scatter, free, excl)
+        sharing: Whether resources are shared (excl, shared, exclhost)
+        group_by: Constrain placement to nodes sharing a common resource
+    """
+
+    arrangement: str = Field(default="", description="Placement strategy")
+    sharing: str = Field(default="", description="Resource sharing mode")
+    group_by: str = Field(default="", description="Group placement constraint")
+
+    model_config = {"extra": "ignore"}
+
+
+class ConstraintExpr(BaseModel):
+    """AST node for a parsed Slurm --constraint expression.
+
+    Matches Go: ir.ConstraintExpr in constraint.go
+
+    Leaf nodes have feature set (and optionally count). Interior nodes have
+    op and children set. The raw field is only populated on the root node.
+
+    Attributes:
+        op: Operator combining children ('&', '|', 'match_or'). Empty for leaves.
+        feature: Feature name for leaf nodes (e.g., 'gpu', 'haswell')
+        count: Optional multiplier from Slurm's *N syntax (0 = none)
+        children: Sub-expressions for interior nodes
+        raw: Original constraint string (root node only)
+    """
+
+    op: str = Field(default="", description="Operator ('&', '|', 'match_or')")
+    feature: str = Field(default="", description="Feature name (leaf nodes)")
+    count: int = Field(default=0, ge=0, description="Multiplier from *N syntax")
+    children: Optional[List["ConstraintExpr"]] = Field(default=None, description="Sub-expressions")
+    raw: str = Field(default="", description="Original constraint string (root only)")
+
+    model_config = {"extra": "ignore"}
+
+    @property
+    def is_leaf(self) -> bool:
+        """True if this is a leaf node (has feature, no operator)."""
+        return self.op == "" and self.feature != ""
+
+    @property
+    def is_and(self) -> bool:
+        """True if this is an AND operator node."""
+        return self.op == "&"
+
+    @property
+    def is_or(self) -> bool:
+        """True if this is an OR operator node."""
+        return self.op == "|"
+
+    @property
+    def is_match_or(self) -> bool:
+        """True if this is a MatchOr (bracket notation) node."""
+        return self.op == "match_or"
+
+    def flat_features(self) -> tuple:
+        """Return flat feature list if this is a simple AND-only chain.
+
+        Returns (features, True) for AND-only expressions.
+        Returns ([], False) for expressions containing OR, MatchOr, or grouping.
+
+        Matches Go: ConstraintExpr.FlatFeatures()
+        """
+        # Single leaf node.
+        if self.op == "" and self.feature != "":
+            return ([self.feature], True)
+        # Only AND chains qualify.
+        if self.op != "&":
+            return ([], False)
+        features = []
+        for child in (self.children or []):
+            if child.op != "" or child.feature == "":
+                return ([], False)
+            features.append(child.feature)
+        if not features:
+            return ([], False)
+        return (features, True)
+
+
 class JobSpec(BaseModel):
     """Scheduler-agnostic job specification.
 
@@ -146,6 +300,25 @@ class JobSpec(BaseModel):
         return v
 
     constraints: str = Field(default="", description="Constraint expressions")
+
+    # Structured constraint types (Phase 17)
+    constraint_expr: Optional[ConstraintExpr] = Field(
+        default=None,
+        description="Parsed AST of Slurm --constraint expression",
+    )
+    chunks: Optional[List[Chunk]] = Field(
+        default=None,
+        description="PBS heterogeneous resource chunks from select=",
+    )
+    placement: Optional[Placement] = Field(
+        default=None,
+        description="Parsed PBS -l place= directive",
+    )
+    resource_req: Optional[ResourceRequirement] = Field(
+        default=None,
+        description="Parsed LSF -R resource requirement",
+    )
+
     array_index: str = Field(default="", description="Raw array job index range (e.g., '1-100:2')")
 
     # Script content

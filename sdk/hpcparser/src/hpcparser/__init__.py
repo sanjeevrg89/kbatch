@@ -39,6 +39,11 @@ from .models import (
     ParseDiagnostic,
     ParseCoverage,
     ParseResult,
+    ConstraintExpr,
+    Chunk,
+    Placement,
+    ResourceRequirement,
+    RusageEntry,
 )
 
 # Exceptions
@@ -79,6 +84,11 @@ __all__ = [
     "ParseDiagnostic",
     "ParseCoverage",
     "ParseResult",
+    "ConstraintExpr",
+    "Chunk",
+    "Placement",
+    "ResourceRequirement",
+    "RusageEntry",
     # Exceptions
     "HPCParserError",
     "ParseError",
