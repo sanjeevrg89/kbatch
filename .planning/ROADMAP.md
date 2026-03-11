@@ -33,6 +33,14 @@ See `.planning/milestones/v1.1-ROADMAP.md` for full details.
 See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 - [ ] **Phase 16: Source Location & Error Recovery** - Parse diagnostics infrastructure with line/column tracking and partial parse results
+  **Plans:** 6 plans
+  Plans:
+  - [ ] 16-01-PLAN.md -- Foundation types (SourceLoc, ParseResult, ParseDiagnostic) and parser interfaces
+  - [ ] 16-02-PLAN.md -- Slurm reference implementation (ParseDetailed, error recovery, source tracking)
+  - [ ] 16-03-PLAN.md -- Suggestion engine (Levenshtein, typo detection) and error formatters (rich/compact/JSON)
+  - [ ] 16-04-PLAN.md -- Remaining 5 parsers (PBS, LSF, Grid Engine, HTCondor, LoadLeveler)
+  - [ ] 16-05-PLAN.md -- CLI integration (--format modes, diagnostic output, TTY detection)
+  - [ ] 16-06-PLAN.md -- Python SDK (ParseResult models, parse_detailed function)
 - [ ] **Phase 17: Resource Constraint Parsing** - Structured constraint ASTs for Slurm, PBS chunks, and LSF resource requirement strings
 - [ ] **Phase 18: Environment Variable Resolution** - Cross-scheduler variable tables, detection, and translation mappings
 - [ ] **Phase 19: Script Generation** - Reverse direction: JobSpec to Slurm/PBS/LSF/SGE scripts with CLI convert command
@@ -49,7 +57,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 13. Community Readiness | v1.1 | 1/2 | Partial | 2026-03-09 |
 | 14. Documentation Fixes | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 15. Community Governance | v1.1 | 0/1 | Skipped | 2026-03-09 |
-| 16. Source Location & Error Recovery | v2.0 | 0/TBD | Not started | - |
+| 16. Source Location & Error Recovery | v2.0 | 0/6 | Planned | - |
 | 17. Resource Constraint Parsing | v2.0 | 0/TBD | Not started | - |
 | 18. Environment Variable Resolution | v2.0 | 0/TBD | Not started | - |
 | 19. Script Generation | v2.0 | 0/TBD | Not started | - |
@@ -57,4 +65,4 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-10 -- v2.0 milestone roadmap added*
+*Last updated: 2026-03-10 -- Phase 16 planned (6 plans in 4 waves)*
