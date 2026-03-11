@@ -297,5 +297,115 @@ func TestParseDetailedColumnTracking(t *testing.T) {
 	assert.True(t, loc.EndColumn > loc.Column)
 }
 
+func TestConstraintExprIntegration(t *testing.T) {
+	t.Run("testdata 009 constraints populates ConstraintExpr", func(t *testing.T) {
+		f, err := os.Open("../../../../testdata/slurm/009-constraints.sh")
+		require.NoError(t, err)
+		defer f.Close()
+
+		p := NewParser()
+		result, err := p.ParseDetailed(f)
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.ConstraintExpr, "ConstraintExpr must be populated")
+
+		// 009-constraints.sh has --constraint=haswell&avx2 -> AND with two leaves
+		expr := result.Spec.ConstraintExpr
+		assert.Equal(t, ir.ConstraintAnd, expr.Op)
+		require.Len(t, expr.Children, 2)
+		assert.Equal(t, "haswell", expr.Children[0].Feature)
+		assert.Equal(t, "avx2", expr.Children[1].Feature)
+
+		// Backward compat: Constraints string still set
+		assert.Equal(t, "haswell&avx2", result.Spec.Constraints)
+
+		// FlatFeatures works end-to-end
+		features, ok := expr.FlatFeatures()
+		assert.True(t, ok)
+		assert.Equal(t, []string{"haswell", "avx2"}, features)
+	})
+
+	t.Run("complex OR expression", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=or-test
+#SBATCH --constraint=(gpu&a100)|(gpu&v100)
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.ConstraintExpr)
+
+		expr := result.Spec.ConstraintExpr
+		assert.Equal(t, ir.ConstraintOr, expr.Op)
+		require.Len(t, expr.Children, 2)
+
+		// First child: gpu&a100
+		left := expr.Children[0]
+		assert.Equal(t, ir.ConstraintAnd, left.Op)
+		require.Len(t, left.Children, 2)
+		assert.Equal(t, "gpu", left.Children[0].Feature)
+		assert.Equal(t, "a100", left.Children[1].Feature)
+
+		// Second child: gpu&v100
+		right := expr.Children[1]
+		assert.Equal(t, ir.ConstraintAnd, right.Op)
+		require.Len(t, right.Children, 2)
+		assert.Equal(t, "gpu", right.Children[0].Feature)
+		assert.Equal(t, "v100", right.Children[1].Feature)
+
+		// FlatFeatures returns false for OR expressions
+		_, ok := expr.FlatFeatures()
+		assert.False(t, ok)
+	})
+
+	t.Run("invalid constraint produces warning not error", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=bad-constraint
+#SBATCH --constraint=!!!invalid!!!
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+
+		// ConstraintExpr should be nil on parse failure
+		assert.Nil(t, result.Spec.ConstraintExpr)
+
+		// Constraints string should still be set (backward compat)
+		assert.Equal(t, "!!!invalid!!!", result.Spec.Constraints)
+
+		// Should have a warning, not an error
+		warnings := result.Warnings()
+		require.GreaterOrEqual(t, len(warnings), 1)
+		found := false
+		for _, w := range warnings {
+			if w.Field == "ConstraintExpr" {
+				found = true
+				assert.Contains(t, w.Message, "constraint expression parse failed")
+			}
+		}
+		assert.True(t, found, "should have ConstraintExpr warning")
+		assert.False(t, result.HasErrors(), "constraint parse failure should not produce errors")
+	})
+
+	t.Run("single feature constraint", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --constraint=gpu
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.ConstraintExpr)
+
+		expr := result.Spec.ConstraintExpr
+		assert.Equal(t, "gpu", expr.Feature)
+		assert.Empty(t, string(expr.Op))
+	})
+}
+
 // Compile-time interface check: slurmParser implements DetailedParser.
 var _ parser.DetailedParser = (*slurmParser)(nil)

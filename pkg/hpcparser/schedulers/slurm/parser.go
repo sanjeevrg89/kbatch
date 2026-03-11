@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/constraint"
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
@@ -369,6 +370,18 @@ func (p *slurmParser) applyMappingDetailed(result *ir.ParseResult, mapping Direc
 	case "Constraints":
 		spec.Constraints = value
 		result.RecordSuccess("Constraints", loc)
+		if ast, err := constraint.ParseSlurmConstraint(value); err == nil {
+			spec.ConstraintExpr = ast
+			result.RecordSuccess("ConstraintExpr", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "ConstraintExpr",
+				RawValue: value,
+				Message:  fmt.Sprintf("constraint expression parse failed: %v", err),
+			})
+		}
 	case "ArrayIndex":
 		spec.ArrayIndex = value
 		result.RecordSuccess("ArrayIndex", loc)
