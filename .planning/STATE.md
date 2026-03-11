@@ -5,18 +5,18 @@
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.0 Phase 16 -- Source Location & Error Recovery
+**Current focus:** v2.0 Phase 17 -- Resource Constraint Parsing
 
 ## Current Position
 
-Phase: 16 of 20 (Source Location & Error Recovery)
-Plan: 6 of 6 in current phase
-Status: Phase complete
-Last activity: 2026-03-10 -- Completed 16-06-PLAN.md (Python SDK ParseResult)
+Phase: 17 of 20 (Resource Constraint Parsing)
+Plan: Not started
+Status: Phase not yet planned
+Last activity: 2026-03-11 -- Completed Phase 16 (Source Location & Error Recovery)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [########________________________________] 15%
+Progress: v2.0 [########################################] 20%
 
 ## Performance Metrics
 
@@ -31,6 +31,10 @@ Progress: v2.0 [########________________________________] 15%
 - Average duration: 4 min
 - Total execution time: ~1 hour
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
+
+**v2.0 Velocity:**
+- Plans completed: 6 (Phase 16)
+- Timeline: 2026-03-10 to 2026-03-11
 
 ## Accumulated Context
 
@@ -53,6 +57,8 @@ v2.0 Phase 16 decisions:
 - Single-char flags excluded from suggestion matching (too many false positives)
 - CLI default format changed from json to rich (compiler-style diagnostics)
 - TTY detection via golang.org/x/term (Go 1.25 lacks os.File.IsTerminal)
+- DetectScheduler returns DetectionInfo struct (not tuple)
+- ParseWithDetection takes io.Reader, returns *DetectionResult (not *ir.JobSpec)
 
 ### Pending Todos
 
@@ -66,6 +72,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10
-Stopped at: Completed 16-06-PLAN.md -- Phase 16 complete (all 6 plans done)
+Last session: 2026-03-11
+Stopped at: Completed Phase 16 -- all 6 plans executed, verified, CLI API drift fixed
 Resume file: None
