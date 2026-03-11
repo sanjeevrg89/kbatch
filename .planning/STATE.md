@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 17 of 20 (Resource Constraint Parsing)
-Plan: 2 of 5
+Plan: 3 of 5
 Status: In progress
-Last activity: 2026-03-11 -- Completed 17-05-PLAN.md (Python SDK Constraint Models)
+Last activity: 2026-03-11 -- Completed 17-03-PLAN.md (PBS and LSF Constraint Parsers)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [#############---------------------------] 32%
+Progress: v2.0 [##############--------------------------] 34%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [#############---------------------------] 32%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 8 (Phase 16: 6, Phase 17: 2)
+- Plans completed: 9 (Phase 16: 6, Phase 17: 3)
 - Timeline: 2026-03-10 to 2026-03-11
 
 ## Accumulated Context
@@ -54,6 +54,9 @@ v2.0 Phase 17 decisions:
 - Pointer fields for optional single structs, nil slices for optional lists on JobSpec
 - Python flat_features() returns tuple(list, bool) matching Go convention
 - All new Python models use extra="ignore" for forward compat
+- PBS excl is context-sensitive: arrangement when first, sharing when after another arrangement
+- LSF rusage duration/decay associate with preceding resource entry via streaming parse
+- LSF merge: select joined with &&, span/order/same use last-wins semantics
 
 v2.0 Phase 16 decisions:
 - Severity iota: Error=0, Warning=1, Info=2 (zero-value = most serious)
@@ -80,5 +83,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-11
-Stopped at: Completed 17-05-PLAN.md (Python SDK Constraint Models)
+Stopped at: Completed 17-03-PLAN.md (PBS and LSF Constraint Parsers)
 Resume file: None
