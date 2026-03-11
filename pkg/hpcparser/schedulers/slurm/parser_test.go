@@ -1,11 +1,15 @@
 package slurm
 
 import (
+	"os"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 )
 
 func TestGresGPUTypeExtraction(t *testing.T) {
@@ -69,3 +73,229 @@ func TestGresGPUTypeExtraction(t *testing.T) {
 		})
 	}
 }
+
+func TestParseDetailedErrorRecovery(t *testing.T) {
+	f, err := os.Open("../../../../testdata/slurm/011-broken-values.sh")
+	require.NoError(t, err)
+	defer f.Close()
+
+	p := NewParser()
+	result, err := p.ParseDetailed(f)
+	require.NoError(t, err, "ParseDetailed should not return an error; errors go in diagnostics")
+	require.NotNil(t, result)
+	require.NotNil(t, result.Spec, "partial spec must be non-nil")
+
+	// Successfully parsed fields
+	assert.Equal(t, "test-broken", result.Spec.JobName)
+	assert.Equal(t, "gpu", result.Spec.Queue)
+	assert.True(t, result.Spec.Resources.Walltime > 0, "walltime should be parsed")
+	assert.Equal(t, "4G", result.Spec.Resources.Memory)
+
+	// Failed fields get defaults applied in non-strict mode.
+	// parse abc fails -> NodeCount stays 0 -> setDefaultsDetailed sets it to 1
+	assert.Equal(t, 1, result.Spec.Resources.NodeCount, "nodes defaults to 1 after parse failure")
+
+	// Should have errors for invalid integer fields
+	assert.True(t, result.HasErrors(), "should have parse errors")
+	errors := result.Errors()
+	assert.GreaterOrEqual(t, len(errors), 2, "at least 2 errors: nodes=abc, cpus-per-task=xyz")
+
+	// Find the NodeCount error
+	var nodeErr *ir.ParseDiagnostic
+	var cpuErr *ir.ParseDiagnostic
+	for i := range errors {
+		if errors[i].Field == "Resources.NodeCount" {
+			nodeErr = &errors[i]
+		}
+		if errors[i].Field == "Resources.CpuCount" {
+			cpuErr = &errors[i]
+		}
+	}
+
+	require.NotNil(t, nodeErr, "should have NodeCount error")
+	assert.Equal(t, 3, nodeErr.Location.Line, "nodes=abc is on line 3")
+	assert.Equal(t, "abc", nodeErr.RawValue)
+	assert.Contains(t, nodeErr.Message, "invalid integer")
+
+	require.NotNil(t, cpuErr, "should have CpuCount error")
+	assert.Equal(t, 4, cpuErr.Location.Line, "cpus-per-task=xyz is on line 4")
+	assert.Equal(t, "xyz", cpuErr.RawValue)
+}
+
+func TestParseDetailedSourceTracking(t *testing.T) {
+	script := `#!/bin/bash
+#SBATCH --job-name=tracking-test
+#SBATCH --nodes=4
+#SBATCH --partition=gpu
+`
+	p := NewParser()
+	result, err := p.ParseDetailed(strings.NewReader(script), parser.WithSourceTracking())
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	// FieldOrigin should be populated
+	require.NotNil(t, result.FieldOrigin, "FieldOrigin must be non-nil with WithSourceTracking")
+
+	// Check JobName origin
+	jobNameLoc, ok := result.FieldOrigin["JobName"]
+	require.True(t, ok, "JobName should have a source location")
+	assert.Equal(t, 2, jobNameLoc.Line, "JobName is on line 2")
+	assert.True(t, jobNameLoc.Column > 0, "column should be set")
+
+	// Check NodeCount origin
+	nodeLoc, ok := result.FieldOrigin["Resources.NodeCount"]
+	require.True(t, ok, "NodeCount should have a source location")
+	assert.Equal(t, 3, nodeLoc.Line, "NodeCount is on line 3")
+	assert.True(t, nodeLoc.Column > 0, "column should be set")
+
+	// Check Queue origin
+	queueLoc, ok := result.FieldOrigin["Queue"]
+	require.True(t, ok, "Queue should have a source location")
+	assert.Equal(t, 4, queueLoc.Line, "Queue is on line 4")
+}
+
+func TestParseDetailedNoSourceTrackingOverhead(t *testing.T) {
+	script := `#!/bin/bash
+#SBATCH --job-name=no-tracking
+#SBATCH --nodes=2
+`
+	p := NewParser()
+	result, err := p.ParseDetailed(strings.NewReader(script))
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	// FieldOrigin must be nil when source tracking is not enabled
+	assert.Nil(t, result.FieldOrigin, "FieldOrigin must be nil without WithSourceTracking")
+}
+
+func TestParseDetailedCoverage(t *testing.T) {
+	f, err := os.Open("../../../../testdata/slurm/011-broken-values.sh")
+	require.NoError(t, err)
+	defer f.Close()
+
+	p := NewParser()
+	result, err := p.ParseDetailed(f)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	require.NotNil(t, result.Coverage)
+	require.NotNil(t, result.Coverage.Fields)
+
+	// NodeCount: parse failed (abc), then default applied -> FieldDefault
+	assert.Equal(t, ir.FieldDefault, result.Coverage.Fields["Resources.NodeCount"],
+		"NodeCount should be FieldDefault (failed parse, then default applied)")
+
+	// CpuCount: parse failed (xyz), then default applied -> FieldDefault
+	assert.Equal(t, ir.FieldDefault, result.Coverage.Fields["Resources.CpuCount"],
+		"CpuCount should be FieldDefault (failed parse, then default applied)")
+
+	// Queue: successfully parsed
+	assert.Equal(t, ir.FieldSuccess, result.Coverage.Fields["Queue"],
+		"Queue should be FieldSuccess")
+
+	// JobName: successfully parsed
+	assert.Equal(t, ir.FieldSuccess, result.Coverage.Fields["JobName"],
+		"JobName should be FieldSuccess")
+
+	// Memory: successfully parsed
+	assert.Equal(t, ir.FieldSuccess, result.Coverage.Fields["Resources.Memory"],
+		"Memory should be FieldSuccess")
+
+	// Walltime: successfully parsed
+	assert.Equal(t, ir.FieldSuccess, result.Coverage.Fields["Resources.Walltime"],
+		"Walltime should be FieldSuccess")
+}
+
+func TestParseDetailedCrossScheduler(t *testing.T) {
+	f, err := os.Open("../../../../testdata/slurm/012-mixed-schedulers.sh")
+	require.NoError(t, err)
+	defer f.Close()
+
+	p := NewParser()
+	result, err := p.ParseDetailed(f)
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	// Slurm directives should still be parsed correctly
+	assert.Equal(t, "mixed-test", result.Spec.JobName)
+	assert.Equal(t, 2, result.Spec.Resources.NodeCount)
+
+	// Should have Info diagnostics for cross-scheduler directives
+	infos := result.Info()
+	require.GreaterOrEqual(t, len(infos), 2, "should have info diagnostics for #PBS and #BSUB")
+
+	var hasPBS, hasLSF bool
+	for _, info := range infos {
+		if strings.Contains(info.Message, "PBS") {
+			hasPBS = true
+		}
+		if strings.Contains(info.Message, "LSF") {
+			hasLSF = true
+		}
+	}
+	assert.True(t, hasPBS, "should detect PBS directive")
+	assert.True(t, hasLSF, "should detect LSF directive")
+}
+
+func TestParseDetailedPreservesParseContract(t *testing.T) {
+	script := `#!/bin/bash
+#SBATCH --job-name=contract-test
+#SBATCH --nodes=4
+#SBATCH --cpus-per-task=8
+#SBATCH --partition=gpu
+#SBATCH --time=2:00:00
+#SBATCH --mem=16G
+
+python train.py
+`
+	p := NewParser()
+
+	// Parse via Parse()
+	spec1, err1 := p.Parse(strings.NewReader(script))
+	require.NoError(t, err1)
+	require.NotNil(t, spec1)
+
+	// Parse via ParseDetailed()
+	result, err2 := p.ParseDetailed(strings.NewReader(script))
+	require.NoError(t, err2)
+	require.NotNil(t, result)
+	spec2 := result.Spec
+
+	// Both should produce identical JobSpec content
+	assert.Equal(t, spec1.JobName, spec2.JobName, "JobName mismatch")
+	assert.Equal(t, spec1.Queue, spec2.Queue, "Queue mismatch")
+	assert.Equal(t, spec1.Resources.NodeCount, spec2.Resources.NodeCount, "NodeCount mismatch")
+	assert.Equal(t, spec1.Resources.CpuCount, spec2.Resources.CpuCount, "CpuCount mismatch")
+	assert.Equal(t, spec1.Resources.Memory, spec2.Resources.Memory, "Memory mismatch")
+	assert.Equal(t, spec1.Resources.Walltime, spec2.Resources.Walltime, "Walltime mismatch")
+	assert.Equal(t, spec1.ScriptBody, spec2.ScriptBody, "ScriptBody mismatch")
+	assert.Equal(t, len(spec1.Directives), len(spec2.Directives), "Directives count mismatch")
+}
+
+func TestParseDetailedColumnTracking(t *testing.T) {
+	script := `#!/bin/bash
+#SBATCH --job-name=col-test
+`
+	p := NewParser()
+	result, err := p.ParseDetailed(strings.NewReader(script), parser.WithSourceTracking())
+	require.NoError(t, err)
+	require.NotNil(t, result)
+
+	// The directive on line 2: "#SBATCH --job-name=col-test"
+	// The args portion "--job-name=col-test" starts after "#SBATCH "
+	// Directives include 2 defaults (nodes, cpus-per-task), so 3 total.
+	require.GreaterOrEqual(t, len(result.Spec.Directives), 1, "should have at least 1 directive")
+	d := result.Spec.Directives[0]
+	assert.Equal(t, 2, d.Line)
+	assert.True(t, d.Column > 0, "column should be set on directive")
+	assert.True(t, d.EndColumn > d.Column, "endColumn should be greater than column")
+
+	// FieldOrigin should also have column info
+	loc, ok := result.FieldOrigin["JobName"]
+	require.True(t, ok)
+	assert.Equal(t, 2, loc.Line)
+	assert.True(t, loc.Column > 0)
+	assert.True(t, loc.EndColumn > loc.Column)
+}
+
+// Compile-time interface check: slurmParser implements DetailedParser.
+var _ parser.DetailedParser = (*slurmParser)(nil)
