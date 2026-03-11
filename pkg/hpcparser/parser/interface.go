@@ -34,6 +34,19 @@ type Parser interface {
 	Validate(r io.Reader) ([]hpcerrors.ValidationError, error)
 }
 
+// DetailedParser is a backward-compatible extension of Parser that supports
+// rich error recovery, diagnostics, and source tracking. Existing code continues
+// to use Parser; new code can type-assert to DetailedParser for enhanced capabilities.
+//
+// Implementations return a ParseResult containing a partial JobSpec (with as many
+// fields as could be parsed), diagnostics for any issues, and optional source tracking.
+type DetailedParser interface {
+	Parser
+	// ParseDetailed reads a job script and returns a rich ParseResult with
+	// partial results, diagnostics, coverage, and optional source tracking.
+	ParseDetailed(r io.Reader, opts ...ParseOption) (*ir.ParseResult, error)
+}
+
 // NoParserError is returned when no parser is registered for a given scheduler name.
 // It contains the scheduler name that was requested so callers can provide
 // helpful error messages.

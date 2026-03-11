@@ -11,6 +11,14 @@ type Directive struct {
 	// Zero indicates a default value not from the original script.
 	Line int
 
+	// Column is the 1-based column number where the directive starts.
+	// Zero indicates column information is not available (backward compatible).
+	Column int `json:"column,omitempty"`
+
+	// EndColumn is the 1-based column number where the directive ends.
+	// Zero indicates column information is not available (backward compatible).
+	EndColumn int `json:"end_column,omitempty"`
+
 	// Key is the normalized directive key (e.g., "--nodes", "-N", "request_cpus").
 	Key string
 
