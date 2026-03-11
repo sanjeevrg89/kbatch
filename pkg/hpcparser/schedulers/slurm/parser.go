@@ -5,6 +5,7 @@ package slurm
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -14,9 +15,11 @@ import (
 
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 )
 
-// slurmParser implements the parser.Parser interface for Slurm job scripts.
+// slurmParser implements the parser.Parser and parser.DetailedParser interfaces
+// for Slurm job scripts.
 type slurmParser struct {
 	strict bool
 	logger *slog.Logger
@@ -59,6 +62,15 @@ func (p *slurmParser) Name() string {
 // sbatchRegex matches #SBATCH directive lines with optional flag and value.
 var sbatchRegex = regexp.MustCompile(`^\s*#SBATCH\s+(.+)$`)
 
+// otherSchedulerPrefixes maps comment prefixes from other schedulers
+// to their scheduler names, for cross-scheduler detection diagnostics.
+var otherSchedulerPrefixes = map[string]string{
+	"#PBS":  "PBS",
+	"#BSUB": "LSF",
+	"#$":    "Grid Engine",
+	"#@":    "LoadLeveler",
+}
+
 // isNonDirectiveComment returns true if the line is a shell comment but NOT an #SBATCH directive.
 func isNonDirectiveComment(s string) bool {
 	trimmed := strings.TrimSpace(s)
@@ -67,8 +79,49 @@ func isNonDirectiveComment(s string) bool {
 
 // Parse reads a Slurm job script and returns a unified JobSpec.
 // It extracts #SBATCH directives and separates the shell script body.
+// This method delegates to ParseDetailed internally and converts the result
+// back to the original (spec, error) contract for backward compatibility.
 func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
-	var errors hpcerrors.ErrorList
+	result, err := p.ParseDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert diagnostics to ErrorList for backward compatibility.
+	var errList hpcerrors.ErrorList
+	for _, d := range result.Diagnostics {
+		kind := hpcerrors.KindInfo
+		switch d.Severity {
+		case ir.SeverityError:
+			kind = hpcerrors.KindError
+		case ir.SeverityWarning:
+			kind = hpcerrors.KindWarning
+		case ir.SeverityInfo:
+			kind = hpcerrors.KindInfo
+		}
+		errList.Add(hpcerrors.ParseError{
+			Kind:    kind,
+			Line:    d.Location.Line,
+			Column:  d.Location.Column,
+			Field:   d.Field,
+			Message: d.Message,
+			Raw:     d.RawValue,
+		})
+	}
+
+	if errList.HasErrors() {
+		return result.Spec, errList
+	}
+
+	return result.Spec, nil
+}
+
+// ParseDetailed reads a Slurm job script and returns a rich ParseResult with
+// partial results, diagnostics, coverage, and optional source tracking.
+// This is the reference implementation of the DetailedParser interface.
+func (p *slurmParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.ParseResult, error) {
+	popts := parser.ApplyParseOptions(opts...)
+
 	spec := &ir.JobSpec{
 		SourceScheduler: "slurm",
 		Environment:     make(map[string]string),
@@ -76,10 +129,20 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		Directives:      []ir.Directive{},
 	}
 
-	p.logger.Debug("starting parse", "scheduler", "slurm", "strict", p.strict)
+	result := &ir.ParseResult{
+		Spec:     spec,
+		Coverage: &ir.ParseCoverage{Fields: make(map[string]ir.FieldStatus)},
+	}
+
+	if popts.SourceTracking {
+		result.FieldOrigin = make(ir.FieldOrigin)
+	}
+
+	p.logger.Debug("starting parse detailed", "scheduler", "slurm", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	scanner := bufio.NewScanner(r)
 	lineNum := 0
+	byteOffset := 0
 	var scriptLines []string
 	pastDirectives := false
 
@@ -88,6 +151,10 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
 
+		lineByteOffset := byteOffset
+		// Account for line content + newline for next line's offset.
+		byteOffset += len(line) + 1
+
 		// Skip shebang
 		if lineNum == 1 && strings.HasPrefix(trimmed, "#!") {
 			continue
@@ -95,8 +162,33 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 
 		// Parse SBATCH directives
 		if matches := sbatchRegex.FindStringSubmatch(line); matches != nil {
-			p.parseDirective(spec, matches[1], line, lineNum, &errors)
+			// Compute column of the args portion (1-based).
+			argsStart := strings.Index(line, matches[1])
+			p.parseDirectiveDetailed(result, matches[1], line, lineNum, argsStart, lineByteOffset)
 			continue
+		}
+
+		// Cross-scheduler detection: check for directives from other schedulers.
+		if strings.HasPrefix(trimmed, "#") {
+			for prefix, scheduler := range otherSchedulerPrefixes {
+				if strings.HasPrefix(trimmed, prefix) {
+					loc := ir.SourceLoc{
+						Line:       lineNum,
+						Column:     strings.Index(line, prefix) + 1,
+						EndLine:    lineNum,
+						EndColumn:  strings.Index(line, prefix) + len(trimmed) + 1,
+						ByteOffset: lineByteOffset,
+					}
+					result.AddDiagnostic(ir.ParseDiagnostic{
+						Severity:   ir.SeverityInfo,
+						Location:   loc,
+						Message:    fmt.Sprintf("this looks like a %s directive -- did you mean #SBATCH?", scheduler),
+						RawValue:   trimmed,
+						Suggestion: "Convert this directive to #SBATCH format for Slurm",
+					})
+					break
+				}
+			}
 		}
 
 		// After directives end, collect script body
@@ -122,24 +214,23 @@ func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 
 	// Set permissive defaults
 	if !p.strict {
-		p.setDefaults(spec)
+		p.setDefaultsDetailed(result)
 	}
 
-	p.logger.Debug("parse complete",
+	p.logger.Debug("parse detailed complete",
 		"directives", len(spec.Directives),
-		"warnings", len(errors.OnlyWarnings()),
-		"errors", len(errors.OnlyErrors()),
+		"errors", len(result.Errors()),
+		"warnings", len(result.Warnings()),
+		"info", len(result.Info()),
 	)
 
-	if errors.HasErrors() {
-		return spec, errors
-	}
-
-	return spec, nil
+	return result, nil
 }
 
-// parseDirective parses a single #SBATCH directive argument string.
-func (p *slurmParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum int, errors *hpcerrors.ErrorList) {
+// parseDirectiveDetailed parses a single #SBATCH directive with error recovery,
+// recording successes and failures in the ParseResult rather than silently skipping.
+func (p *slurmParser) parseDirectiveDetailed(result *ir.ParseResult, args, raw string, lineNum, argsStart int, lineByteOffset int) {
+	spec := result.Spec
 	args = strings.TrimSpace(args)
 
 	// Split on = for --key=value or use space for --key value
@@ -156,23 +247,35 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum
 		}
 	}
 
+	// Compute source location for the value portion.
+	// Column is 1-based, pointing at the start of the args in the raw line.
+	column := argsStart + 1
+	endColumn := argsStart + len(args) + 1
+	loc := ir.SourceLoc{
+		Line:       lineNum,
+		Column:     column,
+		EndLine:    lineNum,
+		EndColumn:  endColumn,
+		ByteOffset: lineByteOffset + argsStart,
+	}
+
 	matched := false
 	for _, mapping := range slurmDirectives {
 		if mapping.SBATCHFlag == flag {
 			matched = true
-			p.applyMapping(spec, mapping, value, raw, lineNum)
+			p.applyMappingDetailed(result, mapping, value, loc)
 			break
 		}
 	}
 
 	if !matched {
 		if p.strict {
-			errors.Add(hpcerrors.ParseError{
-				Kind:    hpcerrors.KindError,
-				Line:    lineNum,
-				Field:   flag,
-				Message: "unknown or unsupported SBATCH directive",
-				Raw:     raw,
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityError,
+				Location: loc,
+				Field:    flag,
+				RawValue: raw,
+				Message:  "unknown or unsupported SBATCH directive",
 			})
 		} else {
 			// Store unknown directives in Extensions
@@ -181,131 +284,224 @@ func (p *slurmParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum
 	}
 
 	spec.Directives = append(spec.Directives, ir.Directive{
-		Line:     lineNum,
-		Key:      flag,
-		Value:    value,
-		Raw:      raw,
-		Explicit: true,
+		Line:      lineNum,
+		Column:    column,
+		EndColumn: endColumn,
+		Key:       flag,
+		Value:     value,
+		Raw:       raw,
+		Explicit:  true,
 	})
 }
 
-// applyMapping applies a directive mapping to the JobSpec fields.
-func (p *slurmParser) applyMapping(spec *ir.JobSpec, mapping DirectiveMapping, value, raw string, lineNum int) {
+// applyMappingDetailed applies a directive mapping to the JobSpec fields,
+// recording success or error in the ParseResult for each field.
+func (p *slurmParser) applyMappingDetailed(result *ir.ParseResult, mapping DirectiveMapping, value string, loc ir.SourceLoc) {
+	spec := result.Spec
+
 	switch mapping.JobSpecField {
 	case "Resources.NodeCount":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Resources.NodeCount = v
+			result.RecordSuccess("Resources.NodeCount", loc)
+		} else {
+			result.RecordError(loc, "Resources.NodeCount", value,
+				fmt.Sprintf("invalid integer for node count: %q", value))
 		}
 	case "Resources.CpuCount":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Resources.CpuCount = v
+			result.RecordSuccess("Resources.CpuCount", loc)
+		} else {
+			result.RecordError(loc, "Resources.CpuCount", value,
+				fmt.Sprintf("invalid integer for CPU count: %q", value))
 		}
 	case "Resources.Memory":
 		spec.Resources.Memory = value
+		result.RecordSuccess("Resources.Memory", loc)
 	case "Resources.GpuCount":
-		spec.Resources.GpuCount = parseGPU(value, spec)
+		count, gpuErr := parseGPUDetailed(value, spec)
+		spec.Resources.GpuCount = count
+		if gpuErr != "" {
+			result.RecordError(loc, "Resources.GpuCount", value, gpuErr)
+		} else {
+			result.RecordSuccess("Resources.GpuCount", loc)
+		}
 	case "Resources.Walltime":
-		spec.Resources.Walltime = parseTimeLimit(value)
+		dur, ok := parseTimeLimitDetailed(value)
+		spec.Resources.Walltime = dur
+		if !ok {
+			result.RecordError(loc, "Resources.Walltime", value,
+				fmt.Sprintf("invalid time format: %q", value))
+		} else {
+			result.RecordSuccess("Resources.Walltime", loc)
+		}
 	case "Queue":
 		spec.Queue = value
+		result.RecordSuccess("Queue", loc)
 	case "Account":
 		spec.Account = value
+		result.RecordSuccess("Account", loc)
 	case "QoS":
 		spec.QoS = value
+		result.RecordSuccess("QoS", loc)
 	case "JobName":
 		spec.JobName = value
+		result.RecordSuccess("JobName", loc)
 	case "OutputFile":
 		spec.OutputFile = value
+		result.RecordSuccess("OutputFile", loc)
 	case "ErrorFile":
 		spec.ErrorFile = value
+		result.RecordSuccess("ErrorFile", loc)
 	case "WorkingDirectory":
 		spec.WorkingDirectory = value
+		result.RecordSuccess("WorkingDirectory", loc)
 	case "MailUser":
 		spec.MailUser = value
+		result.RecordSuccess("MailUser", loc)
 	case "MailType":
 		spec.MailType = value
+		result.RecordSuccess("MailType", loc)
 	case "Dependencies":
 		spec.Dependencies = append(spec.Dependencies, value)
+		result.RecordSuccess("Dependencies", loc)
 	case "Constraints":
 		spec.Constraints = value
+		result.RecordSuccess("Constraints", loc)
 	case "ArrayIndex":
 		spec.ArrayIndex = value
+		result.RecordSuccess("ArrayIndex", loc)
 	case "Extensions.Exclusive":
 		spec.Extensions["exclusive"] = true
+		result.RecordSuccess("Extensions.Exclusive", loc)
 	case "Extensions.Requeue":
 		spec.Extensions["requeue"] = true
+		result.RecordSuccess("Extensions.Requeue", loc)
 	case "Extensions.BeginTime":
 		spec.Extensions["beginTime"] = value
+		result.RecordSuccess("Extensions.BeginTime", loc)
 	}
 }
 
-// parseGPU parses the --gres=gpu:N or --gres=gpu:type:N syntax.
-func parseGPU(value string, spec *ir.JobSpec) int {
-	// Format: gpu:N or gpu:type:N
+// parseGPUDetailed parses the --gres=gpu:N or --gres=gpu:type:N syntax.
+// Returns the GPU count and an error message (empty string if no error).
+func parseGPUDetailed(value string, spec *ir.JobSpec) (int, string) {
 	parts := strings.Split(value, ":")
 	switch len(parts) {
 	case 1:
 		// Just "gpu"
-		return 1
+		return 1, ""
 	case 2:
 		// gpu:N or gpu:type
 		if n, err := strconv.Atoi(parts[1]); err == nil {
-			return n
+			return n, ""
 		}
 		// gpu:type (assume 1)
 		spec.Resources.GpuType = parts[1]
-		return 1
+		return 1, ""
 	case 3:
 		// gpu:type:N
 		spec.Resources.GpuType = parts[1]
 		if n, err := strconv.Atoi(parts[2]); err == nil {
-			return n
+			return n, ""
 		}
-		return 1
+		return 1, fmt.Sprintf("invalid GPU count in gres value: %q", value)
 	default:
-		return 1
+		return 1, fmt.Sprintf("invalid gres format: %q", value)
 	}
 }
 
-// parseTimeLimit converts Slurm time formats to time.Duration.
+// parseTimeLimitDetailed converts Slurm time formats to time.Duration.
+// Returns the duration and whether parsing succeeded.
 // Supported formats: MM, MM:SS, HH:MM:SS, D-HH:MM:SS, D-HH.
-func parseTimeLimit(s string) time.Duration {
+func parseTimeLimitDetailed(s string) (time.Duration, bool) {
 	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
 
 	// D-HH:MM:SS or D-HH
 	if strings.Contains(s, "-") {
 		parts := strings.SplitN(s, "-", 2)
-		days, _ := strconv.Atoi(parts[0])
-		dur := time.Duration(days) * 24 * time.Hour
-		if len(parts) > 1 {
-			dur += parseTimeLimit(parts[1])
+		days, err := strconv.Atoi(parts[0])
+		if err != nil {
+			return 0, false
 		}
-		return dur
+		dur := time.Duration(days) * 24 * time.Hour
+		if len(parts) > 1 && parts[1] != "" {
+			sub, ok := parseTimeLimitDetailed(parts[1])
+			if !ok {
+				return 0, false
+			}
+			dur += sub
+		}
+		return dur, true
 	}
 
 	parts := strings.Split(s, ":")
 	switch len(parts) {
 	case 1:
-		// Minutes only
-		m, _ := strconv.Atoi(parts[0])
-		return time.Duration(m) * time.Minute
+		m, err := strconv.Atoi(parts[0])
+		if err != nil {
+			return 0, false
+		}
+		return time.Duration(m) * time.Minute, true
 	case 2:
-		// MM:SS
-		m, _ := strconv.Atoi(parts[0])
-		sec, _ := strconv.Atoi(parts[1])
-		return time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		m, err1 := strconv.Atoi(parts[0])
+		sec, err2 := strconv.Atoi(parts[1])
+		if err1 != nil || err2 != nil {
+			return 0, false
+		}
+		return time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	case 3:
-		// HH:MM:SS
-		h, _ := strconv.Atoi(parts[0])
-		m, _ := strconv.Atoi(parts[1])
-		sec, _ := strconv.Atoi(parts[2])
-		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		h, err1 := strconv.Atoi(parts[0])
+		m, err2 := strconv.Atoi(parts[1])
+		sec, err3 := strconv.Atoi(parts[2])
+		if err1 != nil || err2 != nil || err3 != nil {
+			return 0, false
+		}
+		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	}
 
-	return 0
+	return 0, false
+}
+
+// parseGPU parses the --gres=gpu:N or --gres=gpu:type:N syntax.
+// Kept for backward compatibility with legacy code paths.
+func parseGPU(value string, spec *ir.JobSpec) int {
+	count, _ := parseGPUDetailed(value, spec)
+	return count
+}
+
+// parseTimeLimit converts Slurm time formats to time.Duration.
+// Kept for backward compatibility with legacy code paths.
+func parseTimeLimit(s string) time.Duration {
+	dur, _ := parseTimeLimitDetailed(s)
+	return dur
+}
+
+// setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
+func (p *slurmParser) setDefaultsDetailed(result *ir.ParseResult) {
+	spec := result.Spec
+	if spec.Resources.NodeCount == 0 {
+		spec.Resources.NodeCount = 1
+		spec.Directives = append(spec.Directives, ir.Directive{
+			Line: 0, Key: "--nodes", Value: "1", Raw: "default", Explicit: false,
+		})
+		result.RecordDefault("Resources.NodeCount")
+	}
+	if spec.Resources.CpuCount == 0 {
+		spec.Resources.CpuCount = 1
+		spec.Directives = append(spec.Directives, ir.Directive{
+			Line: 0, Key: "--cpus-per-task", Value: "1", Raw: "default", Explicit: false,
+		})
+		result.RecordDefault("Resources.CpuCount")
+	}
 }
 
 // setDefaults sets permissive defaults for missing values.
+// Kept for backward compatibility; delegates to setDefaultsDetailed via ParseDetailed.
 func (p *slurmParser) setDefaults(spec *ir.JobSpec) {
 	if spec.Resources.NodeCount == 0 {
 		spec.Resources.NodeCount = 1
