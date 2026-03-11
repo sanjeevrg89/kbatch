@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 17 of 20 (Resource Constraint Parsing)
-Plan: 3 of 5
-Status: In progress
-Last activity: 2026-03-11 -- Completed 17-03-PLAN.md (PBS and LSF Constraint Parsers)
+Plan: 5 of 5
+Status: Phase complete
+Last activity: 2026-03-11 -- Completed 17-04-PLAN.md (Constraint Parser Integration)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [##############--------------------------] 34%
+Progress: v2.0 [################------------------------] 40%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [##############--------------------------] 34%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 9 (Phase 16: 6, Phase 17: 3)
+- Plans completed: 11 (Phase 16: 6, Phase 17: 5)
 - Timeline: 2026-03-10 to 2026-03-11
 
 ## Accumulated Context
@@ -59,6 +59,8 @@ v2.0 Phase 17 decisions:
 - PBS excl is context-sensitive: arrangement when first, sharing when after another arrangement
 - LSF rusage duration/decay associate with preceding resource entry via streaming parse
 - LSF merge: select joined with &&, span/order/same use last-wins semantics
+- Constraint parse failures produce warnings not errors (graceful degradation)
+- LSF -R values accumulated during scan, parsed/merged post-loop; quotes stripped before parsing
 
 v2.0 Phase 16 decisions:
 - Severity iota: Error=0, Warning=1, Info=2 (zero-value = most serious)
@@ -85,5 +87,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-11
-Stopped at: Completed 17-03-PLAN.md (PBS and LSF Constraint Parsers)
+Stopped at: Completed 17-04-PLAN.md (Constraint Parser Integration) -- Phase 17 complete
 Resume file: None
