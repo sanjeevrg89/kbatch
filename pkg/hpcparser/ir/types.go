@@ -49,6 +49,23 @@ type JobSpec struct {
 	// (e.g., "gpu", "haswell", "infiniband").
 	Constraints string `json:"constraints,omitempty" yaml:"constraints,omitempty"`
 
+	// ConstraintExpr is the parsed AST of the Constraints string.
+	// Only populated for Slurm scripts with --constraint expressions.
+	// nil when not applicable or when constraint parsing fails.
+	ConstraintExpr *ConstraintExpr `json:"constraint_expr,omitempty" yaml:"constraint_expr,omitempty"`
+
+	// Chunks holds PBS heterogeneous resource chunks from select= with + separator.
+	// nil for non-PBS scripts or when select= has no + (single chunk).
+	Chunks []Chunk `json:"chunks,omitempty" yaml:"chunks,omitempty"`
+
+	// Placement is the parsed PBS -l place= directive.
+	// nil for non-PBS scripts or when place= is not specified.
+	Placement *Placement `json:"placement,omitempty" yaml:"placement,omitempty"`
+
+	// ResourceReq is the parsed LSF -R resource requirement string.
+	// nil for non-LSF scripts or when -R is not specified.
+	ResourceReq *ResourceRequirement `json:"resource_req,omitempty" yaml:"resource_req,omitempty"`
+
 	// ArrayIndex specifies array job index expression (e.g., "1-100", "1-10:2").
 	ArrayIndex string `json:"array_index,omitempty" yaml:"array_index,omitempty"`
 
