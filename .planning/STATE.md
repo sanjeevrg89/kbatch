@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.0 Phase 17 -- Resource Constraint Parsing
+**Current focus:** v2.0 Phase 18 -- Environment Variable Resolution
 
 ## Current Position
 
-Phase: 17 of 20 (Resource Constraint Parsing)
-Plan: 5 of 5
-Status: Phase complete
-Last activity: 2026-03-11 -- Completed 17-04-PLAN.md (Constraint Parser Integration)
+Phase: 18 of 20 (Environment Variable Resolution)
+Plan: Not started
+Status: Phase not yet planned
+Last activity: 2026-03-11 -- Completed Phase 17 (Resource Constraint Parsing) -- verified
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
@@ -87,5 +87,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-11
-Stopped at: Completed 17-04-PLAN.md (Constraint Parser Integration) -- Phase 17 complete
+Stopped at: Completed Phase 17 -- all 5 plans executed, verified (5/5 must-haves passed)
 Resume file: None

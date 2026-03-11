@@ -41,14 +41,14 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 16-04-PLAN.md -- Remaining 5 parsers (PBS, LSF, Grid Engine, HTCondor, LoadLeveler)
   - [x] 16-05-PLAN.md -- CLI integration (--format modes, diagnostic output, TTY detection)
   - [x] 16-06-PLAN.md -- Python SDK (ParseResult models, parse_detailed function)
-- [ ] **Phase 17: Resource Constraint Parsing** - Structured constraint ASTs for Slurm, PBS chunks, and LSF resource requirement strings
-  **Plans:** 5 plans
+- [x] **Phase 17: Resource Constraint Parsing** - Structured constraint ASTs for Slurm, PBS chunks, and LSF resource requirement strings
+  **Plans:** 5 plans (completed 2026-03-11)
   Plans:
-  - [ ] 17-01-PLAN.md -- IR types (ConstraintExpr, Chunk, Placement, ResourceRequirement) and JobSpec fields
-  - [ ] 17-02-PLAN.md -- Slurm constraint parser (participle/v2 grammar, left-to-right precedence)
-  - [ ] 17-03-PLAN.md -- PBS chunk parser and LSF resource requirement parser (hand-written)
-  - [ ] 17-04-PLAN.md -- Scheduler integration (wire parsers into Slurm, PBS, LSF parsers)
-  - [ ] 17-05-PLAN.md -- Python SDK Pydantic models for constraint types
+  - [x] 17-01-PLAN.md -- IR types (ConstraintExpr, Chunk, Placement, ResourceRequirement) and JobSpec fields
+  - [x] 17-02-PLAN.md -- Slurm constraint parser (participle/v2 grammar, left-to-right precedence)
+  - [x] 17-03-PLAN.md -- PBS chunk parser and LSF resource requirement parser (hand-written)
+  - [x] 17-04-PLAN.md -- Scheduler integration (wire parsers into Slurm, PBS, LSF parsers)
+  - [x] 17-05-PLAN.md -- Python SDK Pydantic models for constraint types
 - [ ] **Phase 18: Environment Variable Resolution** - Cross-scheduler variable tables, detection, and translation mappings
 - [ ] **Phase 19: Script Generation** - Reverse direction: JobSpec to Slurm/PBS/LSF/SGE scripts with CLI convert command
 - [ ] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
@@ -65,11 +65,11 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 14. Documentation Fixes | v1.1 | 3/3 | Complete | 2026-03-09 |
 | 15. Community Governance | v1.1 | 0/1 | Skipped | 2026-03-09 |
 | 16. Source Location & Error Recovery | v2.0 | 6/6 | Complete | 2026-03-11 |
-| 17. Resource Constraint Parsing | v2.0 | 0/5 | Planned | - |
+| 17. Resource Constraint Parsing | v2.0 | 5/5 | Complete | 2026-03-11 |
 | 18. Environment Variable Resolution | v2.0 | 0/TBD | Not started | - |
 | 19. Script Generation | v2.0 | 0/TBD | Not started | - |
 | 20. Coverage Matrix | v2.0 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-11 -- Phase 17 planned (5 plans, 3 waves)*
+*Last updated: 2026-03-11 -- Phase 17 complete (5 plans, 3 waves)*
