@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 Phase: 16 of 20 (Source Location & Error Recovery)
 Plan: 5 of 6 in current phase
 Status: In progress
-Last activity: 2026-03-11 -- Completed 16-05-PLAN.md
+Last activity: 2026-03-10 -- Completed 16-04-PLAN.md and 16-05-PLAN.md
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
@@ -66,6 +66,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-11
-Stopped at: Completed 16-05-PLAN.md (CLI diagnostic integration)
+Last session: 2026-03-10
+Stopped at: Completed 16-04-PLAN.md (remaining parsers ParseDetailed) and 16-05-PLAN.md
 Resume file: None
