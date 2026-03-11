@@ -60,16 +60,35 @@ func (r *Registry) List() []string {
 //
 // Returns the parsed JobSpec and any error. Returns a NoParserError if no
 // parser achieves a confidence above the detection threshold (0.3).
-func (r *Registry) ParseWithDetection(input string) (*ir.JobSpec, error) {
+// DetectionResult wraps the result of scheduler auto-detection with parsing.
+type DetectionResult struct {
+	// Spec is the parsed JobSpec.
+	Spec *ir.JobSpec
+	// DetectedScheduler is the name of the detected scheduler.
+	DetectedScheduler string
+	// ConfidenceScore is the detection confidence score.
+	ConfidenceScore float64
+	// DetectionReasons contains the reasons for the detection.
+	DetectionReasons []string
+}
+
+func (r *Registry) ParseWithDetection(input io.Reader) (*DetectionResult, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
+	content, err := io.ReadAll(input)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read input: %w", err)
+	}
+	text := string(content)
 
 	var bestParser Parser
 	var bestConfidence float64
 	var bestReasons []string
+	var bestName string
 
-	for _, p := range r.parsers {
-		reader := strings.NewReader(input)
+	for name, p := range r.parsers {
+		reader := strings.NewReader(text)
 		_, confidence, reasons, err := p.Detect(reader)
 		if err != nil {
 			continue
@@ -78,6 +97,7 @@ func (r *Registry) ParseWithDetection(input string) (*ir.JobSpec, error) {
 			bestConfidence = confidence
 			bestParser = p
 			bestReasons = reasons
+			bestName = name
 		}
 	}
 
@@ -86,8 +106,18 @@ func (r *Registry) ParseWithDetection(input string) (*ir.JobSpec, error) {
 		return nil, &NoParserError{Scheduler: fmt.Sprintf("auto-detect (best confidence: %.2f, reasons: %v)", bestConfidence, bestReasons)}
 	}
 
-	reader := strings.NewReader(input)
-	return bestParser.Parse(reader)
+	reader := strings.NewReader(text)
+	spec, parseErr := bestParser.Parse(reader)
+	if parseErr != nil {
+		return nil, parseErr
+	}
+
+	return &DetectionResult{
+		Spec:              spec,
+		DetectedScheduler: bestName,
+		ConfidenceScore:   bestConfidence,
+		DetectionReasons:  bestReasons,
+	}, nil
 }
 
 // Parse looks up the parser for the given scheduler name and parses the input.
@@ -103,16 +133,22 @@ func (r *Registry) Parse(scheduler string, input io.Reader) (*ir.JobSpec, error)
 // ParseDetailedWithDetection auto-detects the scheduler type and returns a rich ParseResult.
 // If the best-matching parser implements DetailedParser, ParseDetailed is called.
 // Otherwise, falls back to Parse() and wraps the result in a minimal ParseResult.
-func (r *Registry) ParseDetailedWithDetection(input string, opts ...ParseOption) (*ir.ParseResult, error) {
+func (r *Registry) ParseDetailedWithDetection(input io.Reader, opts ...ParseOption) (*ir.ParseResult, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
+
+	content, err := io.ReadAll(input)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read input: %w", err)
+	}
+	text := string(content)
 
 	var bestParser Parser
 	var bestConfidence float64
 	var bestReasons []string
 
 	for _, p := range r.parsers {
-		reader := strings.NewReader(input)
+		reader := strings.NewReader(text)
 		_, confidence, reasons, err := p.Detect(reader)
 		if err != nil {
 			continue
@@ -131,14 +167,14 @@ func (r *Registry) ParseDetailedWithDetection(input string, opts ...ParseOption)
 
 	// Try DetailedParser first, fall back to basic Parse.
 	if dp, ok := bestParser.(DetailedParser); ok {
-		reader := strings.NewReader(input)
+		reader := strings.NewReader(text)
 		return dp.ParseDetailed(reader, opts...)
 	}
 
-	reader := strings.NewReader(input)
-	spec, err := bestParser.Parse(reader)
-	if err != nil {
-		return nil, err
+	reader := strings.NewReader(text)
+	spec, parseErr := bestParser.Parse(reader)
+	if parseErr != nil {
+		return nil, parseErr
 	}
 	return &ir.ParseResult{Spec: spec}, nil
 }

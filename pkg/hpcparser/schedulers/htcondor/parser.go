@@ -5,6 +5,7 @@ package htcondor
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -14,9 +15,11 @@ import (
 
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 )
 
-// htcondorParser implements the parser.Parser interface for HTCondor submit files.
+// htcondorParser implements the parser.Parser and parser.DetailedParser interfaces
+// for HTCondor submit files.
 type htcondorParser struct {
 	strict bool
 	logger *slog.Logger
@@ -71,8 +74,50 @@ var commentRegex = regexp.MustCompile(`^\s*#`)
 // Parse reads an HTCondor submit file and returns a unified JobSpec.
 // HTCondor submit files use ClassAd key=value syntax, not shell script directives.
 // The ScriptBody is left empty for HTCondor - executable and arguments are stored in Extensions.
+// This method delegates to ParseDetailed internally and converts the result
+// back to the original (spec, error) contract for backward compatibility.
 func (p *htcondorParser) Parse(r io.Reader) (*ir.JobSpec, error) {
-	var errors hpcerrors.ErrorList
+	result, err := p.ParseDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert diagnostics to ErrorList for backward compatibility.
+	var errList hpcerrors.ErrorList
+	for _, d := range result.Diagnostics {
+		kind := hpcerrors.KindInfo
+		switch d.Severity {
+		case ir.SeverityError:
+			kind = hpcerrors.KindError
+		case ir.SeverityWarning:
+			kind = hpcerrors.KindWarning
+		case ir.SeverityInfo:
+			kind = hpcerrors.KindInfo
+		}
+		errList.Add(hpcerrors.ParseError{
+			Kind:    kind,
+			Line:    d.Location.Line,
+			Column:  d.Location.Column,
+			Field:   d.Field,
+			Message: d.Message,
+			Raw:     d.RawValue,
+		})
+	}
+
+	if errList.HasErrors() {
+		return result.Spec, errList
+	}
+
+	return result.Spec, nil
+}
+
+// ParseDetailed reads an HTCondor submit file and returns a rich ParseResult with
+// partial results, diagnostics, coverage, and optional source tracking.
+// HTCondor uses key=value format (no comment-prefix directives), so no cross-scheduler
+// detection is performed.
+func (p *htcondorParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.ParseResult, error) {
+	popts := parser.ApplyParseOptions(opts...)
+
 	spec := &ir.JobSpec{
 		SourceScheduler: "htcondor",
 		Environment:     make(map[string]string),
@@ -80,7 +125,16 @@ func (p *htcondorParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		Directives:      []ir.Directive{},
 	}
 
-	p.logger.Debug("starting parse", "scheduler", "htcondor", "strict", p.strict)
+	result := &ir.ParseResult{
+		Spec:     spec,
+		Coverage: &ir.ParseCoverage{Fields: make(map[string]ir.FieldStatus)},
+	}
+
+	if popts.SourceTracking {
+		result.FieldOrigin = make(ir.FieldOrigin)
+	}
+
+	p.logger.Debug("starting parse detailed", "scheduler", "htcondor", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	// Read all content to check for DAGMan format
 	content, err := io.ReadAll(r)
@@ -96,18 +150,27 @@ func (p *htcondorParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 
 	// Check if this is a DAGMan workflow file
 	if IsDAGManFile(text) {
-		return ParseDAG(strings.NewReader(text))
+		dagSpec, dagErr := ParseDAG(strings.NewReader(text))
+		if dagErr != nil {
+			return nil, dagErr
+		}
+		result.Spec = dagSpec
+		return result, nil
 	}
 
 	// Parse as regular submit file
 	scanner := bufio.NewScanner(strings.NewReader(text))
 	lineNum := 0
+	byteOffset := 0
 	queueCount := 0
 
 	for scanner.Scan() {
 		lineNum++
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
+
+		lineByteOffset := byteOffset
+		byteOffset += len(line) + 1
 
 		// Skip empty lines and comments
 		if trimmed == "" || commentRegex.MatchString(trimmed) {
@@ -117,7 +180,17 @@ func (p *htcondorParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		// Handle queue command
 		if matches := queueRegex.FindStringSubmatch(trimmed); matches != nil {
 			queueCount++
-			p.parseQueueCommand(spec, matches[1], lineNum, &errors)
+			queueArgs := matches[1]
+			column := 1
+			endColumn := len(trimmed) + 1
+			loc := ir.SourceLoc{
+				Line:       lineNum,
+				Column:     column,
+				EndLine:    lineNum,
+				EndColumn:  endColumn,
+				ByteOffset: lineByteOffset,
+			}
+			p.parseQueueCommandDetailed(result, queueArgs, lineNum, loc)
 			continue
 		}
 
@@ -125,7 +198,19 @@ func (p *htcondorParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		if matches := keyValuePairRegex.FindStringSubmatch(trimmed); matches != nil {
 			key := strings.ToLower(matches[1])
 			value := p.unquoteValue(strings.TrimSpace(matches[2]))
-			p.parseKeyValue(spec, key, value, line, lineNum, &errors)
+
+			// Compute source location for the key=value pair
+			column := 1
+			endColumn := len(trimmed) + 1
+			loc := ir.SourceLoc{
+				Line:       lineNum,
+				Column:     column,
+				EndLine:    lineNum,
+				EndColumn:  endColumn,
+				ByteOffset: lineByteOffset,
+			}
+
+			p.parseKeyValueDetailed(result, key, value, line, lineNum, loc)
 		}
 	}
 
@@ -155,172 +240,202 @@ func (p *htcondorParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 
 	// Set permissive defaults with explicit=false (only in permissive mode)
 	if !p.strict {
-		p.setDefaults(spec)
+		p.setDefaultsDetailed(result)
 	}
 
-	p.logger.Debug("parse complete",
+	p.logger.Debug("parse detailed complete",
 		"directives", len(spec.Directives),
-		"warnings", len(errors.OnlyWarnings()),
-		"errors", len(errors.OnlyErrors()),
+		"errors", len(result.Errors()),
+		"warnings", len(result.Warnings()),
+		"info", len(result.Info()),
 	)
 
-	if errors.HasErrors() {
-		return spec, errors
-	}
-
-	return spec, nil
+	return result, nil
 }
 
-// parseKeyValue parses a single key=value pair from the submit file.
-func (p *htcondorParser) parseKeyValue(spec *ir.JobSpec, key, value, raw string, lineNum int, errors *hpcerrors.ErrorList) {
-	// Track if key was recognized
+// parseKeyValueDetailed parses a single key=value pair with error recovery.
+func (p *htcondorParser) parseKeyValueDetailed(result *ir.ParseResult, key, value, raw string, lineNum int, loc ir.SourceLoc) {
+	spec := result.Spec
 	matched := false
 
 	for _, mapping := range htcondorDirectives {
 		if strings.EqualFold(mapping.HTCondorKey, key) {
 			matched = true
-			p.applyMapping(spec, mapping, value, raw, lineNum)
+			p.applyMappingDetailed(result, mapping, value, loc)
 			break
 		}
 	}
 
-	// Handle unrecognized keys
 	if !matched {
 		if p.strict {
-			errors.Add(hpcerrors.ParseError{
-				Kind:    hpcerrors.KindError,
-				Line:    lineNum,
-				Field:   key,
-				Message: "unknown or unsupported HTCondor directive",
-				Raw:     raw,
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityError,
+				Location: loc,
+				Field:    key,
+				RawValue: raw,
+				Message:  "unknown or unsupported HTCondor directive",
 			})
-			p.logger.Warn("unknown directive (strict mode)",
-				"line", lineNum,
-				"key", key,
-				"raw", raw,
-			)
 		} else {
-			// Permissive mode: store in Extensions
 			spec.Extensions[key] = value
-			p.logger.Debug("unknown directive stored in Extensions",
-				"line", lineNum,
-				"key", key,
-			)
 		}
 	}
 
 	// Always add to Directives for provenance
 	spec.Directives = append(spec.Directives, ir.Directive{
-		Line:     lineNum,
-		Key:      key,
-		Value:    value,
-		Raw:      raw,
-		Explicit: true,
+		Line:      lineNum,
+		Column:    loc.Column,
+		EndColumn: loc.EndColumn,
+		Key:       key,
+		Value:     value,
+		Raw:       raw,
+		Explicit:  true,
 	})
 }
 
-// applyMapping applies a directive mapping to the JobSpec.
-func (p *htcondorParser) applyMapping(spec *ir.JobSpec, mapping DirectiveMapping, value, raw string, lineNum int) {
+// applyMappingDetailed applies a directive mapping to the JobSpec with error recovery.
+func (p *htcondorParser) applyMappingDetailed(result *ir.ParseResult, mapping DirectiveMapping, value string, loc ir.SourceLoc) {
+	spec := result.Spec
+
 	switch mapping.JobSpecField {
 	// Resources
 	case "Resources.CpuCount":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Resources.CpuCount = v
+			result.RecordSuccess("Resources.CpuCount", loc)
+		} else {
+			result.RecordError(loc, "Resources.CpuCount", value,
+				fmt.Sprintf("invalid integer for CPU count: %q", value))
 		}
 	case "Resources.Memory":
 		spec.Resources.Memory = value
+		result.RecordSuccess("Resources.Memory", loc)
 	case "Resources.GpuCount":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Resources.GpuCount = v
+			result.RecordSuccess("Resources.GpuCount", loc)
+		} else {
+			result.RecordError(loc, "Resources.GpuCount", value,
+				fmt.Sprintf("invalid integer for GPU count: %q", value))
 		}
 
 	// Job identification
 	case "JobName":
 		spec.JobName = value
+		result.RecordSuccess("JobName", loc)
 
 	// Output and error files
 	case "OutputFile":
 		spec.OutputFile = value
+		result.RecordSuccess("OutputFile", loc)
 	case "ErrorFile":
 		spec.ErrorFile = value
+		result.RecordSuccess("ErrorFile", loc)
 
 	// Working directory
 	case "WorkingDirectory":
 		spec.WorkingDirectory = value
+		result.RecordSuccess("WorkingDirectory", loc)
 
 	// Account
 	case "Account":
 		spec.Account = value
+		result.RecordSuccess("Account", loc)
 
 	// Constraints
 	case "Constraints":
 		spec.Constraints = value
+		result.RecordSuccess("Constraints", loc)
 
 	// Email
 	case "MailUser":
 		spec.MailUser = value
+		result.RecordSuccess("MailUser", loc)
 	case "MailType":
 		spec.MailType = value
+		result.RecordSuccess("MailType", loc)
 
 	// Environment
 	case "Environment":
 		p.parseEnvironment(spec, value)
+		result.RecordSuccess("Environment", loc)
 
 	// Extensions
 	case "Extensions.Executable":
 		spec.Extensions["executable"] = value
+		result.RecordSuccess("Extensions.Executable", loc)
 	case "Extensions.Arguments":
 		spec.Extensions["arguments"] = value
+		result.RecordSuccess("Extensions.Arguments", loc)
 	case "Extensions.Universe":
 		spec.Extensions["universe"] = strings.ToLower(value)
+		result.RecordSuccess("Extensions.Universe", loc)
 	case "Extensions.LogFile":
 		spec.Extensions["logFile"] = value
+		result.RecordSuccess("Extensions.LogFile", loc)
 	case "Extensions.RequestDisk":
 		spec.Extensions["requestDisk"] = value
+		result.RecordSuccess("Extensions.RequestDisk", loc)
 	case "Extensions.Rank":
 		spec.Extensions["rank"] = value
+		result.RecordSuccess("Extensions.Rank", loc)
 	case "Extensions.ShouldTransferFiles":
 		spec.Extensions["shouldTransferFiles"] = value
+		result.RecordSuccess("Extensions.ShouldTransferFiles", loc)
 	case "Extensions.WhenToTransferOutput":
 		spec.Extensions["whenToTransferOutput"] = value
+		result.RecordSuccess("Extensions.WhenToTransferOutput", loc)
 	case "Extensions.TransferInputFiles":
 		spec.Extensions["transferInputFiles"] = value
+		result.RecordSuccess("Extensions.TransferInputFiles", loc)
 	case "Extensions.TransferOutputFiles":
 		spec.Extensions["transferOutputFiles"] = value
+		result.RecordSuccess("Extensions.TransferOutputFiles", loc)
 	case "Extensions.TransferOutputRemaps":
 		spec.Extensions["transferOutputRemaps"] = value
+		result.RecordSuccess("Extensions.TransferOutputRemaps", loc)
 	case "Extensions.PeriodicHold":
 		spec.Extensions["periodicHold"] = value
+		result.RecordSuccess("Extensions.PeriodicHold", loc)
 	case "Extensions.PeriodicRelease":
 		spec.Extensions["periodicRelease"] = value
+		result.RecordSuccess("Extensions.PeriodicRelease", loc)
 	case "Extensions.PeriodicRemove":
 		spec.Extensions["periodicRemove"] = value
+		result.RecordSuccess("Extensions.PeriodicRemove", loc)
 	case "Extensions.MaxRetries":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Extensions["maxRetries"] = v
+			result.RecordSuccess("Extensions.MaxRetries", loc)
+		} else {
+			result.RecordError(loc, "Extensions.MaxRetries", value,
+				fmt.Sprintf("invalid integer for max retries: %q", value))
 		}
 	case "Extensions.Priority":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Extensions["priority"] = v
+			result.RecordSuccess("Extensions.Priority", loc)
+		} else {
+			result.RecordError(loc, "Extensions.Priority", value,
+				fmt.Sprintf("invalid integer for priority: %q", value))
 		}
 	case "Extensions.ContainerImage":
 		spec.Extensions["containerImage"] = value
+		result.RecordSuccess("Extensions.ContainerImage", loc)
 	}
 }
 
-// parseQueueCommand handles the various queue command variants.
-// queue          - queue 1 job
-// queue N        - queue N jobs
-// queue var in (list) - queue one job per list item, setting $(var)
-// queue matching files pattern - queue one job per matching file
-func (p *htcondorParser) parseQueueCommand(spec *ir.JobSpec, args string, lineNum int, errors *hpcerrors.ErrorList) {
+// parseQueueCommandDetailed handles the various queue command variants with error recovery.
+func (p *htcondorParser) parseQueueCommandDetailed(result *ir.ParseResult, args string, lineNum int, loc ir.SourceLoc) {
+	spec := result.Spec
 	args = strings.TrimSpace(args)
 	spec.Directives = append(spec.Directives, ir.Directive{
-		Line:     lineNum,
-		Key:      "queue",
-		Value:    args,
-		Raw:      "queue " + args,
-		Explicit: true,
+		Line:      lineNum,
+		Column:    loc.Column,
+		EndColumn: loc.EndColumn,
+		Key:       "queue",
+		Value:     args,
+		Raw:       "queue " + args,
+		Explicit:  true,
 	})
 
 	// Queue with no args = queue 1
@@ -341,7 +456,6 @@ func (p *htcondorParser) parseQueueCommand(spec *ir.JobSpec, args string, lineNu
 		if len(parts) == 2 {
 			varName := strings.TrimSpace(parts[0])
 			listStr := strings.TrimSpace(parts[1])
-			// Remove parentheses if present
 			listStr = strings.Trim(listStr, "()")
 			items := strings.Fields(listStr)
 			spec.Extensions["queueVar"] = varName
@@ -351,21 +465,19 @@ func (p *htcondorParser) parseQueueCommand(spec *ir.JobSpec, args string, lineNu
 		return
 	}
 
-	// Queue matching files - store as string for later processing
+	// Queue matching files
 	if strings.HasPrefix(args, "matching") {
 		spec.Extensions["queueMatching"] = strings.TrimPrefix(args, "matching")
 		return
 	}
 
-	// Unknown queue format - store as-is
+	// Unknown queue format
 	spec.Extensions["queueRaw"] = args
 }
 
 // parseEnvironment parses HTCondor environment string.
 // Format: "VAR1=value1 VAR2=value2" or quote-enclosed
 func (p *htcondorParser) parseEnvironment(spec *ir.JobSpec, value string) {
-	// HTCondor environment can be space-separated key=value pairs
-	// or semicolon-separated
 	var pairs []string
 	if strings.Contains(value, ";") {
 		pairs = strings.Split(value, ";")
@@ -398,7 +510,26 @@ func (p *htcondorParser) unquoteValue(value string) string {
 	return value
 }
 
+// setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
+func (p *htcondorParser) setDefaultsDetailed(result *ir.ParseResult) {
+	spec := result.Spec
+	if spec.Resources.CpuCount == 0 {
+		spec.Resources.CpuCount = 1
+		spec.Directives = append(spec.Directives, ir.Directive{
+			Line: 0, Key: "requestcpus", Value: "1", Raw: "default", Explicit: false,
+		})
+		result.RecordDefault("Resources.CpuCount")
+	}
+
+	// Set default universe if not specified
+	if _, ok := spec.Extensions["universe"]; !ok {
+		spec.Extensions["universe"] = "vanilla"
+		spec.Extensions["workloadType"] = WorkloadTypeGeneric.String()
+	}
+}
+
 // setDefaults sets permissive defaults for missing values with explicit=false.
+// Kept for backward compatibility.
 func (p *htcondorParser) setDefaults(spec *ir.JobSpec) {
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
