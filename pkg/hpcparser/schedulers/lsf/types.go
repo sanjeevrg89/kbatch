@@ -31,4 +31,6 @@ var lsfDirectives = []DirectiveMapping{
 	{BSUBFlag: "-N", JobSpecField: "MailType", Parser: "string"},
 	{BSUBFlag: "-w", JobSpecField: "Dependencies", Parser: "dependencies"},
 	{BSUBFlag: "-gpu", JobSpecField: "Resources.GpuCount", Parser: "gpu"},
+	{BSUBFlag: "-cwd", JobSpecField: "WorkingDirectory", Parser: "cwd"},
+	{BSUBFlag: "-x", JobSpecField: "Extensions.Exclusive", Parser: "bool"},
 }

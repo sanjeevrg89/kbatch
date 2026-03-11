@@ -2,6 +2,7 @@ package pbs
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -11,9 +12,11 @@ import (
 
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 )
 
-// pbsParser implements the parser.Parser interface for PBS/PBS Pro job scripts.
+// pbsParser implements the parser.Parser and parser.DetailedParser interfaces
+// for PBS/PBS Pro job scripts.
 type pbsParser struct {
 	strict bool
 	logger *slog.Logger
@@ -56,10 +59,65 @@ func (p *pbsParser) Name() string {
 // pbsRegex matches #PBS directive lines.
 var pbsRegex = regexp.MustCompile(`^\s*#PBS\s+(.+)$`)
 
+// otherSchedulerPrefixes maps comment prefixes from other schedulers
+// to their scheduler names, for cross-scheduler detection diagnostics.
+var otherSchedulerPrefixes = map[string]string{
+	"#SBATCH": "Slurm",
+	"#BSUB":   "LSF",
+	"#$":      "Grid Engine",
+	"#@":      "LoadLeveler",
+}
+
+// isNonDirectiveComment returns true if the line is a shell comment but NOT a #PBS directive.
+func isNonDirectiveComment(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	return strings.HasPrefix(trimmed, "#") && !strings.HasPrefix(trimmed, "#PBS")
+}
+
 // Parse reads a PBS job script and returns a unified JobSpec.
 // It extracts #PBS directives and separates the shell script body.
+// This method delegates to ParseDetailed internally and converts the result
+// back to the original (spec, error) contract for backward compatibility.
 func (p *pbsParser) Parse(r io.Reader) (*ir.JobSpec, error) {
-	var errors hpcerrors.ErrorList
+	result, err := p.ParseDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert diagnostics to ErrorList for backward compatibility.
+	var errList hpcerrors.ErrorList
+	for _, d := range result.Diagnostics {
+		kind := hpcerrors.KindInfo
+		switch d.Severity {
+		case ir.SeverityError:
+			kind = hpcerrors.KindError
+		case ir.SeverityWarning:
+			kind = hpcerrors.KindWarning
+		case ir.SeverityInfo:
+			kind = hpcerrors.KindInfo
+		}
+		errList.Add(hpcerrors.ParseError{
+			Kind:    kind,
+			Line:    d.Location.Line,
+			Column:  d.Location.Column,
+			Field:   d.Field,
+			Message: d.Message,
+			Raw:     d.RawValue,
+		})
+	}
+
+	if errList.HasErrors() {
+		return result.Spec, errList
+	}
+
+	return result.Spec, nil
+}
+
+// ParseDetailed reads a PBS job script and returns a rich ParseResult with
+// partial results, diagnostics, coverage, and optional source tracking.
+func (p *pbsParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.ParseResult, error) {
+	popts := parser.ApplyParseOptions(opts...)
+
 	spec := &ir.JobSpec{
 		SourceScheduler: "pbs",
 		Environment:     make(map[string]string),
@@ -67,10 +125,20 @@ func (p *pbsParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		Directives:      []ir.Directive{},
 	}
 
-	p.logger.Debug("starting parse", "scheduler", "pbs", "strict", p.strict)
+	result := &ir.ParseResult{
+		Spec:     spec,
+		Coverage: &ir.ParseCoverage{Fields: make(map[string]ir.FieldStatus)},
+	}
+
+	if popts.SourceTracking {
+		result.FieldOrigin = make(ir.FieldOrigin)
+	}
+
+	p.logger.Debug("starting parse detailed", "scheduler", "pbs", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	scanner := bufio.NewScanner(r)
 	lineNum := 0
+	byteOffset := 0
 	var scriptLines []string
 	pastDirectives := false
 
@@ -79,19 +147,50 @@ func (p *pbsParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
 
+		lineByteOffset := byteOffset
+		byteOffset += len(line) + 1
+
+		// Skip shebang
 		if lineNum == 1 && strings.HasPrefix(trimmed, "#!") {
 			continue
 		}
 
+		// Parse PBS directives
 		if matches := pbsRegex.FindStringSubmatch(line); matches != nil {
-			p.parseDirective(spec, matches[1], line, lineNum, &errors)
+			argsStart := strings.Index(line, matches[1])
+			p.parseDirectiveDetailed(result, matches[1], line, lineNum, argsStart, lineByteOffset)
 			continue
 		}
 
+		// Cross-scheduler detection
+		if strings.HasPrefix(trimmed, "#") {
+			for prefix, scheduler := range otherSchedulerPrefixes {
+				if strings.HasPrefix(trimmed, prefix) {
+					loc := ir.SourceLoc{
+						Line:       lineNum,
+						Column:     strings.Index(line, prefix) + 1,
+						EndLine:    lineNum,
+						EndColumn:  strings.Index(line, prefix) + len(trimmed) + 1,
+						ByteOffset: lineByteOffset,
+					}
+					result.AddDiagnostic(ir.ParseDiagnostic{
+						Severity:   ir.SeverityInfo,
+						Location:   loc,
+						Message:    fmt.Sprintf("this looks like a %s directive -- did you mean #PBS?", scheduler),
+						RawValue:   trimmed,
+						Suggestion: "Convert this directive to #PBS format for PBS",
+					})
+					break
+				}
+			}
+		}
+
+		// After directives end, collect script body
 		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
 			pastDirectives = true
 		}
-		if pastDirectives {
+		if pastDirectives || (trimmed != "" && !isNonDirectiveComment(trimmed)) {
+			pastDirectives = true
 			scriptLines = append(scriptLines, line)
 		}
 	}
@@ -108,25 +207,39 @@ func (p *pbsParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 	spec.ScriptBody = strings.TrimSpace(strings.Join(scriptLines, "\n"))
 
 	if !p.strict {
-		p.setDefaults(spec)
+		p.setDefaultsDetailed(result)
 	}
 
-	if errors.HasErrors() {
-		return spec, errors
-	}
+	p.logger.Debug("parse detailed complete",
+		"directives", len(spec.Directives),
+		"errors", len(result.Errors()),
+		"warnings", len(result.Warnings()),
+		"info", len(result.Info()),
+	)
 
-	return spec, nil
+	return result, nil
 }
 
-// parseDirective parses a single #PBS directive argument string.
-func (p *pbsParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum int, errors *hpcerrors.ErrorList) {
+// parseDirectiveDetailed parses a single #PBS directive with error recovery,
+// recording successes and failures in the ParseResult.
+func (p *pbsParser) parseDirectiveDetailed(result *ir.ParseResult, args, raw string, lineNum, argsStart int, lineByteOffset int) {
+	spec := result.Spec
 	args = strings.TrimSpace(args)
-	matched := false
+
+	column := argsStart + 1
+	endColumn := argsStart + len(args) + 1
+	loc := ir.SourceLoc{
+		Line:       lineNum,
+		Column:     column,
+		EndLine:    lineNum,
+		EndColumn:  endColumn,
+		ByteOffset: lineByteOffset + argsStart,
+	}
 
 	// Handle -l resource lists specially
 	if strings.HasPrefix(args, "-l ") || strings.HasPrefix(args, "-l\t") {
 		resources := strings.TrimSpace(args[2:])
-		p.parseResourceList(spec, resources, raw, lineNum, errors)
+		p.parseResourceListDetailed(result, resources, raw, lineNum, argsStart, lineByteOffset)
 		return
 	}
 
@@ -135,12 +248,23 @@ func (p *pbsParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum i
 		wArgs := strings.TrimSpace(args[2:])
 		if strings.HasPrefix(wArgs, "depend=") {
 			spec.Dependencies = append(spec.Dependencies, strings.TrimPrefix(wArgs, "depend="))
-			matched = true
+			result.RecordSuccess("Dependencies", loc)
 		}
+		spec.Directives = append(spec.Directives, ir.Directive{
+			Line:     lineNum,
+			Column:   column,
+			EndColumn: endColumn,
+			Key:      "-W",
+			Value:    wArgs,
+			Raw:      raw,
+			Explicit: true,
+		})
+		return
 	}
 
 	// Parse flag value pairs
 	parts := strings.Fields(args)
+	matched := false
 	if len(parts) >= 1 {
 		flag := parts[0]
 		value := ""
@@ -151,34 +275,50 @@ func (p *pbsParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum i
 		for _, mapping := range pbsDirectives {
 			if mapping.PBSFlag == flag {
 				matched = true
-				p.applyMapping(spec, mapping, value, raw, lineNum)
+				p.applyMappingDetailed(result, mapping, value, loc)
 				break
 			}
 		}
-	}
 
-	if !matched && p.strict {
-		errors.Add(hpcerrors.ParseError{
-			Kind:    hpcerrors.KindError,
-			Line:    lineNum,
-			Field:   args,
-			Message: "unknown or unsupported PBS directive",
-			Raw:     raw,
+		if !matched {
+			if p.strict {
+				result.AddDiagnostic(ir.ParseDiagnostic{
+					Severity: ir.SeverityError,
+					Location: loc,
+					Field:    flag,
+					RawValue: raw,
+					Message:  "unknown or unsupported PBS directive",
+				})
+			} else {
+				spec.Extensions[flag] = value
+			}
+		}
+
+		spec.Directives = append(spec.Directives, ir.Directive{
+			Line:      lineNum,
+			Column:    column,
+			EndColumn: endColumn,
+			Key:       flag,
+			Value:     value,
+			Raw:       raw,
+			Explicit:  true,
 		})
 	}
-
-	spec.Directives = append(spec.Directives, ir.Directive{
-		Line:     lineNum,
-		Key:      args,
-		Value:    "",
-		Raw:      raw,
-		Explicit: true,
-	})
 }
 
-// parseResourceList parses PBS -l resource specifications.
-func (p *pbsParser) parseResourceList(spec *ir.JobSpec, resources, raw string, lineNum int, errors *hpcerrors.ErrorList) {
-	// Split on commas for multiple resources
+// parseResourceListDetailed parses PBS -l resource specifications with error recovery.
+func (p *pbsParser) parseResourceListDetailed(result *ir.ParseResult, resources, raw string, lineNum, argsStart int, lineByteOffset int) {
+	spec := result.Spec
+
+	// Compute location for the resource list portion
+	loc := ir.SourceLoc{
+		Line:       lineNum,
+		Column:     argsStart + 1,
+		EndLine:    lineNum,
+		EndColumn:  argsStart + len(resources) + 4, // +4 for "-l "
+		ByteOffset: lineByteOffset + argsStart,
+	}
+
 	parts := strings.Split(resources, ",")
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
@@ -191,25 +331,45 @@ func (p *pbsParser) parseResourceList(spec *ir.JobSpec, resources, raw string, l
 
 		switch key {
 		case "walltime":
-			spec.Resources.Walltime = parseTimeLimit(value)
+			dur, ok := parseTimeLimitDetailed(value)
+			spec.Resources.Walltime = dur
+			if !ok {
+				result.RecordError(loc, "Resources.Walltime", value,
+					fmt.Sprintf("invalid time format: %q", value))
+			} else {
+				result.RecordSuccess("Resources.Walltime", loc)
+			}
 		case "nodes":
 			if n, err := strconv.Atoi(value); err == nil {
 				spec.Resources.NodeCount = n
+				result.RecordSuccess("Resources.NodeCount", loc)
 			} else {
 				// nodes=N:ppn=M format
 				nodeParts := strings.Split(value, ":")
 				if n, err := strconv.Atoi(nodeParts[0]); err == nil {
 					spec.Resources.NodeCount = n
+					result.RecordSuccess("Resources.NodeCount", loc)
+				} else {
+					result.RecordError(loc, "Resources.NodeCount", value,
+						fmt.Sprintf("invalid node count: %q", value))
 				}
 				for _, np := range nodeParts[1:] {
 					if strings.HasPrefix(np, "ppn=") {
 						if ppn, err := strconv.Atoi(strings.TrimPrefix(np, "ppn=")); err == nil {
 							spec.Resources.CpuCount = ppn
+							result.RecordSuccess("Resources.CpuCount", loc)
+						} else {
+							result.RecordError(loc, "Resources.CpuCount", np,
+								fmt.Sprintf("invalid ppn value: %q", np))
 						}
 					}
 					if strings.HasPrefix(np, "gpus=") {
 						if g, err := strconv.Atoi(strings.TrimPrefix(np, "gpus=")); err == nil {
 							spec.Resources.GpuCount = g
+							result.RecordSuccess("Resources.GpuCount", loc)
+						} else {
+							result.RecordError(loc, "Resources.GpuCount", np,
+								fmt.Sprintf("invalid gpu count: %q", np))
 						}
 					}
 				}
@@ -219,6 +379,10 @@ func (p *pbsParser) parseResourceList(spec *ir.JobSpec, resources, raw string, l
 			selectParts := strings.Split(value, ":")
 			if n, err := strconv.Atoi(selectParts[0]); err == nil {
 				spec.Resources.NodeCount = n
+				result.RecordSuccess("Resources.NodeCount", loc)
+			} else {
+				result.RecordError(loc, "Resources.NodeCount", value,
+					fmt.Sprintf("invalid select count: %q", selectParts[0]))
 			}
 			for _, sp := range selectParts[1:] {
 				skv := strings.SplitN(sp, "=", 2)
@@ -227,25 +391,43 @@ func (p *pbsParser) parseResourceList(spec *ir.JobSpec, resources, raw string, l
 					case "ncpus":
 						if v, err := strconv.Atoi(skv[1]); err == nil {
 							spec.Resources.CpuCount = v
+							result.RecordSuccess("Resources.CpuCount", loc)
+						} else {
+							result.RecordError(loc, "Resources.CpuCount", skv[1],
+								fmt.Sprintf("invalid ncpus value: %q", skv[1]))
 						}
 					case "mem":
 						spec.Resources.Memory = skv[1]
+						result.RecordSuccess("Resources.Memory", loc)
 					case "ngpus":
 						if v, err := strconv.Atoi(skv[1]); err == nil {
 							spec.Resources.GpuCount = v
+							result.RecordSuccess("Resources.GpuCount", loc)
+						} else {
+							result.RecordError(loc, "Resources.GpuCount", skv[1],
+								fmt.Sprintf("invalid ngpus value: %q", skv[1]))
 						}
 					}
 				}
 			}
 		case "mem":
 			spec.Resources.Memory = value
+			result.RecordSuccess("Resources.Memory", loc)
 		case "ncpus":
 			if v, err := strconv.Atoi(value); err == nil {
 				spec.Resources.CpuCount = v
+				result.RecordSuccess("Resources.CpuCount", loc)
+			} else {
+				result.RecordError(loc, "Resources.CpuCount", value,
+					fmt.Sprintf("invalid ncpus value: %q", value))
 			}
 		case "ngpus":
 			if v, err := strconv.Atoi(value); err == nil {
 				spec.Resources.GpuCount = v
+				result.RecordSuccess("Resources.GpuCount", loc)
+			} else {
+				result.RecordError(loc, "Resources.GpuCount", value,
+					fmt.Sprintf("invalid ngpus value: %q", value))
 			}
 		default:
 			spec.Extensions[key] = value
@@ -261,51 +443,97 @@ func (p *pbsParser) parseResourceList(spec *ir.JobSpec, resources, raw string, l
 	})
 }
 
-// applyMapping applies a directive mapping to the JobSpec fields.
-func (p *pbsParser) applyMapping(spec *ir.JobSpec, mapping DirectiveMapping, value, raw string, lineNum int) {
+// applyMappingDetailed applies a directive mapping to the JobSpec fields,
+// recording success or error in the ParseResult for each field.
+func (p *pbsParser) applyMappingDetailed(result *ir.ParseResult, mapping DirectiveMapping, value string, loc ir.SourceLoc) {
+	spec := result.Spec
+
 	switch mapping.JobSpecField {
 	case "JobName":
 		spec.JobName = value
+		result.RecordSuccess("JobName", loc)
 	case "Queue":
 		spec.Queue = value
+		result.RecordSuccess("Queue", loc)
 	case "Account":
 		spec.Account = value
+		result.RecordSuccess("Account", loc)
 	case "OutputFile":
 		spec.OutputFile = value
+		result.RecordSuccess("OutputFile", loc)
 	case "ErrorFile":
 		spec.ErrorFile = value
+		result.RecordSuccess("ErrorFile", loc)
 	case "MailUser":
 		spec.MailUser = value
+		result.RecordSuccess("MailUser", loc)
 	case "MailType":
 		spec.MailType = value
+		result.RecordSuccess("MailType", loc)
 	case "ArrayIndex":
 		spec.ArrayIndex = value
+		result.RecordSuccess("ArrayIndex", loc)
 	case "Extensions.Priority":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Extensions["priority"] = v
+			result.RecordSuccess("Extensions.Priority", loc)
+		} else {
+			result.RecordError(loc, "Extensions.Priority", value,
+				fmt.Sprintf("invalid integer for priority: %q", value))
 		}
 	}
 }
 
-// parseTimeLimit converts PBS time format (HH:MM:SS) to time.Duration.
-func parseTimeLimit(s string) time.Duration {
+// parseTimeLimitDetailed converts PBS time format (HH:MM:SS) to time.Duration.
+// Returns the duration and whether parsing succeeded.
+func parseTimeLimitDetailed(s string) (time.Duration, bool) {
 	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
 	parts := strings.Split(s, ":")
 	switch len(parts) {
 	case 2:
-		m, _ := strconv.Atoi(parts[0])
-		sec, _ := strconv.Atoi(parts[1])
-		return time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		m, err1 := strconv.Atoi(parts[0])
+		sec, err2 := strconv.Atoi(parts[1])
+		if err1 != nil || err2 != nil {
+			return 0, false
+		}
+		return time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	case 3:
-		h, _ := strconv.Atoi(parts[0])
-		m, _ := strconv.Atoi(parts[1])
-		sec, _ := strconv.Atoi(parts[2])
-		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		h, err1 := strconv.Atoi(parts[0])
+		m, err2 := strconv.Atoi(parts[1])
+		sec, err3 := strconv.Atoi(parts[2])
+		if err1 != nil || err2 != nil || err3 != nil {
+			return 0, false
+		}
+		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	}
-	return 0
+	return 0, false
+}
+
+// parseTimeLimit converts PBS time format (HH:MM:SS) to time.Duration.
+// Kept for backward compatibility.
+func parseTimeLimit(s string) time.Duration {
+	dur, _ := parseTimeLimitDetailed(s)
+	return dur
+}
+
+// setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
+func (p *pbsParser) setDefaultsDetailed(result *ir.ParseResult) {
+	spec := result.Spec
+	if spec.Resources.NodeCount == 0 {
+		spec.Resources.NodeCount = 1
+		result.RecordDefault("Resources.NodeCount")
+	}
+	if spec.Resources.CpuCount == 0 {
+		spec.Resources.CpuCount = 1
+		result.RecordDefault("Resources.CpuCount")
+	}
 }
 
 // setDefaults sets permissive defaults for missing values.
+// Kept for backward compatibility; delegates to setDefaultsDetailed via ParseDetailed.
 func (p *pbsParser) setDefaults(spec *ir.JobSpec) {
 	if spec.Resources.NodeCount == 0 {
 		spec.Resources.NodeCount = 1

@@ -2,6 +2,7 @@ package gridengine
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -11,9 +12,11 @@ import (
 
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 )
 
-// gridengineParser implements the parser.Parser interface for Grid Engine job scripts.
+// gridengineParser implements the parser.Parser and parser.DetailedParser interfaces
+// for Grid Engine job scripts.
 type gridengineParser struct {
 	strict bool
 	logger *slog.Logger
@@ -56,9 +59,64 @@ func (p *gridengineParser) Name() string {
 // geRegex matches #$ directive lines used by Grid Engine.
 var geRegex = regexp.MustCompile(`^\s*#\$\s+(.+)$`)
 
+// otherSchedulerPrefixes maps comment prefixes from other schedulers
+// to their scheduler names, for cross-scheduler detection diagnostics.
+var otherSchedulerPrefixes = map[string]string{
+	"#SBATCH": "Slurm",
+	"#PBS":    "PBS",
+	"#BSUB":   "LSF",
+	"#@":      "LoadLeveler",
+}
+
+// isNonDirectiveComment returns true if the line is a shell comment but NOT a #$ directive.
+func isNonDirectiveComment(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	return strings.HasPrefix(trimmed, "#") && !strings.HasPrefix(trimmed, "#$")
+}
+
 // Parse reads a Grid Engine job script and returns a unified JobSpec.
+// This method delegates to ParseDetailed internally and converts the result
+// back to the original (spec, error) contract for backward compatibility.
 func (p *gridengineParser) Parse(r io.Reader) (*ir.JobSpec, error) {
-	var errors hpcerrors.ErrorList
+	result, err := p.ParseDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert diagnostics to ErrorList for backward compatibility.
+	var errList hpcerrors.ErrorList
+	for _, d := range result.Diagnostics {
+		kind := hpcerrors.KindInfo
+		switch d.Severity {
+		case ir.SeverityError:
+			kind = hpcerrors.KindError
+		case ir.SeverityWarning:
+			kind = hpcerrors.KindWarning
+		case ir.SeverityInfo:
+			kind = hpcerrors.KindInfo
+		}
+		errList.Add(hpcerrors.ParseError{
+			Kind:    kind,
+			Line:    d.Location.Line,
+			Column:  d.Location.Column,
+			Field:   d.Field,
+			Message: d.Message,
+			Raw:     d.RawValue,
+		})
+	}
+
+	if errList.HasErrors() {
+		return result.Spec, errList
+	}
+
+	return result.Spec, nil
+}
+
+// ParseDetailed reads a Grid Engine job script and returns a rich ParseResult with
+// partial results, diagnostics, coverage, and optional source tracking.
+func (p *gridengineParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.ParseResult, error) {
+	popts := parser.ApplyParseOptions(opts...)
+
 	spec := &ir.JobSpec{
 		SourceScheduler: "gridengine",
 		Environment:     make(map[string]string),
@@ -66,8 +124,20 @@ func (p *gridengineParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		Directives:      []ir.Directive{},
 	}
 
+	result := &ir.ParseResult{
+		Spec:     spec,
+		Coverage: &ir.ParseCoverage{Fields: make(map[string]ir.FieldStatus)},
+	}
+
+	if popts.SourceTracking {
+		result.FieldOrigin = make(ir.FieldOrigin)
+	}
+
+	p.logger.Debug("starting parse detailed", "scheduler", "gridengine", "strict", p.strict, "source_tracking", popts.SourceTracking)
+
 	scanner := bufio.NewScanner(r)
 	lineNum := 0
+	byteOffset := 0
 	var scriptLines []string
 	pastDirectives := false
 
@@ -76,19 +146,47 @@ func (p *gridengineParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
 
+		lineByteOffset := byteOffset
+		byteOffset += len(line) + 1
+
 		if lineNum == 1 && strings.HasPrefix(trimmed, "#!") {
 			continue
 		}
 
 		if matches := geRegex.FindStringSubmatch(line); matches != nil {
-			p.parseDirective(spec, matches[1], line, lineNum, &errors)
+			argsStart := strings.Index(line, matches[1])
+			p.parseDirectiveDetailed(result, matches[1], line, lineNum, argsStart, lineByteOffset)
 			continue
+		}
+
+		// Cross-scheduler detection
+		if strings.HasPrefix(trimmed, "#") {
+			for prefix, scheduler := range otherSchedulerPrefixes {
+				if strings.HasPrefix(trimmed, prefix) {
+					loc := ir.SourceLoc{
+						Line:       lineNum,
+						Column:     strings.Index(line, prefix) + 1,
+						EndLine:    lineNum,
+						EndColumn:  strings.Index(line, prefix) + len(trimmed) + 1,
+						ByteOffset: lineByteOffset,
+					}
+					result.AddDiagnostic(ir.ParseDiagnostic{
+						Severity:   ir.SeverityInfo,
+						Location:   loc,
+						Message:    fmt.Sprintf("this looks like a %s directive -- did you mean #$?", scheduler),
+						RawValue:   trimmed,
+						Suggestion: "Convert this directive to #$ format for Grid Engine",
+					})
+					break
+				}
+			}
 		}
 
 		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
 			pastDirectives = true
 		}
-		if pastDirectives {
+		if pastDirectives || (trimmed != "" && !isNonDirectiveComment(trimmed)) {
+			pastDirectives = true
 			scriptLines = append(scriptLines, line)
 		}
 	}
@@ -105,18 +203,22 @@ func (p *gridengineParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 	spec.ScriptBody = strings.TrimSpace(strings.Join(scriptLines, "\n"))
 
 	if !p.strict {
-		p.setDefaults(spec)
+		p.setDefaultsDetailed(result)
 	}
 
-	if errors.HasErrors() {
-		return spec, errors
-	}
+	p.logger.Debug("parse detailed complete",
+		"directives", len(spec.Directives),
+		"errors", len(result.Errors()),
+		"warnings", len(result.Warnings()),
+		"info", len(result.Info()),
+	)
 
-	return spec, nil
+	return result, nil
 }
 
-// parseDirective parses a single #$ directive argument string.
-func (p *gridengineParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum int, errors *hpcerrors.ErrorList) {
+// parseDirectiveDetailed parses a single #$ directive with error recovery.
+func (p *gridengineParser) parseDirectiveDetailed(result *ir.ParseResult, args, raw string, lineNum, argsStart int, lineByteOffset int) {
+	spec := result.Spec
 	args = strings.TrimSpace(args)
 	parts := strings.Fields(args)
 	if len(parts) == 0 {
@@ -129,78 +231,103 @@ func (p *gridengineParser) parseDirective(spec *ir.JobSpec, args, raw string, li
 		value = strings.Join(parts[1:], " ")
 	}
 
+	column := argsStart + 1
+	endColumn := argsStart + len(args) + 1
+	loc := ir.SourceLoc{
+		Line:       lineNum,
+		Column:     column,
+		EndLine:    lineNum,
+		EndColumn:  endColumn,
+		ByteOffset: lineByteOffset + argsStart,
+	}
+
 	matched := false
 	for _, mapping := range gridengineDirectives {
 		if mapping.GEFlag == flag {
 			matched = true
 			switch mapping.Parser {
 			case "pe":
-				p.parsePE(spec, value, lineNum)
+				p.parsePEDetailed(result, value, loc)
 			case "resource_list":
-				p.parseResourceList(spec, value, lineNum)
+				p.parseResourceListDetailed(result, value, loc)
 			case "cwd":
 				spec.WorkingDirectory = "."
+				spec.Extensions["cwd"] = true
+				result.RecordSuccess("WorkingDirectory", loc)
 			default:
-				p.applyMapping(spec, mapping, value)
+				p.applyMappingDetailed(result, mapping, value, loc)
 			}
 			break
 		}
 	}
 
-	if !matched && p.strict {
-		errors.Add(hpcerrors.ParseError{
-			Kind:    hpcerrors.KindError,
-			Line:    lineNum,
-			Field:   flag,
-			Message: "unknown or unsupported Grid Engine directive",
-			Raw:     raw,
-		})
+	if !matched {
+		if p.strict {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityError,
+				Location: loc,
+				Field:    flag,
+				RawValue: raw,
+				Message:  "unknown or unsupported Grid Engine directive",
+			})
+		} else {
+			spec.Extensions[flag] = value
+		}
 	}
 
 	spec.Directives = append(spec.Directives, ir.Directive{
-		Line:     lineNum,
-		Key:      flag,
-		Value:    value,
-		Raw:      raw,
-		Explicit: true,
+		Line:      lineNum,
+		Column:    column,
+		EndColumn: endColumn,
+		Key:       flag,
+		Value:     value,
+		Raw:       raw,
+		Explicit:  true,
 	})
 }
 
-// parsePE parses Grid Engine parallel environment specification.
-// Format: -pe <env_name> <slots>
-// For "smp" environments, slots map to CpuCount with 1 node.
-// For "mpi" environments, slots map to NodeCount.
-func (p *gridengineParser) parsePE(spec *ir.JobSpec, value string, lineNum int) {
+// parsePEDetailed parses Grid Engine parallel environment specification with error recovery.
+func (p *gridengineParser) parsePEDetailed(result *ir.ParseResult, value string, loc ir.SourceLoc) {
+	spec := result.Spec
 	parts := strings.Fields(value)
 	if len(parts) < 2 {
+		result.RecordError(loc, "Resources", value,
+			fmt.Sprintf("parallel environment requires name and slot count: %q", value))
 		return
 	}
 	envName := strings.ToLower(parts[0])
 	slots, err := strconv.Atoi(parts[1])
 	if err != nil {
+		result.RecordError(loc, "Resources", value,
+			fmt.Sprintf("invalid slot count in parallel environment: %q", parts[1]))
 		return
 	}
 
 	spec.Extensions["parallelEnvironment"] = envName
 	spec.Extensions["slots"] = slots
 
-	// Map PE to resources based on type
 	switch {
 	case strings.Contains(envName, "smp") || strings.Contains(envName, "threads"):
 		spec.Resources.NodeCount = 1
 		spec.Resources.CpuCount = slots
+		result.RecordSuccess("Resources.NodeCount", loc)
+		result.RecordSuccess("Resources.CpuCount", loc)
 	case strings.Contains(envName, "mpi") || strings.Contains(envName, "orte"):
 		spec.Resources.NodeCount = slots
 		spec.Resources.CpuCount = 1
+		result.RecordSuccess("Resources.NodeCount", loc)
+		result.RecordSuccess("Resources.CpuCount", loc)
 	default:
 		spec.Resources.NodeCount = 1
 		spec.Resources.CpuCount = slots
+		result.RecordSuccess("Resources.NodeCount", loc)
+		result.RecordSuccess("Resources.CpuCount", loc)
 	}
 }
 
-// parseResourceList parses Grid Engine -l resource specifications.
-// Format: -l h_rt=HH:MM:SS,mem_free=4G,h_vmem=8G
-func (p *gridengineParser) parseResourceList(spec *ir.JobSpec, value string, lineNum int) {
+// parseResourceListDetailed parses Grid Engine -l resource specifications with error recovery.
+func (p *gridengineParser) parseResourceListDetailed(result *ir.ParseResult, value string, loc ir.SourceLoc) {
+	spec := result.Spec
 	parts := strings.Split(value, ",")
 	for _, part := range parts {
 		part = strings.TrimSpace(part)
@@ -213,12 +340,24 @@ func (p *gridengineParser) parseResourceList(spec *ir.JobSpec, value string, lin
 
 		switch key {
 		case "h_rt", "s_rt":
-			spec.Resources.Walltime = parseTimeLimit(val)
+			dur, ok := parseTimeLimitDetailed(val)
+			spec.Resources.Walltime = dur
+			if !ok {
+				result.RecordError(loc, "Resources.Walltime", val,
+					fmt.Sprintf("invalid time format: %q", val))
+			} else {
+				result.RecordSuccess("Resources.Walltime", loc)
+			}
 		case "mem_free", "h_vmem", "s_vmem":
 			spec.Resources.Memory = val
+			result.RecordSuccess("Resources.Memory", loc)
 		case "gpu", "ngpus":
 			if n, err := strconv.Atoi(val); err == nil {
 				spec.Resources.GpuCount = n
+				result.RecordSuccess("Resources.GpuCount", loc)
+			} else {
+				result.RecordError(loc, "Resources.GpuCount", val,
+					fmt.Sprintf("invalid GPU count: %q", val))
 			}
 		default:
 			spec.Extensions[key] = val
@@ -226,49 +365,114 @@ func (p *gridengineParser) parseResourceList(spec *ir.JobSpec, value string, lin
 	}
 }
 
-// applyMapping applies a simple directive mapping to JobSpec.
-func (p *gridengineParser) applyMapping(spec *ir.JobSpec, mapping DirectiveMapping, value string) {
+// applyMappingDetailed applies a simple directive mapping to JobSpec with recording.
+func (p *gridengineParser) applyMappingDetailed(result *ir.ParseResult, mapping DirectiveMapping, value string, loc ir.SourceLoc) {
+	spec := result.Spec
+
 	switch mapping.JobSpecField {
 	case "JobName":
 		spec.JobName = value
+		result.RecordSuccess("JobName", loc)
 	case "Queue":
 		spec.Queue = value
+		result.RecordSuccess("Queue", loc)
 	case "Account":
 		spec.Account = value
+		result.RecordSuccess("Account", loc)
 	case "OutputFile":
 		spec.OutputFile = value
+		result.RecordSuccess("OutputFile", loc)
 	case "ErrorFile":
 		spec.ErrorFile = value
+		result.RecordSuccess("ErrorFile", loc)
 	case "MailUser":
 		spec.MailUser = value
+		result.RecordSuccess("MailUser", loc)
 	case "MailType":
-		spec.MailType = value
+		spec.MailType = translateGEMailType(value)
+		result.RecordSuccess("MailType", loc)
 	case "Dependencies":
 		spec.Dependencies = append(spec.Dependencies, strings.Split(value, ",")...)
+		result.RecordSuccess("Dependencies", loc)
 	case "ArrayIndex":
 		spec.ArrayIndex = value
+		result.RecordSuccess("ArrayIndex", loc)
 	}
 }
 
-// parseTimeLimit converts Grid Engine time format (HH:MM:SS) to time.Duration.
-func parseTimeLimit(s string) time.Duration {
+// parseTimeLimitDetailed converts Grid Engine time format (HH:MM:SS) to time.Duration.
+// Returns the duration and whether parsing succeeded.
+func parseTimeLimitDetailed(s string) (time.Duration, bool) {
 	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
 	parts := strings.Split(s, ":")
 	switch len(parts) {
 	case 2:
-		m, _ := strconv.Atoi(parts[0])
-		sec, _ := strconv.Atoi(parts[1])
-		return time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		m, err1 := strconv.Atoi(parts[0])
+		sec, err2 := strconv.Atoi(parts[1])
+		if err1 != nil || err2 != nil {
+			return 0, false
+		}
+		return time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	case 3:
-		h, _ := strconv.Atoi(parts[0])
-		m, _ := strconv.Atoi(parts[1])
-		sec, _ := strconv.Atoi(parts[2])
-		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		h, err1 := strconv.Atoi(parts[0])
+		m, err2 := strconv.Atoi(parts[1])
+		sec, err3 := strconv.Atoi(parts[2])
+		if err1 != nil || err2 != nil || err3 != nil {
+			return 0, false
+		}
+		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	}
-	return 0
+	return 0, false
+}
+
+// translateGEMailType converts Grid Engine mail type codes to standard names.
+// Grid Engine uses single-character codes: b=begin, e=end, a=abort/fail, s=suspend, n=none.
+func translateGEMailType(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "n" || code == "" {
+		return ""
+	}
+	var parts []string
+	for _, c := range code {
+		switch c {
+		case 'b':
+			parts = append(parts, "BEGIN")
+		case 'e':
+			parts = append(parts, "END")
+		case 'a':
+			parts = append(parts, "FAIL")
+		case 's':
+			parts = append(parts, "SUSPEND")
+		}
+	}
+	return strings.Join(parts, ",")
+}
+
+// parseTimeLimit converts Grid Engine time format (HH:MM:SS) to time.Duration.
+// Kept for backward compatibility.
+func parseTimeLimit(s string) time.Duration {
+	dur, _ := parseTimeLimitDetailed(s)
+	return dur
+}
+
+// setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
+func (p *gridengineParser) setDefaultsDetailed(result *ir.ParseResult) {
+	spec := result.Spec
+	if spec.Resources.NodeCount == 0 {
+		spec.Resources.NodeCount = 1
+		result.RecordDefault("Resources.NodeCount")
+	}
+	if spec.Resources.CpuCount == 0 {
+		spec.Resources.CpuCount = 1
+		result.RecordDefault("Resources.CpuCount")
+	}
 }
 
 // setDefaults sets permissive defaults for missing values.
+// Kept for backward compatibility.
 func (p *gridengineParser) setDefaults(spec *ir.JobSpec) {
 	if spec.Resources.NodeCount == 0 {
 		spec.Resources.NodeCount = 1

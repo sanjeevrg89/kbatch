@@ -20,6 +20,7 @@ var gridengineDirectives = []DirectiveMapping{
 	{GEFlag: "-N", JobSpecField: "JobName", Parser: "string"},
 	{GEFlag: "-q", JobSpecField: "Queue", Parser: "string"},
 	{GEFlag: "-A", JobSpecField: "Account", Parser: "string"},
+	{GEFlag: "-P", JobSpecField: "Account", Parser: "string"},
 	{GEFlag: "-pe", JobSpecField: "Resources", Parser: "pe"},
 	{GEFlag: "-l", JobSpecField: "Resources", Parser: "resource_list"},
 	{GEFlag: "-o", JobSpecField: "OutputFile", Parser: "string"},
