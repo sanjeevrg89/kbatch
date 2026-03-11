@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 16 of 20 (Source Location & Error Recovery)
-Plan: 1 of 6 in current phase
+Plan: 3 of 6 in current phase
 Status: In progress
-Last activity: 2026-03-10 -- Completed 16-01-PLAN.md
+Last activity: 2026-03-10 -- Completed 16-03-PLAN.md
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [##______________________________________] 3%
+Progress: v2.0 [####____________________________________] 8%
 
 ## Performance Metrics
 
@@ -49,6 +49,8 @@ v2.0 Phase 16 decisions:
 - Single Diagnostics list with filter methods, not separate lists
 - RecordSuccess uses nil FieldOrigin map as opt-in gate
 - ParseOption (per-call) separate from Option (construction-time)
+- Levenshtein threshold: max distance 2 for short flags, 3 for flags >8 chars
+- Single-char flags excluded from suggestion matching (too many false positives)
 
 ### Pending Todos
 
@@ -63,5 +65,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-10
-Stopped at: Completed 16-01-PLAN.md (foundation types)
+Stopped at: Completed 16-03-PLAN.md (suggestion engine & formatters)
 Resume file: None
