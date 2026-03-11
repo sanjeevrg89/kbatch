@@ -86,14 +86,14 @@ func runValidate(cmd *cobra.Command, args []string) error {
 		}
 	} else {
 		// Use auto-detection to find the parser
-		schedulerName, confidence := parser.DetectScheduler(string(content))
-		if confidence < 0.3 {
-			fmt.Fprintf(os.Stderr, "Error: unable to detect scheduler type (confidence: %.2f)\n", confidence)
+		info := parser.DetectScheduler(string(content))
+		if info.Confidence < 0.3 {
+			fmt.Fprintf(os.Stderr, "Error: unable to detect scheduler type (confidence: %.2f)\n", info.Confidence)
 			os.Exit(1)
 		}
-		p, exists = registry.Get(schedulerName)
+		p, exists = registry.Get(info.Scheduler)
 		if !exists {
-			fmt.Fprintf(os.Stderr, "Error: no parser for detected scheduler '%s'\n", schedulerName)
+			fmt.Fprintf(os.Stderr, "Error: no parser for detected scheduler '%s'\n", info.Scheduler)
 			os.Exit(1)
 		}
 	}

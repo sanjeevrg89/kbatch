@@ -132,7 +132,10 @@ func parseJobScript(content []byte, scheduler string) *ir.JobSpec {
 		}
 		jobspec.SourceScheduler = scheduler
 	} else {
-		jobspec, err = registry.ParseWithDetection(string(content))
+		detResult, err := registry.ParseWithDetection(strings.NewReader(string(content)))
+		if err == nil {
+			jobspec = detResult.Spec
+		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "Parse error: %v\n", err)
 			os.Exit(1)
