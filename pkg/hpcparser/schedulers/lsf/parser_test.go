@@ -124,6 +124,84 @@ func TestLSFDirectiveParsing(t *testing.T) {
 	}
 }
 
+func TestLSFResourceReqIntegration(t *testing.T) {
+	t.Run("single -R with select and span", func(t *testing.T) {
+		script := `#!/bin/bash
+#BSUB -J resreq-test
+#BSUB -R "select[mem>4000] span[hosts=1]"
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.ResourceReq)
+
+		assert.Equal(t, "mem>4000", result.Spec.ResourceReq.Select)
+		assert.Equal(t, "hosts=1", result.Spec.ResourceReq.Span)
+	})
+
+	t.Run("multiple -R lines merged", func(t *testing.T) {
+		script := `#!/bin/bash
+#BSUB -J merge-test
+#BSUB -R "select[mem>4000]"
+#BSUB -R "rusage[mem=4000:duration=1]"
+#BSUB -R "span[hosts=1]"
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.ResourceReq)
+
+		req := result.Spec.ResourceReq
+		assert.Equal(t, "mem>4000", req.Select)
+		assert.Equal(t, "hosts=1", req.Span)
+		require.Len(t, req.Rusage, 1)
+		assert.Equal(t, "mem", req.Rusage[0].Resource)
+		assert.Equal(t, "4000", req.Rusage[0].Value)
+		assert.Equal(t, 1, req.Rusage[0].Duration)
+	})
+
+	t.Run("-R with rusage entry", func(t *testing.T) {
+		script := `#!/bin/bash
+#BSUB -R "rusage[mem=8000:tmp=2000]"
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.ResourceReq)
+
+		req := result.Spec.ResourceReq
+		require.Len(t, req.Rusage, 2)
+		assert.Equal(t, "mem", req.Rusage[0].Resource)
+		assert.Equal(t, "8000", req.Rusage[0].Value)
+		assert.Equal(t, "tmp", req.Rusage[1].Resource)
+		assert.Equal(t, "2000", req.Rusage[1].Value)
+	})
+
+	t.Run("backward compat Constraints still set", func(t *testing.T) {
+		script := `#!/bin/bash
+#BSUB -R "select[mem>4000] span[hosts=1]"
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+
+		// Constraints string is still set via the directive mapping
+		assert.Contains(t, result.Spec.Constraints, "select[mem>4000]")
+
+		// ResourceReq is also populated
+		require.NotNil(t, result.Spec.ResourceReq)
+		assert.Equal(t, "mem>4000", result.Spec.ResourceReq.Select)
+	})
+}
+
 func TestLSFCombinedScript(t *testing.T) {
 	script := `#!/bin/bash
 #BSUB -J ml_training

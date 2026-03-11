@@ -7,6 +7,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 )
 
 func TestPBSDirectiveParsing(t *testing.T) {
@@ -136,6 +138,86 @@ func TestPBSDirectiveParsing(t *testing.T) {
 			tt.check(t, p)
 		})
 	}
+}
+
+func TestPBSChunksIntegration(t *testing.T) {
+	t.Run("heterogeneous select with plus produces two chunks", func(t *testing.T) {
+		script := `#!/bin/bash
+#PBS -N hetero-job
+#PBS -l select=6:ncpus=2:mem=4gb+3:ncpus=8:ngpus=2
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.Chunks)
+		require.Len(t, result.Spec.Chunks, 2)
+
+		// First chunk: 6:ncpus=2:mem=4gb
+		assert.Equal(t, 6, result.Spec.Chunks[0].Count)
+		assert.Equal(t, 2, result.Spec.Chunks[0].NCpus)
+		assert.Equal(t, "4gb", result.Spec.Chunks[0].Mem)
+
+		// Second chunk: 3:ncpus=8:ngpus=2
+		assert.Equal(t, 3, result.Spec.Chunks[1].Count)
+		assert.Equal(t, 8, result.Spec.Chunks[1].NCpus)
+		assert.Equal(t, 2, result.Spec.Chunks[1].NGpus)
+
+		// Backward compat: Resources still populated from first chunk's count
+		assert.Equal(t, 6, result.Spec.Resources.NodeCount)
+	})
+
+	t.Run("single chunk select produces one chunk", func(t *testing.T) {
+		script := `#!/bin/bash
+#PBS -l select=4:ncpus=8:mem=16gb:ngpus=2
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.Chunks)
+		require.Len(t, result.Spec.Chunks, 1)
+
+		assert.Equal(t, 4, result.Spec.Chunks[0].Count)
+		assert.Equal(t, 8, result.Spec.Chunks[0].NCpus)
+		assert.Equal(t, "16gb", result.Spec.Chunks[0].Mem)
+		assert.Equal(t, 2, result.Spec.Chunks[0].NGpus)
+	})
+}
+
+func TestPBSPlacementIntegration(t *testing.T) {
+	t.Run("scatter excl placement", func(t *testing.T) {
+		script := `#!/bin/bash
+#PBS -l select=4:ncpus=8
+#PBS -l place=scatter:excl
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.Placement)
+
+		assert.Equal(t, ir.PlacementScatter, result.Spec.Placement.Arrangement)
+		assert.Equal(t, "excl", result.Spec.Placement.Sharing)
+	})
+
+	t.Run("pack with group by", func(t *testing.T) {
+		script := `#!/bin/bash
+#PBS -l place=pack:group=switch
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotNil(t, result.Spec.Placement)
+
+		assert.Equal(t, ir.PlacementPack, result.Spec.Placement.Arrangement)
+		assert.Equal(t, "switch", result.Spec.Placement.GroupBy)
+	})
 }
 
 func TestPBSCombinedScript(t *testing.T) {
