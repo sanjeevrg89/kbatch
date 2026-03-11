@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 17 of 20 (Resource Constraint Parsing)
-Plan: Not started
-Status: Phase not yet planned
-Last activity: 2026-03-11 -- Completed Phase 16 (Source Location & Error Recovery)
+Plan: 1 of 5
+Status: In progress
+Last activity: 2026-03-11 -- Completed 17-01-PLAN.md (IR Type Definitions)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [########################################] 20%
+Progress: v2.0 [############----------------------------] 30%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [########################################] 20%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 6 (Phase 16)
+- Plans completed: 7 (Phase 16: 6, Phase 17: 1)
 - Timeline: 2026-03-10 to 2026-03-11
 
 ## Accumulated Context
@@ -47,6 +47,11 @@ v2.0-specific constraints:
 - New capabilities use new interfaces (Generator, CoverageReporter), not Parser modifications
 - Only new dependency: `alecthomas/participle/v2` for constraint grammars
 - Source tracking is opt-in (`WithSourceTracking()`) for zero overhead by default
+
+v2.0 Phase 17 decisions:
+- ConstraintOp uses string constants ("&", "|", "match_or") not iota for JSON readability
+- FlatFeatures() returns ([]string, bool) for backward-compat flat feature detection
+- Pointer fields for optional single structs, nil slices for optional lists on JobSpec
 
 v2.0 Phase 16 decisions:
 - Severity iota: Error=0, Warning=1, Info=2 (zero-value = most serious)
@@ -73,5 +78,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-11
-Stopped at: Completed Phase 16 -- all 6 plans executed, verified, CLI API drift fixed
+Stopped at: Completed 17-01-PLAN.md (IR Type Definitions)
 Resume file: None
