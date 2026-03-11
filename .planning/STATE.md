@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 16 of 20 (Source Location & Error Recovery)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-03-10 -- v2.0 roadmap created
+Plan: 1 of 6 in current phase
+Status: In progress
+Last activity: 2026-03-10 -- Completed 16-01-PLAN.md
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [________________________________________] 0%
+Progress: v2.0 [##______________________________________] 3%
 
 ## Performance Metrics
 
@@ -44,6 +44,12 @@ v2.0-specific constraints:
 - Only new dependency: `alecthomas/participle/v2` for constraint grammars
 - Source tracking is opt-in (`WithSourceTracking()`) for zero overhead by default
 
+v2.0 Phase 16 decisions:
+- Severity iota: Error=0, Warning=1, Info=2 (zero-value = most serious)
+- Single Diagnostics list with filter methods, not separate lists
+- RecordSuccess uses nil FieldOrigin map as opt-in gate
+- ParseOption (per-call) separate from Option (construction-time)
+
 ### Pending Todos
 
 - [ ] Manually create LICENSE file (Apache 2.0 full text)
@@ -57,5 +63,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-10
-Stopped at: v2.0 roadmap created, ready to plan Phase 16
+Stopped at: Completed 16-01-PLAN.md (foundation types)
 Resume file: None
