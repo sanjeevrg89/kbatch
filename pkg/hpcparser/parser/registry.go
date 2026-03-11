@@ -99,3 +99,66 @@ func (r *Registry) Parse(scheduler string, input io.Reader) (*ir.JobSpec, error)
 	}
 	return p.Parse(input)
 }
+
+// ParseDetailedWithDetection auto-detects the scheduler type and returns a rich ParseResult.
+// If the best-matching parser implements DetailedParser, ParseDetailed is called.
+// Otherwise, falls back to Parse() and wraps the result in a minimal ParseResult.
+func (r *Registry) ParseDetailedWithDetection(input string, opts ...ParseOption) (*ir.ParseResult, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+
+	var bestParser Parser
+	var bestConfidence float64
+	var bestReasons []string
+
+	for _, p := range r.parsers {
+		reader := strings.NewReader(input)
+		_, confidence, reasons, err := p.Detect(reader)
+		if err != nil {
+			continue
+		}
+		if confidence > bestConfidence {
+			bestConfidence = confidence
+			bestParser = p
+			bestReasons = reasons
+		}
+	}
+
+	const detectionThreshold = 0.3
+	if bestParser == nil || bestConfidence < detectionThreshold {
+		return nil, &NoParserError{Scheduler: fmt.Sprintf("auto-detect (best confidence: %.2f, reasons: %v)", bestConfidence, bestReasons)}
+	}
+
+	// Try DetailedParser first, fall back to basic Parse.
+	if dp, ok := bestParser.(DetailedParser); ok {
+		reader := strings.NewReader(input)
+		return dp.ParseDetailed(reader, opts...)
+	}
+
+	reader := strings.NewReader(input)
+	spec, err := bestParser.Parse(reader)
+	if err != nil {
+		return nil, err
+	}
+	return &ir.ParseResult{Spec: spec}, nil
+}
+
+// ParseDetailed looks up the parser for the given scheduler name and returns a rich ParseResult.
+// If the parser implements DetailedParser, ParseDetailed is called.
+// Otherwise, falls back to Parse() and wraps the result in a minimal ParseResult.
+func (r *Registry) ParseDetailed(scheduler string, input io.Reader, opts ...ParseOption) (*ir.ParseResult, error) {
+	p, ok := r.Get(scheduler)
+	if !ok {
+		return nil, &NoParserError{Scheduler: scheduler}
+	}
+
+	if dp, ok := p.(DetailedParser); ok {
+		return dp.ParseDetailed(input, opts...)
+	}
+
+	spec, err := p.Parse(input)
+	if err != nil {
+		return nil, err
+	}
+	return &ir.ParseResult{Spec: spec}, nil
+}

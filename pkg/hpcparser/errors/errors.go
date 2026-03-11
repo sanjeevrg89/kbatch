@@ -20,6 +20,10 @@ const (
 	// Errors cause Parse to return an error.
 	KindError
 
+	// KindInfo indicates an informational note about parsing decisions.
+	// Used for reporting defaults applied, implicit conversions, or suggestions.
+	KindInfo
+
 	// KindValidationError indicates a semantic validation issue.
 	// Used by Validate methods to report constraint violations without
 	// preventing parsing from completing.
@@ -33,6 +37,8 @@ func (k Kind) String() string {
 		return "warning"
 	case KindError:
 		return "error"
+	case KindInfo:
+		return "info"
 	case KindValidationError:
 		return "validation"
 	default:
@@ -50,6 +56,14 @@ type ParseError struct {
 	// Zero means the issue is not tied to a specific line.
 	Line int
 
+	// Column is the 1-based column number where the issue starts.
+	// Zero means column information is not available.
+	Column int
+
+	// EndColumn is the 1-based column number where the issue ends.
+	// Zero means column information is not available.
+	EndColumn int
+
 	// Field is the directive or field name involved.
 	Field string
 
@@ -61,6 +75,9 @@ type ParseError struct {
 
 	// Err is the underlying error, if any.
 	Err error
+
+	// Suggestion provides a recommended fix for the issue.
+	Suggestion string
 }
 
 // Error implements the error interface.
@@ -68,7 +85,11 @@ func (e ParseError) Error() string {
 	parts := []string{}
 	parts = append(parts, e.Kind.String())
 	if e.Line > 0 {
-		parts = append(parts, fmt.Sprintf("line %d", e.Line))
+		if e.Column > 0 {
+			parts = append(parts, fmt.Sprintf("line %d:%d", e.Line, e.Column))
+		} else {
+			parts = append(parts, fmt.Sprintf("line %d", e.Line))
+		}
 	}
 	if e.Field != "" {
 		parts = append(parts, fmt.Sprintf("field %q", e.Field))
@@ -76,6 +97,9 @@ func (e ParseError) Error() string {
 	parts = append(parts, e.Message)
 	if e.Err != nil {
 		parts = append(parts, e.Err.Error())
+	}
+	if e.Suggestion != "" {
+		parts = append(parts, fmt.Sprintf("suggestion: %s", e.Suggestion))
 	}
 	return strings.Join(parts, ": ")
 }
@@ -143,6 +167,17 @@ func (el ErrorList) OnlyWarnings() []ParseError {
 		}
 	}
 	return warnings
+}
+
+// OnlyInfo returns only the info entries from the list.
+func (el ErrorList) OnlyInfo() []ParseError {
+	var infos []ParseError
+	for _, e := range el {
+		if e.Kind == KindInfo {
+			infos = append(infos, e)
+		}
+	}
+	return infos
 }
 
 // OnlyErrors returns only the error entries from the list.

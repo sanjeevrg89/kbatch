@@ -70,3 +70,32 @@ func WithStrictMode(enabled bool) Option {
 		cfg.Strict = enabled
 	}
 }
+
+// ParseOptions holds per-call options for DetailedParser.ParseDetailed.
+// These are separate from ParserConfig (construction-time) options.
+type ParseOptions struct {
+	// SourceTracking enables population of FieldOrigin in ParseResult.
+	// When false (default), source tracking is skipped for zero overhead.
+	SourceTracking bool
+}
+
+// ParseOption is a functional option for configuring a ParseDetailed call.
+type ParseOption func(*ParseOptions)
+
+// WithSourceTracking enables source location tracking for a ParseDetailed call.
+// When enabled, ParseResult.FieldOrigin will map field paths to their source locations.
+// This is opt-in to avoid overhead when source tracking is not needed.
+func WithSourceTracking() ParseOption {
+	return func(o *ParseOptions) {
+		o.SourceTracking = true
+	}
+}
+
+// ApplyParseOptions applies the given ParseOption functions and returns the resulting ParseOptions.
+func ApplyParseOptions(opts ...ParseOption) *ParseOptions {
+	o := &ParseOptions{}
+	for _, opt := range opts {
+		opt(o)
+	}
+	return o
+}
