@@ -12,6 +12,14 @@ import (
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/slurm"
 )
 
+// NewDefaultRegistry creates a new Registry with all built-in parsers registered.
+// This is a convenience function combining NewRegistry() and RegisterAll().
+func NewDefaultRegistry() *parser.Registry {
+	r := parser.NewRegistry()
+	RegisterAll(r)
+	return r
+}
+
 // RegisterAll registers all built-in HPC scheduler parsers with the given registry.
 // After calling RegisterAll, the registry can parse and auto-detect job scripts
 // for Slurm, PBS, LSF, GridEngine, HTCondor, and LoadLeveler schedulers.

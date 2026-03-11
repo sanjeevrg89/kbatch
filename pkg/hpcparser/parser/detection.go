@@ -4,15 +4,62 @@ import (
 	"strings"
 )
 
+// DetectionInfo holds the results of a scheduler detection.
+type DetectionInfo struct {
+	// Scheduler is the detected scheduler name (e.g., "slurm", "pbs", "unknown").
+	Scheduler string
+	// Confidence is the detection confidence score (0.0 to 1.0).
+	Confidence float64
+	// Error is any error that occurred during detection.
+	Error error
+}
+
 // DetectScheduler analyzes job script content and returns the most likely
 // scheduler type based on directive patterns. It checks for common directive
 // prefixes like #SBATCH (Slurm), #PBS (PBS), #BSUB (LSF), #$ (GridEngine),
 // and key=value pairs (HTCondor).
 //
-// Returns the scheduler name as a lowercase string (e.g., "slurm", "pbs")
-// and a confidence score between 0.0 and 1.0. Returns empty string and 0.0
-// if no scheduler could be detected.
-func DetectScheduler(content string) (string, float64) {
+// When a registry is provided, it uses the registry's parsers for detection.
+// Otherwise, it uses built-in heuristic pattern matching.
+//
+// Returns a DetectionInfo with scheduler name, confidence, and any error.
+func DetectScheduler(content string, registries ...*Registry) DetectionInfo {
+	if len(registries) > 0 && registries[0] != nil {
+		return detectWithRegistry(content, registries[0])
+	}
+	sched, conf := detectSchedulerBuiltin(content)
+	return DetectionInfo{Scheduler: sched, Confidence: conf}
+}
+
+// detectWithRegistry uses registered parsers for detection.
+func detectWithRegistry(content string, registry *Registry) DetectionInfo {
+	registry.mu.RLock()
+	defer registry.mu.RUnlock()
+
+	bestScheduler := "unknown"
+	bestConfidence := 0.0
+
+	for name, p := range registry.parsers {
+		reader := strings.NewReader(content)
+		_, confidence, _, err := p.Detect(reader)
+		if err != nil {
+			continue
+		}
+		if confidence > bestConfidence {
+			bestConfidence = confidence
+			bestScheduler = name
+		}
+	}
+
+	if bestConfidence == 0 {
+		bestScheduler = "unknown"
+	}
+
+	return DetectionInfo{Scheduler: bestScheduler, Confidence: bestConfidence}
+}
+
+// detectSchedulerBuiltin analyzes job script content using built-in heuristics.
+func detectSchedulerBuiltin(content string) (string, float64) {
 	lines := strings.Split(content, "\n")
 
 	scores := map[string]int{
