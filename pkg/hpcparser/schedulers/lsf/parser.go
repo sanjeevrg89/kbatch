@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/constraint"
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
@@ -140,6 +141,8 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 	byteOffset := 0
 	var scriptLines []string
 	pastDirectives := false
+	var rValues []string       // Accumulate raw -R values
+	var rLocs []ir.SourceLoc   // Source locations for -R values
 
 	for scanner.Scan() {
 		lineNum++
@@ -155,6 +158,23 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 
 		if matches := bsubRegex.FindStringSubmatch(line); matches != nil {
 			argsStart := strings.Index(line, matches[1])
+			// Intercept -R directives to accumulate for post-loop merge
+			argsTrimmed := strings.TrimSpace(matches[1])
+			if strings.HasPrefix(argsTrimmed, "-R ") || strings.HasPrefix(argsTrimmed, "-R\t") {
+				rVal := strings.TrimSpace(argsTrimmed[2:])
+				// Strip surrounding quotes (common in LSF -R directives)
+				rVal = strings.Trim(rVal, "\"'")
+				rValues = append(rValues, rVal)
+				column := argsStart + 1
+				endColumn := argsStart + len(argsTrimmed) + 1
+				rLocs = append(rLocs, ir.SourceLoc{
+					Line:       lineNum,
+					Column:     column,
+					EndLine:    lineNum,
+					EndColumn:  endColumn,
+					ByteOffset: lineByteOffset + argsStart,
+				})
+			}
 			p.parseDirectiveDetailed(result, matches[1], line, lineNum, argsStart, lineByteOffset)
 			continue
 		}
@@ -201,6 +221,29 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 	}
 
 	spec.ScriptBody = strings.TrimSpace(strings.Join(scriptLines, "\n"))
+
+	// Parse and merge accumulated -R resource requirements
+	if len(rValues) > 0 {
+		var parsedReqs []*ir.ResourceRequirement
+		for i, rv := range rValues {
+			loc := rLocs[i]
+			if req, err := constraint.ParseLSFResourceReq(rv); err == nil {
+				parsedReqs = append(parsedReqs, req)
+			} else {
+				result.AddDiagnostic(ir.ParseDiagnostic{
+					Severity: ir.SeverityWarning,
+					Location: loc,
+					Field:    "ResourceReq",
+					RawValue: rv,
+					Message:  fmt.Sprintf("resource requirement parse failed: %v", err),
+				})
+			}
+		}
+		if len(parsedReqs) > 0 {
+			spec.ResourceReq = constraint.MergeLSFResourceReqs(parsedReqs)
+			result.RecordSuccess("ResourceReq", rLocs[0])
+		}
+	}
 
 	if !p.strict {
 		p.setDefaultsDetailed(result)

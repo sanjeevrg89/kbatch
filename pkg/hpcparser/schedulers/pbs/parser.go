@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/constraint"
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
@@ -375,7 +376,7 @@ func (p *pbsParser) parseResourceListDetailed(result *ir.ParseResult, resources,
 				}
 			}
 		case "select":
-			// select=N:ncpus=M:mem=X
+			// select=N:ncpus=M:mem=X or heterogeneous select=6:ncpus=2+3:ncpus=8
 			selectParts := strings.Split(value, ":")
 			if n, err := strconv.Atoi(selectParts[0]); err == nil {
 				spec.Resources.NodeCount = n
@@ -409,6 +410,36 @@ func (p *pbsParser) parseResourceListDetailed(result *ir.ParseResult, resources,
 						}
 					}
 				}
+			}
+			// Parse structured chunks via constraint parser
+			if chunks, err := constraint.ParsePBSChunks(value); err == nil {
+				spec.Chunks = chunks
+				result.RecordSuccess("Chunks", loc)
+			} else {
+				// Partial results may still be returned
+				if len(chunks) > 0 {
+					spec.Chunks = chunks
+				}
+				result.AddDiagnostic(ir.ParseDiagnostic{
+					Severity: ir.SeverityWarning,
+					Location: loc,
+					Field:    "Chunks",
+					RawValue: value,
+					Message:  fmt.Sprintf("chunk parse had issues: %v", err),
+				})
+			}
+		case "place":
+			if placement, err := constraint.ParsePBSPlacement(value); err == nil {
+				spec.Placement = placement
+				result.RecordSuccess("Placement", loc)
+			} else {
+				result.AddDiagnostic(ir.ParseDiagnostic{
+					Severity: ir.SeverityWarning,
+					Location: loc,
+					Field:    "Placement",
+					RawValue: value,
+					Message:  fmt.Sprintf("placement parse failed: %v", err),
+				})
 			}
 		case "mem":
 			spec.Resources.Memory = value
