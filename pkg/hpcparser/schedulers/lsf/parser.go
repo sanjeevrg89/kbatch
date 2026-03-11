@@ -2,6 +2,7 @@ package lsf
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"log/slog"
 	"regexp"
@@ -11,9 +12,11 @@ import (
 
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 )
 
-// lsfParser implements the parser.Parser interface for LSF job scripts.
+// lsfParser implements the parser.Parser and parser.DetailedParser interfaces
+// for LSF job scripts.
 type lsfParser struct {
 	strict bool
 	logger *slog.Logger
@@ -56,9 +59,64 @@ func (p *lsfParser) Name() string {
 // bsubRegex matches #BSUB directive lines.
 var bsubRegex = regexp.MustCompile(`^\s*#BSUB\s+(.+)$`)
 
+// otherSchedulerPrefixes maps comment prefixes from other schedulers
+// to their scheduler names, for cross-scheduler detection diagnostics.
+var otherSchedulerPrefixes = map[string]string{
+	"#SBATCH": "Slurm",
+	"#PBS":    "PBS",
+	"#$":      "Grid Engine",
+	"#@":      "LoadLeveler",
+}
+
+// isNonDirectiveComment returns true if the line is a shell comment but NOT a #BSUB directive.
+func isNonDirectiveComment(s string) bool {
+	trimmed := strings.TrimSpace(s)
+	return strings.HasPrefix(trimmed, "#") && !strings.HasPrefix(trimmed, "#BSUB")
+}
+
 // Parse reads an LSF job script and returns a unified JobSpec.
+// This method delegates to ParseDetailed internally and converts the result
+// back to the original (spec, error) contract for backward compatibility.
 func (p *lsfParser) Parse(r io.Reader) (*ir.JobSpec, error) {
-	var errors hpcerrors.ErrorList
+	result, err := p.ParseDetailed(r)
+	if err != nil {
+		return nil, err
+	}
+
+	// Convert diagnostics to ErrorList for backward compatibility.
+	var errList hpcerrors.ErrorList
+	for _, d := range result.Diagnostics {
+		kind := hpcerrors.KindInfo
+		switch d.Severity {
+		case ir.SeverityError:
+			kind = hpcerrors.KindError
+		case ir.SeverityWarning:
+			kind = hpcerrors.KindWarning
+		case ir.SeverityInfo:
+			kind = hpcerrors.KindInfo
+		}
+		errList.Add(hpcerrors.ParseError{
+			Kind:    kind,
+			Line:    d.Location.Line,
+			Column:  d.Location.Column,
+			Field:   d.Field,
+			Message: d.Message,
+			Raw:     d.RawValue,
+		})
+	}
+
+	if errList.HasErrors() {
+		return result.Spec, errList
+	}
+
+	return result.Spec, nil
+}
+
+// ParseDetailed reads an LSF job script and returns a rich ParseResult with
+// partial results, diagnostics, coverage, and optional source tracking.
+func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.ParseResult, error) {
+	popts := parser.ApplyParseOptions(opts...)
+
 	spec := &ir.JobSpec{
 		SourceScheduler: "lsf",
 		Environment:     make(map[string]string),
@@ -66,8 +124,20 @@ func (p *lsfParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		Directives:      []ir.Directive{},
 	}
 
+	result := &ir.ParseResult{
+		Spec:     spec,
+		Coverage: &ir.ParseCoverage{Fields: make(map[string]ir.FieldStatus)},
+	}
+
+	if popts.SourceTracking {
+		result.FieldOrigin = make(ir.FieldOrigin)
+	}
+
+	p.logger.Debug("starting parse detailed", "scheduler", "lsf", "strict", p.strict, "source_tracking", popts.SourceTracking)
+
 	scanner := bufio.NewScanner(r)
 	lineNum := 0
+	byteOffset := 0
 	var scriptLines []string
 	pastDirectives := false
 
@@ -76,19 +146,47 @@ func (p *lsfParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 		line := scanner.Text()
 		trimmed := strings.TrimSpace(line)
 
+		lineByteOffset := byteOffset
+		byteOffset += len(line) + 1
+
 		if lineNum == 1 && strings.HasPrefix(trimmed, "#!") {
 			continue
 		}
 
 		if matches := bsubRegex.FindStringSubmatch(line); matches != nil {
-			p.parseDirective(spec, matches[1], line, lineNum, &errors)
+			argsStart := strings.Index(line, matches[1])
+			p.parseDirectiveDetailed(result, matches[1], line, lineNum, argsStart, lineByteOffset)
 			continue
+		}
+
+		// Cross-scheduler detection
+		if strings.HasPrefix(trimmed, "#") {
+			for prefix, scheduler := range otherSchedulerPrefixes {
+				if strings.HasPrefix(trimmed, prefix) {
+					loc := ir.SourceLoc{
+						Line:       lineNum,
+						Column:     strings.Index(line, prefix) + 1,
+						EndLine:    lineNum,
+						EndColumn:  strings.Index(line, prefix) + len(trimmed) + 1,
+						ByteOffset: lineByteOffset,
+					}
+					result.AddDiagnostic(ir.ParseDiagnostic{
+						Severity:   ir.SeverityInfo,
+						Location:   loc,
+						Message:    fmt.Sprintf("this looks like a %s directive -- did you mean #BSUB?", scheduler),
+						RawValue:   trimmed,
+						Suggestion: "Convert this directive to #BSUB format for LSF",
+					})
+					break
+				}
+			}
 		}
 
 		if trimmed != "" && !strings.HasPrefix(trimmed, "#") {
 			pastDirectives = true
 		}
-		if pastDirectives {
+		if pastDirectives || (trimmed != "" && !isNonDirectiveComment(trimmed)) {
+			pastDirectives = true
 			scriptLines = append(scriptLines, line)
 		}
 	}
@@ -105,18 +203,22 @@ func (p *lsfParser) Parse(r io.Reader) (*ir.JobSpec, error) {
 	spec.ScriptBody = strings.TrimSpace(strings.Join(scriptLines, "\n"))
 
 	if !p.strict {
-		p.setDefaults(spec)
+		p.setDefaultsDetailed(result)
 	}
 
-	if errors.HasErrors() {
-		return spec, errors
-	}
+	p.logger.Debug("parse detailed complete",
+		"directives", len(spec.Directives),
+		"errors", len(result.Errors()),
+		"warnings", len(result.Warnings()),
+		"info", len(result.Info()),
+	)
 
-	return spec, nil
+	return result, nil
 }
 
-// parseDirective parses a single #BSUB directive argument string.
-func (p *lsfParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum int, errors *hpcerrors.ErrorList) {
+// parseDirectiveDetailed parses a single #BSUB directive with error recovery.
+func (p *lsfParser) parseDirectiveDetailed(result *ir.ParseResult, args, raw string, lineNum, argsStart int, lineByteOffset int) {
+	spec := result.Spec
 	args = strings.TrimSpace(args)
 	parts := strings.Fields(args)
 	if len(parts) == 0 {
@@ -129,114 +231,219 @@ func (p *lsfParser) parseDirective(spec *ir.JobSpec, args, raw string, lineNum i
 		value = strings.Join(parts[1:], " ")
 	}
 
+	column := argsStart + 1
+	endColumn := argsStart + len(args) + 1
+	loc := ir.SourceLoc{
+		Line:       lineNum,
+		Column:     column,
+		EndLine:    lineNum,
+		EndColumn:  endColumn,
+		ByteOffset: lineByteOffset + argsStart,
+	}
+
 	matched := false
 	for _, mapping := range lsfDirectives {
 		if mapping.BSUBFlag == flag {
 			matched = true
-			p.applyMapping(spec, mapping, value, raw, lineNum)
+			p.applyMappingDetailed(result, mapping, value, loc)
 			break
 		}
 	}
 
-	if !matched && p.strict {
-		errors.Add(hpcerrors.ParseError{
-			Kind:    hpcerrors.KindError,
-			Line:    lineNum,
-			Field:   flag,
-			Message: "unknown or unsupported BSUB directive",
-			Raw:     raw,
-		})
+	if !matched {
+		if p.strict {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityError,
+				Location: loc,
+				Field:    flag,
+				RawValue: raw,
+				Message:  "unknown or unsupported BSUB directive",
+			})
+		} else {
+			spec.Extensions[flag] = value
+		}
 	}
 
 	spec.Directives = append(spec.Directives, ir.Directive{
-		Line:     lineNum,
-		Key:      flag,
-		Value:    value,
-		Raw:      raw,
-		Explicit: true,
+		Line:      lineNum,
+		Column:    column,
+		EndColumn: endColumn,
+		Key:       flag,
+		Value:     value,
+		Raw:       raw,
+		Explicit:  true,
 	})
 }
 
-// applyMapping applies a directive mapping to the JobSpec fields.
-func (p *lsfParser) applyMapping(spec *ir.JobSpec, mapping DirectiveMapping, value, raw string, lineNum int) {
+// applyMappingDetailed applies a directive mapping to the JobSpec fields,
+// recording success or error in the ParseResult for each field.
+func (p *lsfParser) applyMappingDetailed(result *ir.ParseResult, mapping DirectiveMapping, value string, loc ir.SourceLoc) {
+	spec := result.Spec
+
 	switch mapping.JobSpecField {
 	case "JobName":
 		spec.JobName = value
+		result.RecordSuccess("JobName", loc)
 	case "Queue":
 		spec.Queue = value
+		result.RecordSuccess("Queue", loc)
 	case "Account":
 		spec.Account = value
+		result.RecordSuccess("Account", loc)
 	case "Resources.CpuCount":
 		if v, err := strconv.Atoi(value); err == nil {
 			spec.Resources.CpuCount = v
+			result.RecordSuccess("Resources.CpuCount", loc)
+		} else {
+			result.RecordError(loc, "Resources.CpuCount", value,
+				fmt.Sprintf("invalid integer for CPU count: %q", value))
 		}
 	case "Resources.Memory":
-		spec.Resources.Memory = value
+		// LSF -M specifies memory in MB by default; append "M" if purely numeric
+		mem := value
+		if _, err := strconv.Atoi(value); err == nil {
+			mem = value + "M"
+		}
+		spec.Resources.Memory = mem
+		result.RecordSuccess("Resources.Memory", loc)
 	case "Resources.Walltime":
-		spec.Resources.Walltime = parseTimeLimit(value)
+		dur, ok := parseTimeLimitDetailed(value)
+		spec.Resources.Walltime = dur
+		if !ok {
+			result.RecordError(loc, "Resources.Walltime", value,
+				fmt.Sprintf("invalid time format: %q", value))
+		} else {
+			result.RecordSuccess("Resources.Walltime", loc)
+		}
 	case "Resources.GpuCount":
-		spec.Resources.GpuCount = parseGPU(value)
+		count, gpuErr := parseGPUDetailed(value)
+		spec.Resources.GpuCount = count
+		if gpuErr != "" {
+			result.RecordError(loc, "Resources.GpuCount", value, gpuErr)
+		} else {
+			result.RecordSuccess("Resources.GpuCount", loc)
+		}
 	case "Constraints":
 		spec.Constraints = value
+		result.RecordSuccess("Constraints", loc)
 	case "OutputFile":
-		spec.OutputFile = value
+		spec.OutputFile = translateLSFVars(value)
+		result.RecordSuccess("OutputFile", loc)
 	case "ErrorFile":
-		spec.ErrorFile = value
+		spec.ErrorFile = translateLSFVars(value)
+		result.RecordSuccess("ErrorFile", loc)
 	case "MailUser":
 		spec.MailUser = value
+		result.RecordSuccess("MailUser", loc)
 	case "MailType":
 		if spec.MailType != "" {
 			spec.MailType += ","
 		}
 		spec.MailType += value
+		result.RecordSuccess("MailType", loc)
 	case "Dependencies":
 		spec.Dependencies = append(spec.Dependencies, value)
+		result.RecordSuccess("Dependencies", loc)
+	case "WorkingDirectory":
+		spec.WorkingDirectory = value
+		result.RecordSuccess("WorkingDirectory", loc)
+	case "Extensions.Exclusive":
+		spec.Extensions["exclusive"] = true
+		result.RecordSuccess("Extensions.Exclusive", loc)
 	}
 }
 
-// parseTimeLimit converts LSF time formats to time.Duration.
-// LSF uses HH:MM or minutes.
-func parseTimeLimit(s string) time.Duration {
+// parseTimeLimitDetailed converts LSF time formats to time.Duration.
+// Returns the duration and whether parsing succeeded.
+func parseTimeLimitDetailed(s string) (time.Duration, bool) {
 	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, false
+	}
 	parts := strings.Split(s, ":")
 	switch len(parts) {
 	case 1:
-		m, _ := strconv.Atoi(parts[0])
-		return time.Duration(m) * time.Minute
+		m, err := strconv.Atoi(parts[0])
+		if err != nil {
+			return 0, false
+		}
+		return time.Duration(m) * time.Minute, true
 	case 2:
-		h, _ := strconv.Atoi(parts[0])
-		m, _ := strconv.Atoi(parts[1])
-		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute
+		h, err1 := strconv.Atoi(parts[0])
+		m, err2 := strconv.Atoi(parts[1])
+		if err1 != nil || err2 != nil {
+			return 0, false
+		}
+		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute, true
 	case 3:
-		h, _ := strconv.Atoi(parts[0])
-		m, _ := strconv.Atoi(parts[1])
-		sec, _ := strconv.Atoi(parts[2])
-		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second
+		h, err1 := strconv.Atoi(parts[0])
+		m, err2 := strconv.Atoi(parts[1])
+		sec, err3 := strconv.Atoi(parts[2])
+		if err1 != nil || err2 != nil || err3 != nil {
+			return 0, false
+		}
+		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	}
-	return 0
+	return 0, false
 }
 
-// parseGPU parses LSF GPU specification.
-func parseGPU(value string) int {
-	// Try parsing as num:N or just N
+// translateLSFVars converts LSF-specific variable placeholders to shell variables.
+// %J -> ${LSF_JOBID}, %I -> ${LSF_JOBINDEX}
+func translateLSFVars(s string) string {
+	s = strings.ReplaceAll(s, "%J", "${LSF_JOBID}")
+	s = strings.ReplaceAll(s, "%I", "${LSF_JOBINDEX}")
+	return s
+}
+
+// parseTimeLimit converts LSF time formats to time.Duration.
+// Kept for backward compatibility.
+func parseTimeLimit(s string) time.Duration {
+	dur, _ := parseTimeLimitDetailed(s)
+	return dur
+}
+
+// parseGPUDetailed parses LSF GPU specification.
+// Returns GPU count and error message (empty if no error).
+// LSF GPU values may be quoted: "num=4:mode=shared" or just a number.
+func parseGPUDetailed(value string) (int, string) {
 	value = strings.TrimSpace(value)
+	// Remove surrounding quotes if present
+	value = strings.Trim(value, "\"'")
 	if strings.Contains(value, "num=") {
 		parts := strings.Split(value, ":")
 		for _, p := range parts {
 			if strings.HasPrefix(p, "num=") {
 				if n, err := strconv.Atoi(strings.TrimPrefix(p, "num=")); err == nil {
-					return n
+					return n, ""
 				}
+				return 1, fmt.Sprintf("invalid GPU num value in: %q", value)
 			}
 		}
 	}
 	if n, err := strconv.Atoi(value); err == nil {
-		return n
+		return n, ""
 	}
-	return 1
+	return 1, ""
+}
+
+// parseGPU parses LSF GPU specification.
+// Kept for backward compatibility.
+func parseGPU(value string) int {
+	count, _ := parseGPUDetailed(value)
+	return count
+}
+
+// setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
+func (p *lsfParser) setDefaultsDetailed(result *ir.ParseResult) {
+	spec := result.Spec
+	if spec.Resources.CpuCount == 0 {
+		spec.Resources.CpuCount = 1
+		result.RecordDefault("Resources.CpuCount")
+	}
 }
 
 // setDefaults sets permissive defaults for missing values.
+// Kept for backward compatibility.
 func (p *lsfParser) setDefaults(spec *ir.JobSpec) {
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
