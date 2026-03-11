@@ -33,6 +33,8 @@ class Directive(BaseModel):
     """
 
     line: int = Field(ge=0, description="Line number in source file (0 for defaults, 1-based for explicit)")
+    column: int = Field(default=0, ge=0, description="Column offset within the line (0 if unknown)")
+    end_column: int = Field(default=0, ge=0, description="End column offset within the line (0 if unknown)")
     key: str = Field(description="Directive name (e.g., 'nodes', 'time')")
     value: str = Field(description="Parsed value from directive")
     raw: str = Field(description="Original text from source")
@@ -264,3 +266,126 @@ class ValidationResult(BaseModel):
         default_factory=list,
         description="Validation errors if any",
     )
+
+
+class SourceLoc(BaseModel):
+    """Source location within a script file.
+
+    Matches Go: ir.SourceLoc in source_loc.go
+
+    Attributes:
+        line: Line number (1-based, 0 if unknown)
+        column: Column offset (0-based, 0 if unknown)
+        end_line: End line number (0 if unknown)
+        end_column: End column offset (0 if unknown)
+        byte_offset: Byte offset from start of file (0 if unknown)
+    """
+
+    line: int = Field(default=0, ge=0, description="Line number (1-based, 0 if unknown)")
+    column: int = Field(default=0, ge=0, description="Column offset (0-based)")
+    end_line: int = Field(default=0, ge=0, description="End line number")
+    end_column: int = Field(default=0, ge=0, description="End column offset")
+    byte_offset: int = Field(default=0, ge=0, description="Byte offset from start of file")
+
+    model_config = {"extra": "ignore"}
+
+
+class ParseDiagnostic(BaseModel):
+    """A single diagnostic message from parsing.
+
+    Matches Go: ir.ParseDiagnostic in diagnostics.go
+    Severity levels: 0=error, 1=warning, 2=info (zero-value = most serious).
+
+    Attributes:
+        severity: Severity level (0=error, 1=warning, 2=info)
+        location: Source location of the diagnostic
+        field: Field name related to the diagnostic
+        raw_value: The raw value that caused the diagnostic
+        message: Human-readable diagnostic message
+        suggestion: Suggested fix (if available)
+    """
+
+    severity: int = Field(default=0, ge=0, le=2, description="Severity (0=error, 1=warning, 2=info)")
+    location: SourceLoc = Field(default_factory=SourceLoc, description="Source location")
+    field: str = Field(default="", description="Related field name")
+    raw_value: str = Field(default="", description="Raw value that caused the diagnostic")
+    message: str = Field(default="", description="Human-readable message")
+    suggestion: str = Field(default="", description="Suggested fix")
+
+    model_config = {"extra": "ignore"}
+
+    @property
+    def is_error(self) -> bool:
+        """True if this diagnostic is an error (severity 0)."""
+        return self.severity == 0
+
+    @property
+    def is_warning(self) -> bool:
+        """True if this diagnostic is a warning (severity 1)."""
+        return self.severity == 1
+
+    @property
+    def is_info(self) -> bool:
+        """True if this diagnostic is informational (severity 2)."""
+        return self.severity == 2
+
+    @property
+    def severity_name(self) -> str:
+        """Human-readable severity name."""
+        return {0: "error", 1: "warning", 2: "info"}.get(self.severity, "unknown")
+
+
+class ParseCoverage(BaseModel):
+    """Field coverage report from parsing.
+
+    Matches Go: ir.ParseCoverage in coverage.go
+    Field status values: 0=success, 1=default, 2=failed
+
+    Attributes:
+        fields: Map of field name to coverage status (0=success, 1=default, 2=failed)
+    """
+
+    fields: Dict[str, int] = Field(default_factory=dict, description="Field coverage status map")
+
+    model_config = {"extra": "ignore"}
+
+
+class ParseResult(BaseModel):
+    """Detailed parse result with diagnostics and coverage.
+
+    Matches Go: ir.ParseResult in parse_result.go
+    Returned by parse_detailed() for full diagnostic information.
+
+    Attributes:
+        spec: Parsed job specification (None if parsing failed completely)
+        diagnostics: List of diagnostic messages (errors, warnings, info)
+        coverage: Field coverage report (None if not tracked)
+        field_origin: Map of field names to their source locations (None if not tracked)
+    """
+
+    spec: Optional[JobSpec] = Field(default=None, description="Parsed job specification")
+    diagnostics: List[ParseDiagnostic] = Field(default_factory=list, description="Diagnostic messages")
+    coverage: Optional[ParseCoverage] = Field(default=None, description="Field coverage report")
+    field_origin: Optional[Dict[str, SourceLoc]] = Field(default=None, description="Field source locations")
+
+    model_config = {"extra": "ignore"}
+
+    @property
+    def errors(self) -> List[ParseDiagnostic]:
+        """All error-level diagnostics."""
+        return [d for d in self.diagnostics if d.is_error]
+
+    @property
+    def warnings(self) -> List[ParseDiagnostic]:
+        """All warning-level diagnostics."""
+        return [d for d in self.diagnostics if d.is_warning]
+
+    @property
+    def info(self) -> List[ParseDiagnostic]:
+        """All info-level diagnostics."""
+        return [d for d in self.diagnostics if d.is_info]
+
+    @property
+    def has_errors(self) -> bool:
+        """True if any error-level diagnostics exist."""
+        return any(d.is_error for d in self.diagnostics)
