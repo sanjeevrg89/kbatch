@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 16 of 20 (Source Location & Error Recovery)
-Plan: 5 of 6 in current phase
-Status: In progress
-Last activity: 2026-03-10 -- Completed 16-04-PLAN.md and 16-05-PLAN.md
+Plan: 6 of 6 in current phase
+Status: Phase complete
+Last activity: 2026-03-10 -- Completed 16-06-PLAN.md (Python SDK ParseResult)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [######__________________________________] 12%
+Progress: v2.0 [########________________________________] 15%
 
 ## Performance Metrics
 
@@ -67,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-10
-Stopped at: Completed 16-04-PLAN.md (remaining parsers ParseDetailed) and 16-05-PLAN.md
+Stopped at: Completed 16-06-PLAN.md -- Phase 16 complete (all 6 plans done)
 Resume file: None
