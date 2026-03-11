@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 16 of 20 (Source Location & Error Recovery)
-Plan: 3 of 6 in current phase
+Plan: 5 of 6 in current phase
 Status: In progress
-Last activity: 2026-03-10 -- Completed 16-03-PLAN.md
+Last activity: 2026-03-11 -- Completed 16-05-PLAN.md
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [####____________________________________] 8%
+Progress: v2.0 [######__________________________________] 12%
 
 ## Performance Metrics
 
@@ -51,6 +51,8 @@ v2.0 Phase 16 decisions:
 - ParseOption (per-call) separate from Option (construction-time)
 - Levenshtein threshold: max distance 2 for short flags, 3 for flags >8 chars
 - Single-char flags excluded from suggestion matching (too many false positives)
+- CLI default format changed from json to rich (compiler-style diagnostics)
+- TTY detection via golang.org/x/term (Go 1.25 lacks os.File.IsTerminal)
 
 ### Pending Todos
 
@@ -64,6 +66,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-10
-Stopped at: Completed 16-03-PLAN.md (suggestion engine & formatters)
+Last session: 2026-03-11
+Stopped at: Completed 16-05-PLAN.md (CLI diagnostic integration)
 Resume file: None
