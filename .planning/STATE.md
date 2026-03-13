@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 18 of 20 (Environment Variable Resolution)
-Plan: 3 of 4
-Status: In progress
-Last activity: 2026-03-12 -- Completed 18-03-PLAN.md (Python SDK EnvVar Query API)
+Plan: 4 of 4
+Status: Phase complete
+Last activity: 2026-03-13 -- Completed 18-04-PLAN.md (Parser Integration and CLI)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [#################-----------------------] 43%
+Progress: v2.0 [###################--------------------] 46%
 
 ## Performance Metrics
 
@@ -33,8 +33,8 @@ Progress: v2.0 [#################-----------------------] 43%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 14 (Phase 16: 6, Phase 17: 5, Phase 18: 3)
-- Timeline: 2026-03-10 to 2026-03-12
+- Plans completed: 15 (Phase 16: 6, Phase 17: 5, Phase 18: 4)
+- Timeline: 2026-03-10 to 2026-03-13
 
 ## Accumulated Context
 
@@ -57,6 +57,8 @@ v2.0 Phase 18 decisions:
 - Python VARIABLE_TABLE mirrors Go GlobalTable exactly (34 entries); _CONDOR_MACHINE_AD last-wins in index
 - Grid Engine generic vars (JOB_ID, JOB_NAME, etc.) only matched when sourceScheduler=GridEngine
 - Single-quote masking replaces with spaces to preserve byte offsets for column accuracy
+- Scanner-based parsers use read-all-then-scan for envvar.Detect (full content needed)
+- Detection always-on (no opt-in flag) since lightweight regex scan
 
 v2.0 Phase 17 decisions:
 - ConstraintOp uses string constants ("&", "|", "match_or") not iota for JSON readability
@@ -96,6 +98,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12
-Stopped at: Completed 18-03-PLAN.md (Python SDK EnvVar Query API)
+Last session: 2026-03-13
+Stopped at: Completed 18-04-PLAN.md (Parser Integration and CLI) -- Phase 18 complete
 Resume file: None
