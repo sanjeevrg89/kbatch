@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 18 of 20 (Environment Variable Resolution)
-Plan: 1 of 4
+Plan: 2 of 4
 Status: In progress
-Last activity: 2026-03-12 -- Completed 18-01-PLAN.md (Cross-Reference Tables and Classification)
+Last activity: 2026-03-12 -- Completed 18-02-PLAN.md (Environment Variable Detection Scanner)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
@@ -33,7 +33,7 @@ Progress: v2.0 [#################-----------------------] 43%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 12 (Phase 16: 6, Phase 17: 5, Phase 18: 1)
+- Plans completed: 13 (Phase 16: 6, Phase 17: 5, Phase 18: 2)
 - Timeline: 2026-03-10 to 2026-03-12
 
 ## Accumulated Context
@@ -53,6 +53,8 @@ v2.0 Phase 18 decisions:
 - VarClass uses iota with String() method returning "derivable"/"runtime"
 - Filename pattern translation uses single-pass regex with longest-match-first
 - DetectedVar uses flat Line/Column ints rather than embedded SourceLoc
+- Grid Engine generic vars (JOB_ID, JOB_NAME, etc.) only matched when sourceScheduler=GridEngine
+- Single-quote masking replaces with spaces to preserve byte offsets for column accuracy
 
 v2.0 Phase 17 decisions:
 - ConstraintOp uses string constants ("&", "|", "match_or") not iota for JSON readability
@@ -93,5 +95,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-12
-Stopped at: Completed 18-01-PLAN.md (Cross-Reference Tables and Classification)
+Stopped at: Completed 18-02-PLAN.md (Environment Variable Detection Scanner)
 Resume file: None
