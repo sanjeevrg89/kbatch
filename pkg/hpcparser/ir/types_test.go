@@ -19,6 +19,7 @@ func TestJobSpecOmitemptyNewFields(t *testing.T) {
 		"chunks",
 		"placement",
 		"resource_req",
+		"detected_vars",
 	} {
 		if strings.Contains(s, field) {
 			t.Errorf("zero-value JobSpec JSON should not contain %q, got: %s", field, s)
