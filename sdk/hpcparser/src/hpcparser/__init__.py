@@ -58,6 +58,9 @@ from .errors import (
     SubprocessError,
 )
 
+# Environment variable cross-reference module
+from . import envvar
+
 # Sync functions
 from ._sync import parse, parse_detailed, detect, validate
 # Async functions
@@ -99,4 +102,6 @@ __all__ = [
     "BinaryNotFoundError",
     "TimeoutError",
     "SubprocessError",
+    # Environment variable module
+    "envvar",
 ]
