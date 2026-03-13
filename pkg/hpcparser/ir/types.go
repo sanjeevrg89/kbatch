@@ -75,6 +75,11 @@ type JobSpec struct {
 	// Environment holds environment variables to set for the job.
 	Environment map[string]string `json:"environment,omitempty" yaml:"environment,omitempty"`
 
+	// DetectedVars lists scheduler-specific environment variables found in
+	// the script body. Each entry includes the variable name, its source
+	// location, and its classification (derivable or runtime-only).
+	DetectedVars []DetectedVar `json:"detected_vars,omitempty" yaml:"detected_vars,omitempty"`
+
 	// Extensions holds scheduler-specific fields that do not map to
 	// standard JobSpec fields. Keys are scheduler-dependent.
 	Extensions map[string]interface{} `json:"extensions,omitempty" yaml:"extensions,omitempty"`
@@ -107,4 +112,28 @@ type Resources struct {
 
 	// TasksPerNode is the number of tasks to run per node (for MPI jobs).
 	TasksPerNode int `json:"tasks_per_node,omitempty" yaml:"tasks_per_node,omitempty"`
+}
+
+// DetectedVar represents a scheduler-specific environment variable
+// found during script body analysis.
+type DetectedVar struct {
+	// Name is the variable name as it appears in the script (e.g., "SLURM_JOB_ID").
+	Name string `json:"name,omitempty"`
+
+	// Scheduler identifies which scheduler this variable belongs to
+	// (e.g., "slurm", "pbs", "lsf").
+	Scheduler string `json:"scheduler,omitempty"`
+
+	// Canonical is the scheduler-neutral name for this variable's concept
+	// (e.g., "job_id"). Empty if the variable is not in the cross-reference table.
+	Canonical string `json:"canonical,omitempty"`
+
+	// Class is the variable classification: "derivable" or "runtime".
+	Class string `json:"class,omitempty"`
+
+	// Line is the 1-based line number where the variable was found.
+	Line int `json:"line,omitempty"`
+
+	// Column is the 1-based column number where the variable was found.
+	Column int `json:"column,omitempty"`
 }
