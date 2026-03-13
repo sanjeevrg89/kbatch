@@ -227,6 +227,30 @@ class ConstraintExpr(BaseModel):
         return (features, True)
 
 
+class DetectedVar(BaseModel):
+    """Detected scheduler-specific environment variable in script content.
+
+    Matches Go: ir.DetectedVar in types.go
+
+    Attributes:
+        name: Variable name (e.g., SLURM_JOB_ID)
+        scheduler: Source scheduler ID (e.g., "slurm", "pbs")
+        canonical: Canonical name (e.g., "job_id")
+        class_: Classification: "derivable" or "runtime"
+        line: Line number (1-based)
+        column: Column offset (1-based)
+    """
+
+    name: str = Field(default="", description="Variable name (e.g., SLURM_JOB_ID)")
+    scheduler: str = Field(default="", description="Source scheduler ID")
+    canonical: str = Field(default="", description="Canonical name (e.g., job_id)")
+    class_: str = Field(default="", alias="class", description="Classification: derivable or runtime")
+    line: int = Field(default=0, ge=0, description="Line number (1-based)")
+    column: int = Field(default=0, ge=0, description="Column offset (1-based)")
+
+    model_config = {"extra": "ignore", "populate_by_name": True}
+
+
 class JobSpec(BaseModel):
     """Scheduler-agnostic job specification.
 
@@ -328,6 +352,12 @@ class JobSpec(BaseModel):
     environment: Dict[str, str] = Field(
         default_factory=dict,
         description="Environment variables to set",
+    )
+
+    # Detected environment variables
+    detected_vars: Optional[List[DetectedVar]] = Field(
+        default=None,
+        description="Detected scheduler-specific env vars in script",
     )
 
     # Extensions and directives
