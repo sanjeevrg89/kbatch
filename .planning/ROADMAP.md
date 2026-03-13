@@ -50,6 +50,12 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 17-04-PLAN.md -- Scheduler integration (wire parsers into Slurm, PBS, LSF parsers)
   - [x] 17-05-PLAN.md -- Python SDK Pydantic models for constraint types
 - [ ] **Phase 18: Environment Variable Resolution** - Cross-scheduler variable tables, detection, and translation mappings
+  **Plans:** 4 plans
+  Plans:
+  - [ ] 18-01-PLAN.md -- IR DetectedVar type, cross-reference tables, classification, filename pattern translation
+  - [ ] 18-02-PLAN.md -- Regex-based env var scanner (detect.go)
+  - [ ] 18-03-PLAN.md -- Python SDK DetectedVar model and pure-Python envvar query API
+  - [ ] 18-04-PLAN.md -- Parser integration (wire detection into all 6 parsers) and CLI envvar subcommand
 - [ ] **Phase 19: Script Generation** - Reverse direction: JobSpec to Slurm/PBS/LSF/SGE scripts with CLI convert command
 - [ ] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
 
@@ -66,10 +72,10 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 15. Community Governance | v1.1 | 0/1 | Skipped | 2026-03-09 |
 | 16. Source Location & Error Recovery | v2.0 | 6/6 | Complete | 2026-03-11 |
 | 17. Resource Constraint Parsing | v2.0 | 5/5 | Complete | 2026-03-11 |
-| 18. Environment Variable Resolution | v2.0 | 0/TBD | Not started | - |
+| 18. Environment Variable Resolution | v2.0 | 0/4 | Planned | - |
 | 19. Script Generation | v2.0 | 0/TBD | Not started | - |
 | 20. Coverage Matrix | v2.0 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-11 -- Phase 17 complete (5 plans, 3 waves)*
+*Last updated: 2026-03-12 -- Phase 18 planned (4 plans, 3 waves)*
