@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 18 of 20 (Environment Variable Resolution)
-Plan: Not started
-Status: Phase not yet planned
-Last activity: 2026-03-11 -- Completed Phase 17 (Resource Constraint Parsing) -- verified
+Plan: 1 of 4
+Status: In progress
+Last activity: 2026-03-12 -- Completed 18-01-PLAN.md (Cross-Reference Tables and Classification)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [################------------------------] 40%
+Progress: v2.0 [#################-----------------------] 43%
 
 ## Performance Metrics
 
@@ -33,8 +33,8 @@ Progress: v2.0 [################------------------------] 40%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 11 (Phase 16: 6, Phase 17: 5)
-- Timeline: 2026-03-10 to 2026-03-11
+- Plans completed: 12 (Phase 16: 6, Phase 17: 5, Phase 18: 1)
+- Timeline: 2026-03-10 to 2026-03-12
 
 ## Accumulated Context
 
@@ -47,6 +47,12 @@ v2.0-specific constraints:
 - New capabilities use new interfaces (Generator, CoverageReporter), not Parser modifications
 - Only new dependency: `alecthomas/participle/v2` for constraint grammars
 - Source tracking is opt-in (`WithSourceTracking()`) for zero overhead by default
+
+v2.0 Phase 18 decisions:
+- VarTable uses dual-index maps (byCanonical + bySchedulerVar) for O(1) bidirectional lookup
+- VarClass uses iota with String() method returning "derivable"/"runtime"
+- Filename pattern translation uses single-pass regex with longest-match-first
+- DetectedVar uses flat Line/Column ints rather than embedded SourceLoc
 
 v2.0 Phase 17 decisions:
 - ConstraintOp uses string constants ("&", "|", "match_or") not iota for JSON readability
@@ -86,6 +92,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-11
-Stopped at: Completed Phase 17 -- all 5 plans executed, verified (5/5 must-haves passed)
+Last session: 2026-03-12
+Stopped at: Completed 18-01-PLAN.md (Cross-Reference Tables and Classification)
 Resume file: None
