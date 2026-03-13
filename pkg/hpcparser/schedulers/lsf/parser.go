@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/constraint"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
@@ -136,7 +137,18 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 
 	p.logger.Debug("starting parse detailed", "scheduler", "lsf", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
-	scanner := bufio.NewScanner(r)
+	// Read all content upfront so we can pass it to envvar.Detect later.
+	contentBytes, err := io.ReadAll(r)
+	if err != nil {
+		return nil, &hpcerrors.ParseError{
+			Kind:    hpcerrors.KindError,
+			Message: "failed to read input",
+			Err:     err,
+		}
+	}
+	content := string(contentBytes)
+
+	scanner := bufio.NewScanner(strings.NewReader(content))
 	lineNum := 0
 	byteOffset := 0
 	var scriptLines []string
@@ -249,11 +261,15 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 		p.setDefaultsDetailed(result)
 	}
 
+	// Detect scheduler-specific environment variables in the full script content.
+	spec.DetectedVars = envvar.Detect(content, envvar.LSF)
+
 	p.logger.Debug("parse detailed complete",
 		"directives", len(spec.Directives),
 		"errors", len(result.Errors()),
 		"warnings", len(result.Warnings()),
 		"info", len(result.Info()),
+		"detected_vars", len(spec.DetectedVars),
 	)
 
 	return result, nil

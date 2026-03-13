@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
@@ -243,11 +244,15 @@ func (p *htcondorParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) 
 		p.setDefaultsDetailed(result)
 	}
 
+	// Detect scheduler-specific environment variables in the full submit file content.
+	spec.DetectedVars = envvar.Detect(text, envvar.HTCondor)
+
 	p.logger.Debug("parse detailed complete",
 		"directives", len(spec.Directives),
 		"errors", len(result.Errors()),
 		"warnings", len(result.Warnings()),
 		"info", len(result.Info()),
+		"detected_vars", len(spec.DetectedVars),
 	)
 
 	return result, nil
