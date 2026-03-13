@@ -63,6 +63,9 @@ func main() {
 	rootCmd.AddCommand(logsCmd)
 	rootCmd.AddCommand(jobsCmd)
 
+	// Environment variable tools
+	rootCmd.AddCommand(envvarCmd)
+
 	// Shell completion
 	rootCmd.AddCommand(completionCmd)
 
