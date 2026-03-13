@@ -32,6 +32,7 @@ __version__ = "0.1.0"
 from .models import (
     JobSpec,
     Directive,
+    DetectedVar,
     DetectionResult,
     ValidationResult,
     ValidationErrorDetail,
@@ -77,6 +78,7 @@ __all__ = [
     # Models
     "JobSpec",
     "Directive",
+    "DetectedVar",
     "DetectionResult",
     "ValidationResult",
     "ValidationErrorDetail",
