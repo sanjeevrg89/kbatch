@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 19 of 20 (Script Generation)
-Plan: 2 of 4
+Plan: 3 of 4
 Status: In progress
-Last activity: 2026-03-14 -- Completed 19-02-PLAN.md (PBS and LSF Generators)
+Last activity: 2026-03-14 -- Completed 19-03-PLAN.md (GE, HTCondor, LL Generators + Registry)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [############################------------] 70%
+Progress: v2.0 [##############################----------] 75%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [############################------------] 70%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 17 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 2)
+- Plans completed: 18 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 3)
 - Timeline: 2026-03-10 to 2026-03-14
 
 ## Accumulated Context
@@ -54,6 +54,13 @@ v2.0 Phase 19 decisions:
 - LSF NodeCount maps to span[hosts=N] via -R directive
 - LSF exclusive mode uses Extensions["exclusive"] bool/string check
 - LSF ResourceReq prefers Raw field for round-trip fidelity, reconstructs from sections as fallback
+- Grid Engine defaults to -cwd when no WorkingDirectory set, uses -wd when explicit
+- HTCondor uses +JobName custom ClassAd attribute for job naming
+- HTCondor outputs script body as commented block (submit files aren't shell scripts)
+- HTCondor uses +MaxWallTimeMins for walltime limits (custom attribute convention)
+- LoadLeveler uses ConsumableMemory() resource syntax for memory
+- LoadLeveler notification values are lowercase (always, complete, error, never)
+- RegisterAllGenerators registers all 6 generators in a single call
 
 v2.0-specific constraints:
 - All new IR types must use `omitempty` JSON tags (semver / SDK compat)
@@ -112,5 +119,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-14
-Stopped at: Completed 19-02-PLAN.md (PBS and LSF Generators)
+Stopped at: Completed 19-03-PLAN.md (GE, HTCondor, LL Generators + Registry)
 Resume file: None
