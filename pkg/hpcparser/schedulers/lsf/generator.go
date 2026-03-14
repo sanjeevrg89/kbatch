@@ -1,0 +1,299 @@
+package lsf
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+)
+
+// LSFGenerator produces LSF job scripts (#BSUB directives) from a
+// scheduler-agnostic JobSpec. It implements the generator.Generator interface.
+type LSFGenerator struct{}
+
+// NewGenerator creates a new LSF script generator.
+func NewGenerator() *LSFGenerator {
+	return &LSFGenerator{}
+}
+
+// Name returns the target scheduler name.
+func (g *LSFGenerator) Name() string {
+	return "lsf"
+}
+
+// Generate converts a JobSpec into a valid LSF job script string with
+// #BSUB directives, environment exports, and script body.
+func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	if spec == nil {
+		return "", fmt.Errorf("lsf generator: nil JobSpec")
+	}
+
+	cfg := generator.ApplyOptions(opts...)
+	var b strings.Builder
+
+	// Shebang
+	b.WriteString("#!/bin/bash\n")
+
+	// Provenance header
+	if cfg.IncludeProvenance {
+		source := cfg.SourceScheduler
+		if source == "" {
+			source = spec.SourceScheduler
+		}
+		if source == "" {
+			source = "unknown"
+		}
+		b.WriteString(generator.FormatProvenance(source, "lsf", cfg.SourceFile))
+	}
+
+	// Directives in canonical order
+	if spec.JobName != "" {
+		writeDirective(&b, "-J", spec.JobName)
+	}
+	if spec.Queue != "" {
+		writeDirective(&b, "-q", spec.Queue)
+	}
+	if spec.Account != "" {
+		writeDirective(&b, "-P", spec.Account)
+	}
+
+	// CPU count
+	if spec.Resources.CpuCount > 0 {
+		writeDirective(&b, "-n", fmt.Sprintf("%d", spec.Resources.CpuCount))
+	}
+
+	// Walltime (LSF uses minutes via -W)
+	if spec.Resources.Walltime > 0 {
+		writeDirective(&b, "-W", generator.FormatTime(spec.Resources.Walltime, "lsf"))
+	}
+
+	// Memory (LSF uses integer MB via -M)
+	if spec.Resources.Memory != "" {
+		writeDirective(&b, "-M", generator.FormatMemory(spec.Resources.Memory, "lsf"))
+	}
+
+	// Output/Error files
+	if spec.OutputFile != "" {
+		writeDirective(&b, "-o", spec.OutputFile)
+	}
+	if spec.ErrorFile != "" {
+		writeDirective(&b, "-e", spec.ErrorFile)
+	}
+
+	// Mail
+	if spec.MailUser != "" {
+		writeDirective(&b, "-u", spec.MailUser)
+	}
+	if spec.MailType != "" {
+		writeLSFMailDirectives(&b, spec.MailType)
+	}
+
+	// Dependencies
+	if len(spec.Dependencies) > 0 {
+		writeDirective(&b, "-w", strings.Join(spec.Dependencies, " && "))
+	}
+
+	// GPU
+	if spec.Resources.GpuCount > 0 {
+		writeGPUDirective(&b, spec.Resources.GpuType, spec.Resources.GpuCount)
+	}
+
+	// Node count via span
+	if spec.Resources.NodeCount > 0 {
+		writeDirective(&b, "-R", fmt.Sprintf("\"span[hosts=%d]\"", spec.Resources.NodeCount))
+	}
+
+	// ResourceReq reconstruction (only if no NodeCount already wrote -R span)
+	if spec.ResourceReq != nil && spec.Resources.NodeCount == 0 {
+		rLine := buildResourceReqLine(spec.ResourceReq)
+		if rLine != "" {
+			writeDirective(&b, "-R", "\""+rLine+"\"")
+		}
+	} else if spec.ResourceReq != nil && spec.Resources.NodeCount > 0 {
+		// Merge ResourceReq with span already emitted for NodeCount
+		// Re-emit as combined -R line
+		// Remove the span line we just wrote, build combined
+		combined := buildCombinedResourceReq(spec.ResourceReq, spec.Resources.NodeCount)
+		if combined != "" {
+			// Replace the last -R line by rebuilding
+			content := b.String()
+			lastR := strings.LastIndex(content, "#BSUB -R ")
+			if lastR >= 0 {
+				b.Reset()
+				b.WriteString(content[:lastR])
+				writeDirective(&b, "-R", "\""+combined+"\"")
+			}
+		}
+	}
+
+	// Exclusive mode
+	if isExclusive(spec) {
+		b.WriteString("#BSUB -x\n")
+	}
+
+	// Working directory
+	if spec.WorkingDirectory != "" {
+		writeDirective(&b, "-cwd", spec.WorkingDirectory)
+	}
+
+	// Array index
+	if spec.ArrayIndex != "" {
+		writeDirective(&b, "-J", spec.JobName+"["+spec.ArrayIndex+"]")
+	}
+
+	// Environment exports
+	if len(spec.Environment) > 0 {
+		b.WriteString("\n")
+		keys := make([]string, 0, len(spec.Environment))
+		for k := range spec.Environment {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			b.WriteString(fmt.Sprintf("export %s=%q\n", k, spec.Environment[k]))
+		}
+	}
+
+	// Script body
+	if spec.ScriptBody != "" {
+		b.WriteString("\n")
+		body := spec.ScriptBody
+		if cfg.TranslateEnvVars {
+			source := cfg.SourceScheduler
+			if source == "" {
+				source = spec.SourceScheduler
+			}
+			if source != "" && source != "lsf" {
+				body = generator.SubstituteEnvVars(body, source, "lsf")
+			}
+		}
+		b.WriteString(body)
+		if !strings.HasSuffix(body, "\n") {
+			b.WriteString("\n")
+		}
+	}
+
+	return b.String(), nil
+}
+
+// writeDirective writes a single #BSUB directive line.
+func writeDirective(b *strings.Builder, flag, value string) {
+	b.WriteString(fmt.Sprintf("#BSUB %s %s\n", flag, value))
+}
+
+// writeGPUDirective writes the LSF GPU directive.
+func writeGPUDirective(b *strings.Builder, gpuType string, gpuCount int) {
+	if gpuType != "" {
+		writeDirective(b, "-gpu", fmt.Sprintf("\"num=%d:mode=shared:mps=no:j_exclusive=no\"", gpuCount))
+	} else {
+		writeDirective(b, "-gpu", fmt.Sprintf("\"num=%d\"", gpuCount))
+	}
+}
+
+// writeLSFMailDirectives writes mail notification flags.
+// LSF uses -B for begin and -N for end/completion. There is no direct fail-only flag.
+func writeLSFMailDirectives(b *strings.Builder, mailType string) {
+	mt := strings.ToUpper(mailType)
+	if mt == "ALL" || mt == "NONE" {
+		if mt == "ALL" {
+			b.WriteString("#BSUB -B\n")
+			b.WriteString("#BSUB -N\n")
+		}
+		return
+	}
+
+	parts := strings.Split(mt, ",")
+	for _, p := range parts {
+		switch strings.TrimSpace(p) {
+		case "BEGIN":
+			b.WriteString("#BSUB -B\n")
+		case "END", "FAIL":
+			b.WriteString("#BSUB -N\n")
+		}
+	}
+}
+
+// buildResourceReqLine reconstructs an LSF -R resource requirement string
+// from the parsed ResourceRequirement struct.
+func buildResourceReqLine(rr *ir.ResourceRequirement) string {
+	if rr.Raw != "" {
+		return rr.Raw
+	}
+
+	var parts []string
+	if rr.Select != "" {
+		parts = append(parts, "select["+rr.Select+"]")
+	}
+	if rr.Order != "" {
+		parts = append(parts, "order["+rr.Order+"]")
+	}
+	if len(rr.Rusage) > 0 {
+		parts = append(parts, "rusage["+buildRusageStr(rr.Rusage)+"]")
+	}
+	if rr.Span != "" {
+		parts = append(parts, "span["+rr.Span+"]")
+	}
+	if rr.Same != "" {
+		parts = append(parts, "same["+rr.Same+"]")
+	}
+
+	return strings.Join(parts, " ")
+}
+
+// buildCombinedResourceReq merges ResourceReq sections with a span from NodeCount.
+func buildCombinedResourceReq(rr *ir.ResourceRequirement, nodeCount int) string {
+	var parts []string
+	if rr.Select != "" {
+		parts = append(parts, "select["+rr.Select+"]")
+	}
+	if rr.Order != "" {
+		parts = append(parts, "order["+rr.Order+"]")
+	}
+	if len(rr.Rusage) > 0 {
+		parts = append(parts, "rusage["+buildRusageStr(rr.Rusage)+"]")
+	}
+	// Use NodeCount for span, overriding ResourceReq span
+	parts = append(parts, fmt.Sprintf("span[hosts=%d]", nodeCount))
+	if rr.Same != "" {
+		parts = append(parts, "same["+rr.Same+"]")
+	}
+	return strings.Join(parts, " ")
+}
+
+// buildRusageStr builds the rusage section content from entries.
+func buildRusageStr(entries []ir.RusageEntry) string {
+	var parts []string
+	for _, e := range entries {
+		s := e.Resource + "=" + e.Value
+		if e.Duration > 0 {
+			s += fmt.Sprintf(":%d", e.Duration)
+			if e.Decay > 0 {
+				s += fmt.Sprintf(":%d", e.Decay)
+			}
+		}
+		parts = append(parts, s)
+	}
+	return strings.Join(parts, ":")
+}
+
+// isExclusive checks if the job requests exclusive node access.
+// This is indicated by Extensions["exclusive"] being set.
+func isExclusive(spec *ir.JobSpec) bool {
+	if spec.Extensions == nil {
+		return false
+	}
+	val, ok := spec.Extensions["exclusive"]
+	if !ok {
+		return false
+	}
+	switch v := val.(type) {
+	case bool:
+		return v
+	case string:
+		return v == "yes" || v == "true" || v == "1"
+	default:
+		return false
+	}
+}
