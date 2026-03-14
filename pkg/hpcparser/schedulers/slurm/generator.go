@@ -1,0 +1,152 @@
+package slurm
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+)
+
+// SlurmGenerator produces Slurm job scripts (#SBATCH directives) from
+// a scheduler-agnostic JobSpec. It implements the generator.Generator interface.
+type SlurmGenerator struct{}
+
+// NewGenerator creates a new Slurm script generator.
+func NewGenerator() *SlurmGenerator {
+	return &SlurmGenerator{}
+}
+
+// Name returns the target scheduler name.
+func (g *SlurmGenerator) Name() string {
+	return "slurm"
+}
+
+// Generate converts a JobSpec into a valid Slurm job script string with
+// #SBATCH directives, environment exports, and script body.
+func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	if spec == nil {
+		return "", fmt.Errorf("slurm generator: nil JobSpec")
+	}
+
+	cfg := generator.ApplyOptions(opts...)
+	var b strings.Builder
+
+	// Shebang
+	b.WriteString("#!/bin/bash\n")
+
+	// Provenance header
+	if cfg.IncludeProvenance {
+		source := cfg.SourceScheduler
+		if source == "" {
+			source = spec.SourceScheduler
+		}
+		if source == "" {
+			source = "unknown"
+		}
+		b.WriteString(generator.FormatProvenance(source, "slurm", cfg.SourceFile))
+	}
+
+	// Directives in canonical order
+	if spec.JobName != "" {
+		writeDirective(&b, "job-name", spec.JobName)
+	}
+	if spec.Queue != "" {
+		writeDirective(&b, "partition", spec.Queue)
+	}
+	if spec.Account != "" {
+		writeDirective(&b, "account", spec.Account)
+	}
+	if spec.QoS != "" {
+		writeDirective(&b, "qos", spec.QoS)
+	}
+	if spec.Resources.NodeCount > 0 {
+		writeDirective(&b, "nodes", fmt.Sprintf("%d", spec.Resources.NodeCount))
+	}
+	if spec.Resources.CpuCount > 0 {
+		writeDirective(&b, "cpus-per-task", fmt.Sprintf("%d", spec.Resources.CpuCount))
+	}
+	if spec.Resources.Memory != "" {
+		writeDirective(&b, "mem", generator.FormatMemory(spec.Resources.Memory, "slurm"))
+	}
+	if spec.Resources.GpuCount > 0 {
+		writeGPUDirective(&b, spec.Resources.GpuType, spec.Resources.GpuCount)
+	}
+	if spec.Resources.Walltime > 0 {
+		writeDirective(&b, "time", generator.FormatTime(spec.Resources.Walltime, "slurm"))
+	}
+	if spec.OutputFile != "" {
+		writeDirective(&b, "output", spec.OutputFile)
+	}
+	if spec.ErrorFile != "" {
+		writeDirective(&b, "error", spec.ErrorFile)
+	}
+	if spec.WorkingDirectory != "" {
+		writeDirective(&b, "chdir", spec.WorkingDirectory)
+	}
+	if spec.MailUser != "" {
+		writeDirective(&b, "mail-user", spec.MailUser)
+	}
+	if spec.MailType != "" {
+		writeDirective(&b, "mail-type", spec.MailType)
+	}
+	if len(spec.Dependencies) > 0 {
+		writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
+	}
+	if spec.ArrayIndex != "" {
+		writeDirective(&b, "array", spec.ArrayIndex)
+	}
+	if spec.Constraints != "" {
+		writeDirective(&b, "constraint", spec.Constraints)
+	}
+
+	// Environment exports
+	if len(spec.Environment) > 0 {
+		b.WriteString("\n")
+		keys := make([]string, 0, len(spec.Environment))
+		for k := range spec.Environment {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			b.WriteString(fmt.Sprintf("export %s=%q\n", k, spec.Environment[k]))
+		}
+	}
+
+	// Script body
+	if spec.ScriptBody != "" {
+		b.WriteString("\n")
+		body := spec.ScriptBody
+		if cfg.TranslateEnvVars {
+			source := cfg.SourceScheduler
+			if source == "" {
+				source = spec.SourceScheduler
+			}
+			if source != "" && source != "slurm" {
+				body = generator.SubstituteEnvVars(body, source, "slurm")
+			}
+		}
+		b.WriteString(body)
+		// Ensure script ends with newline
+		if !strings.HasSuffix(body, "\n") {
+			b.WriteString("\n")
+		}
+	}
+
+	return b.String(), nil
+}
+
+// writeDirective writes a single #SBATCH directive line using long-form flags.
+func writeDirective(b *strings.Builder, flag, value string) {
+	b.WriteString(fmt.Sprintf("#SBATCH --%s=%s\n", flag, value))
+}
+
+// writeGPUDirective writes the GPU --gres directive in the correct format.
+func writeGPUDirective(b *strings.Builder, gpuType string, gpuCount int) {
+	if gpuType != "" {
+		b.WriteString(fmt.Sprintf("#SBATCH --gres=gpu:%s:%d\n", gpuType, gpuCount))
+	} else {
+		b.WriteString(fmt.Sprintf("#SBATCH --gres=gpu:%d\n", gpuCount))
+	}
+}
