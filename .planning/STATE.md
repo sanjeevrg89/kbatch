@@ -5,18 +5,18 @@
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.0 Phase 19 -- Script Generation
+**Current focus:** v2.0 Phase 19 complete, ready for Phase 20
 
 ## Current Position
 
 Phase: 19 of 20 (Script Generation)
-Plan: 3 of 4
-Status: In progress
-Last activity: 2026-03-14 -- Completed 19-03-PLAN.md (GE, HTCondor, LL Generators + Registry)
+Plan: 4 of 4
+Status: Phase complete
+Last activity: 2026-03-14 -- Completed 19-04-PLAN.md (CLI Convert + Round-Trip Tests)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [##############################----------] 75%
+Progress: v2.0 [################################--------] 80%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [##############################----------] 75%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 18 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 3)
+- Plans completed: 19 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 4)
 - Timeline: 2026-03-10 to 2026-03-14
 
 ## Accumulated Context
@@ -61,6 +61,10 @@ v2.0 Phase 19 decisions:
 - LoadLeveler uses ConsumableMemory() resource syntax for memory
 - LoadLeveler notification values are lowercase (always, complete, error, never)
 - RegisterAllGenerators registers all 6 generators in a single call
+- Convert command uses lazy-initialized genRegistry separate from parser registry
+- stdin convert requires --from flag (auto-detection needs file context)
+- Round-trip tests use external test package (generator_test) to avoid circular deps
+- Memory normalization to MB for semantic equivalence in round-trip tests
 
 v2.0-specific constraints:
 - All new IR types must use `omitempty` JSON tags (semver / SDK compat)
@@ -119,5 +123,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-14
-Stopped at: Completed 19-03-PLAN.md (GE, HTCondor, LL Generators + Registry)
+Stopped at: Completed 19-04-PLAN.md (CLI Convert + Round-Trip Tests) -- Phase 19 complete
 Resume file: None
