@@ -5,18 +5,18 @@
 See: .planning/PROJECT.md (updated 2026-03-10)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.0 Phase 19 complete, ready for Phase 20
+**Current focus:** v2.0 Phase 20 -- Coverage Matrix
 
 ## Current Position
 
 Phase: 19 of 20 (Script Generation)
 Plan: 4 of 4
 Status: Phase complete
-Last activity: 2026-03-14 -- Completed 19-04-PLAN.md (CLI Convert + Round-Trip Tests)
+Last activity: 2026-03-14 -- Completed Phase 19 (Script Generation) -- verified
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [################################--------] 80%
+Progress: v2.0 [####################################----] 90%
 
 ## Performance Metrics
 
@@ -123,5 +123,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-14
-Stopped at: Completed 19-04-PLAN.md (CLI Convert + Round-Trip Tests) -- Phase 19 complete
+Stopped at: Completed Phase 19 -- all 4 plans executed, verified (12/12 must-haves passed)
 Resume file: None
