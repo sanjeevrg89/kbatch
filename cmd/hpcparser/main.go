@@ -63,6 +63,9 @@ func main() {
 	rootCmd.AddCommand(logsCmd)
 	rootCmd.AddCommand(jobsCmd)
 
+	// Script conversion
+	rootCmd.AddCommand(convertCmd)
+
 	// Environment variable tools
 	rootCmd.AddCommand(envvarCmd)
 
