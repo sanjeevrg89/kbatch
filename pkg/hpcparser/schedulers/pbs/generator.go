@@ -1,0 +1,266 @@
+package pbs
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+)
+
+// PBSGenerator produces PBS/Torque job scripts (#PBS directives) from
+// a scheduler-agnostic JobSpec. It implements the generator.Generator interface.
+type PBSGenerator struct{}
+
+// NewGenerator creates a new PBS script generator.
+func NewGenerator() *PBSGenerator {
+	return &PBSGenerator{}
+}
+
+// Name returns the target scheduler name.
+func (g *PBSGenerator) Name() string {
+	return "pbs"
+}
+
+// Generate converts a JobSpec into a valid PBS job script string with
+// #PBS directives, environment exports, and script body.
+func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	if spec == nil {
+		return "", fmt.Errorf("pbs generator: nil JobSpec")
+	}
+
+	cfg := generator.ApplyOptions(opts...)
+	var b strings.Builder
+
+	// Shebang
+	b.WriteString("#!/bin/bash\n")
+
+	// Provenance header
+	if cfg.IncludeProvenance {
+		source := cfg.SourceScheduler
+		if source == "" {
+			source = spec.SourceScheduler
+		}
+		if source == "" {
+			source = "unknown"
+		}
+		b.WriteString(generator.FormatProvenance(source, "pbs", cfg.SourceFile))
+	}
+
+	// Directives in canonical order
+	if spec.JobName != "" {
+		writeDirective(&b, "-N", spec.JobName)
+	}
+	if spec.Queue != "" {
+		writeDirective(&b, "-q", spec.Queue)
+	}
+	if spec.Account != "" {
+		writeDirective(&b, "-A", spec.Account)
+	}
+
+	// Resource list: select= line
+	selectLine := buildSelectLine(spec)
+	if selectLine != "" {
+		writeDirective(&b, "-l", selectLine)
+	}
+
+	// Walltime
+	if spec.Resources.Walltime > 0 {
+		writeDirective(&b, "-l", "walltime="+generator.FormatTime(spec.Resources.Walltime, "pbs"))
+	}
+
+	// Placement
+	if spec.Placement != nil {
+		placeLine := buildPlacementLine(spec.Placement)
+		if placeLine != "" {
+			writeDirective(&b, "-l", "place="+placeLine)
+		}
+	}
+
+	// Output/Error files
+	if spec.OutputFile != "" {
+		writeDirective(&b, "-o", spec.OutputFile)
+	}
+	if spec.ErrorFile != "" {
+		writeDirective(&b, "-e", spec.ErrorFile)
+	}
+
+	// Mail
+	if spec.MailUser != "" {
+		writeDirective(&b, "-M", spec.MailUser)
+	}
+	if spec.MailType != "" {
+		writeDirective(&b, "-m", translateMailType(spec.MailType))
+	}
+
+	// Dependencies
+	if len(spec.Dependencies) > 0 {
+		writeDirective(&b, "-W", "depend="+strings.Join(spec.Dependencies, ","))
+	}
+
+	// Array index
+	if spec.ArrayIndex != "" {
+		writeDirective(&b, "-J", spec.ArrayIndex)
+	}
+
+	// Working directory
+	if spec.WorkingDirectory != "" {
+		writeDirective(&b, "-d", spec.WorkingDirectory)
+	}
+
+	// Environment exports
+	if len(spec.Environment) > 0 {
+		b.WriteString("\n")
+		keys := make([]string, 0, len(spec.Environment))
+		for k := range spec.Environment {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			b.WriteString(fmt.Sprintf("export %s=%q\n", k, spec.Environment[k]))
+		}
+	}
+
+	// Script body
+	if spec.ScriptBody != "" {
+		b.WriteString("\n")
+		body := spec.ScriptBody
+		if cfg.TranslateEnvVars {
+			source := cfg.SourceScheduler
+			if source == "" {
+				source = spec.SourceScheduler
+			}
+			if source != "" && source != "pbs" {
+				body = generator.SubstituteEnvVars(body, source, "pbs")
+			}
+		}
+		b.WriteString(body)
+		if !strings.HasSuffix(body, "\n") {
+			b.WriteString("\n")
+		}
+	}
+
+	return b.String(), nil
+}
+
+// buildSelectLine constructs the PBS select= resource specification.
+// If Chunks are present, builds multi-chunk syntax: select=N1:ncpus=C1:mem=M1+N2:...
+// Otherwise builds from top-level Resources fields.
+func buildSelectLine(spec *ir.JobSpec) string {
+	if len(spec.Chunks) > 0 {
+		return buildMultiChunkSelect(spec.Chunks)
+	}
+
+	// Build from top-level resources
+	res := spec.Resources
+	if res.NodeCount == 0 && res.CpuCount == 0 && res.Memory == "" && res.GpuCount == 0 {
+		return ""
+	}
+
+	var parts []string
+	nodeCount := res.NodeCount
+	if nodeCount == 0 {
+		nodeCount = 1
+	}
+	parts = append(parts, fmt.Sprintf("select=%d", nodeCount))
+
+	if res.CpuCount > 0 {
+		parts = append(parts, fmt.Sprintf("ncpus=%d", res.CpuCount))
+	}
+	if res.Memory != "" {
+		parts = append(parts, "mem="+generator.FormatMemory(res.Memory, "pbs"))
+	}
+	if res.GpuCount > 0 {
+		parts = append(parts, fmt.Sprintf("ngpus=%d", res.GpuCount))
+	}
+
+	return strings.Join(parts, ":")
+}
+
+// buildMultiChunkSelect builds a PBS multi-chunk select expression.
+func buildMultiChunkSelect(chunks []ir.Chunk) string {
+	var chunkStrs []string
+	for _, chunk := range chunks {
+		var parts []string
+		count := chunk.Count
+		if count == 0 {
+			count = 1
+		}
+		parts = append(parts, fmt.Sprintf("%d", count))
+		if chunk.NCpus > 0 {
+			parts = append(parts, fmt.Sprintf("ncpus=%d", chunk.NCpus))
+		}
+		if chunk.Mem != "" {
+			parts = append(parts, "mem="+generator.FormatMemory(chunk.Mem, "pbs"))
+		}
+		if chunk.NGpus > 0 {
+			parts = append(parts, fmt.Sprintf("ngpus=%d", chunk.NGpus))
+		}
+		if chunk.MpiProcs > 0 {
+			parts = append(parts, fmt.Sprintf("mpiprocs=%d", chunk.MpiProcs))
+		}
+		// Custom entries sorted for deterministic output
+		if len(chunk.Custom) > 0 {
+			keys := make([]string, 0, len(chunk.Custom))
+			for k := range chunk.Custom {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				parts = append(parts, k+"="+chunk.Custom[k])
+			}
+		}
+		chunkStrs = append(chunkStrs, strings.Join(parts, ":"))
+	}
+	return "select=" + strings.Join(chunkStrs, "+")
+}
+
+// buildPlacementLine constructs the PBS place= value from a Placement struct.
+func buildPlacementLine(p *ir.Placement) string {
+	var parts []string
+	if p.Arrangement != "" {
+		parts = append(parts, string(p.Arrangement))
+	}
+	if p.Sharing != "" {
+		parts = append(parts, p.Sharing)
+	}
+	if p.GroupBy != "" {
+		parts = append(parts, "group="+p.GroupBy)
+	}
+	return strings.Join(parts, ":")
+}
+
+// translateMailType converts canonical mail type names to PBS -m flags.
+// PBS uses: b=begin, e=end, a=abort(fail), n=none.
+func translateMailType(mailType string) string {
+	mt := strings.ToUpper(mailType)
+	if mt == "ALL" {
+		return "abe"
+	}
+	if mt == "NONE" {
+		return "n"
+	}
+
+	var result strings.Builder
+	parts := strings.Split(mt, ",")
+	for _, p := range parts {
+		switch strings.TrimSpace(p) {
+		case "BEGIN":
+			result.WriteString("b")
+		case "END":
+			result.WriteString("e")
+		case "FAIL":
+			result.WriteString("a")
+		}
+	}
+	if result.Len() == 0 {
+		return mailType // return as-is if not recognized
+	}
+	return result.String()
+}
+
+// writeDirective writes a single #PBS directive line.
+func writeDirective(b *strings.Builder, flag, value string) {
+	b.WriteString(fmt.Sprintf("#PBS %s %s\n", flag, value))
+}
