@@ -1,8 +1,9 @@
-// Package schedulers provides a convenience function to register all built-in
-// HPC scheduler parsers with a parser.Registry in a single call.
+// Package schedulers provides convenience functions to register all built-in
+// HPC scheduler parsers and generators with their respective registries.
 package schedulers
 
 import (
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/htcondor"
@@ -38,4 +39,33 @@ func RegisterAll(registry *parser.Registry) {
 	registry.Register("gridengine", gridengine.NewParser())
 	registry.Register("htcondor", htcondor.NewParser())
 	registry.Register("loadleveler", loadleveler.NewParser())
+}
+
+// RegisterAllGenerators registers all built-in HPC scheduler generators with
+// the given GeneratorRegistry. After calling RegisterAllGenerators, the registry
+// can generate job scripts for all supported schedulers.
+//
+// Each generator is registered under its canonical lowercase name:
+//   - "slurm" for Slurm/SBATCH scripts
+//   - "pbs" for PBS/PBS Pro scripts
+//   - "lsf" for IBM Spectrum LSF scripts
+//   - "gridengine" for Sun/Oracle Grid Engine scripts
+//   - "htcondor" for HTCondor submit files
+//   - "loadleveler" for IBM LoadLeveler scripts
+func RegisterAllGenerators(registry *generator.GeneratorRegistry) {
+	registry.Register("slurm", slurm.NewGenerator())
+	registry.Register("pbs", pbs.NewGenerator())
+	registry.Register("lsf", lsf.NewGenerator())
+	registry.Register("gridengine", gridengine.NewGenerator())
+	registry.Register("htcondor", htcondor.NewGenerator())
+	registry.Register("loadleveler", loadleveler.NewGenerator())
+}
+
+// NewDefaultGeneratorRegistry creates a new GeneratorRegistry with all built-in
+// generators registered. This is a convenience function combining
+// NewGeneratorRegistry() and RegisterAllGenerators().
+func NewDefaultGeneratorRegistry() *generator.GeneratorRegistry {
+	r := generator.NewGeneratorRegistry()
+	RegisterAllGenerators(r)
+	return r
 }
