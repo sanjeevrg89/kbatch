@@ -9,14 +9,14 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 
 ## Current Position
 
-Phase: 18 of 20 (Environment Variable Resolution)
-Plan: 4 of 4
-Status: Phase complete
-Last activity: 2026-03-12 -- Completed Phase 18 (Environment Variable Resolution) -- verified
+Phase: 19 of 20 (Script Generation)
+Plan: 1 of 4
+Status: In progress
+Last activity: 2026-03-14 -- Completed 19-01-PLAN.md (Generator Interface, Helpers, Slurm Generator)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [########################----------------] 60%
+Progress: v2.0 [##########################--------------] 65%
 
 ## Performance Metrics
 
@@ -33,14 +33,22 @@ Progress: v2.0 [########################----------------] 60%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 15 (Phase 16: 6, Phase 17: 5, Phase 18: 4)
-- Timeline: 2026-03-10 to 2026-03-12
+- Plans completed: 16 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 1)
+- Timeline: 2026-03-10 to 2026-03-14
 
 ## Accumulated Context
 
 ### Decisions
 
 See PROJECT.md Key Decisions table for full list.
+
+v2.0 Phase 19 decisions:
+- Generator interface mirrors Parser with Name() + Generate() (functional options on Generate, not constructor)
+- FormatTime dispatches per-scheduler string; Slurm D-HH:MM:SS, LSF integer minutes
+- FormatMemory normalizes to MB internally, formats per target (Slurm G/M, PBS gb/mb, LSF plain int)
+- SubstituteEnvVars uses longest-first replacement to prevent partial matches
+- Slurm generator uses canonical directive ordering for reproducible output
+- Environment exports sorted alphabetically for deterministic output
 
 v2.0-specific constraints:
 - All new IR types must use `omitempty` JSON tags (semver / SDK compat)
@@ -98,6 +106,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-12
-Stopped at: Completed Phase 18 -- all 4 plans executed, verified (5/5 must-haves passed)
+Last session: 2026-03-14
+Stopped at: Completed 19-01-PLAN.md (Generator Interface, Helpers, Slurm Generator)
 Resume file: None
