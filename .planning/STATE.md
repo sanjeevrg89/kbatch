@@ -10,13 +10,13 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 ## Current Position
 
 Phase: 19 of 20 (Script Generation)
-Plan: 1 of 4
+Plan: 2 of 4
 Status: In progress
-Last activity: 2026-03-14 -- Completed 19-01-PLAN.md (Generator Interface, Helpers, Slurm Generator)
+Last activity: 2026-03-14 -- Completed 19-02-PLAN.md (PBS and LSF Generators)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [##########################--------------] 65%
+Progress: v2.0 [############################------------] 70%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [##########################--------------] 65%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 16 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 1)
+- Plans completed: 17 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 2)
 - Timeline: 2026-03-10 to 2026-03-14
 
 ## Accumulated Context
@@ -49,6 +49,11 @@ v2.0 Phase 19 decisions:
 - SubstituteEnvVars uses longest-first replacement to prevent partial matches
 - Slurm generator uses canonical directive ordering for reproducible output
 - Environment exports sorted alphabetically for deterministic output
+- PBS select= defaults NodeCount to 1 when only CpuCount/Memory/GpuCount present
+- PBS multi-chunk uses + separator with per-chunk count:resource pairs
+- LSF NodeCount maps to span[hosts=N] via -R directive
+- LSF exclusive mode uses Extensions["exclusive"] bool/string check
+- LSF ResourceReq prefers Raw field for round-trip fidelity, reconstructs from sections as fallback
 
 v2.0-specific constraints:
 - All new IR types must use `omitempty` JSON tags (semver / SDK compat)
@@ -107,5 +112,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-14
-Stopped at: Completed 19-01-PLAN.md (Generator Interface, Helpers, Slurm Generator)
+Stopped at: Completed 19-02-PLAN.md (PBS and LSF Generators)
 Resume file: None
