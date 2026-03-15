@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.1 — Advanced Parsing & WebAssembly
+**Current focus:** v2.1 Phase 21 — IR Foundation Types
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-03-15 — Milestone v2.1 started
+Phase: 21 of 25 (IR Foundation Types)
+Plan: — (roadmap created, ready to plan)
+Status: Ready to plan
+Last activity: 2026-03-15 — v2.1 roadmap created (5 phases, 36 requirements)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -50,6 +50,9 @@ v2.1-specific constraints:
 - All new IR types must use `omitempty` JSON tags (semver / SDK compat)
 - WASM build must not break existing Go build or Python SDK
 - Array/dependency types follow same pattern as ConstraintExpr (pointer fields, nil = absent)
+- Standard Go WASM (not TinyGo) — participle/v2 requires full reflect
+- Two WASM targets: GOOS=js for browser, GOOS=wasip1 for edge
+- LSF -w boolean expression parser is highest risk (recursive descent)
 
 ### Pending Todos
 
@@ -64,5 +67,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-15
-Stopped at: Defining v2.1 requirements
+Stopped at: v2.1 roadmap created, ready to plan Phase 21
 Resume file: None
