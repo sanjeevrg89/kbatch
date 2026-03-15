@@ -3,6 +3,7 @@
 package schedulers
 
 import (
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine"
@@ -67,5 +68,34 @@ func RegisterAllGenerators(registry *generator.GeneratorRegistry) {
 func NewDefaultGeneratorRegistry() *generator.GeneratorRegistry {
 	r := generator.NewGeneratorRegistry()
 	RegisterAllGenerators(r)
+	return r
+}
+
+// RegisterAllCoverage registers all built-in HPC scheduler coverage reporters
+// with the given coverage Registry. After calling RegisterAllCoverage, the
+// registry contains coverage data for all 6 supported schedulers.
+//
+// Each reporter is registered under its canonical lowercase name:
+//   - "slurm" for Slurm/SBATCH directives
+//   - "pbs" for PBS/PBS Pro directives
+//   - "lsf" for IBM Spectrum LSF directives
+//   - "gridengine" for Sun/Oracle Grid Engine directives
+//   - "htcondor" for HTCondor ClassAd directives
+//   - "loadleveler" for IBM LoadLeveler directives
+func RegisterAllCoverage(registry *coverage.Registry) {
+	registry.Register("slurm", slurm.NewCoverageReporter())
+	registry.Register("pbs", pbs.NewCoverageReporter())
+	registry.Register("lsf", lsf.NewCoverageReporter())
+	registry.Register("gridengine", gridengine.NewCoverageReporter())
+	registry.Register("htcondor", htcondor.NewCoverageReporter())
+	registry.Register("loadleveler", loadleveler.NewCoverageReporter())
+}
+
+// NewDefaultCoverageRegistry creates a new coverage Registry with all built-in
+// coverage reporters registered. This is a convenience function combining
+// NewRegistry() and RegisterAllCoverage().
+func NewDefaultCoverageRegistry() *coverage.Registry {
+	r := coverage.NewRegistry()
+	RegisterAllCoverage(r)
 	return r
 }
