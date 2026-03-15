@@ -9,14 +9,14 @@ See: .planning/PROJECT.md (updated 2026-03-10)
 
 ## Current Position
 
-Phase: 19 of 20 (Script Generation)
-Plan: 4 of 4
-Status: Phase complete
-Last activity: 2026-03-14 -- Completed Phase 19 (Script Generation) -- verified
+Phase: 20 of 20 (Coverage Matrix)
+Plan: 1 of 5
+Status: In progress
+Last activity: 2026-03-14 -- Completed 20-01-PLAN.md (Coverage types, interface, registry)
 
 Progress: v1.0 [########################################] 100%
 Progress: v1.1 [########################################] 100% (shipped)
-Progress: v2.0 [####################################----] 90%
+Progress: v2.0 [#####################################---] 92%
 
 ## Performance Metrics
 
@@ -33,7 +33,7 @@ Progress: v2.0 [####################################----] 90%
 - Timeline: 2 days (2026-03-08 to 2026-03-09)
 
 **v2.0 Velocity:**
-- Plans completed: 19 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 4)
+- Plans completed: 20 (Phase 16: 6, Phase 17: 5, Phase 18: 4, Phase 19: 4, Phase 20: 1)
 - Timeline: 2026-03-10 to 2026-03-14
 
 ## Accumulated Context
@@ -41,6 +41,11 @@ Progress: v2.0 [####################################----] 90%
 ### Decisions
 
 See PROJECT.md Key Decisions table for full list.
+
+v2.0 Phase 20 decisions:
+- CoverageStatus uses string constants for JSON readability (consistent with ConstraintOp)
+- CoverageReporter interface mirrors Generator pattern: Name() + Coverage()
+- Registry uses sync.RWMutex, Register replaces on name collision (last-wins)
 
 v2.0 Phase 19 decisions:
 - Generator interface mirrors Parser with Name() + Generate() (functional options on Generate, not constructor)
@@ -123,5 +128,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-14
-Stopped at: Completed Phase 19 -- all 4 plans executed, verified (12/12 must-haves passed)
+Stopped at: Completed 20-01-PLAN.md (Coverage types, interface, registry)
 Resume file: None
