@@ -4,7 +4,7 @@
 
 - v1.0 MVP - Phases 1-9 (shipped 2026-03-07)
 - v1.1 Open Source Polish - Phases 10-15 (shipped 2026-03-09)
-- v2.0 Parsing Intelligence & Production Readiness - Phases 16-20 (in progress)
+- v2.0 Parsing Intelligence & Production Readiness - Phases 16-20 (shipped 2026-03-14)
 
 ## Phases
 
@@ -26,7 +26,7 @@ See `.planning/milestones/v1.1-ROADMAP.md` for full details.
 
 </details>
 
-### v2.0 Parsing Intelligence & Production Readiness (In Progress)
+### v2.0 Parsing Intelligence & Production Readiness (SHIPPED 2026-03-14)
 
 **Milestone Goal:** Deepen parsing intelligence and production readiness so the parser truly understands real-world HPC scripts -- structured constraint ASTs, environment variable awareness, reverse-direction script generation, and comprehensive diagnostics.
 
@@ -63,14 +63,14 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 19-02-PLAN.md -- PBS and LSF generators
   - [x] 19-03-PLAN.md -- Grid Engine, HTCondor, LoadLeveler generators and RegisterAllGenerators
   - [x] 19-04-PLAN.md -- CLI convert command and round-trip correctness tests
-- [ ] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
-  **Plans:** 5 plans
+- [x] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
+  **Plans:** 5 plans (completed 2026-03-14)
   Plans:
-  - [ ] 20-01-PLAN.md -- Coverage types, CoverageReporter interface, and thread-safe registry
-  - [ ] 20-02-PLAN.md -- Per-scheduler static DirectiveCoverage tables (all 6 schedulers)
-  - [ ] 20-03-PLAN.md -- Equivalence matrix builder, test coverage scanner, RegisterAllCoverage
-  - [ ] 20-04-PLAN.md -- Markdown and JSON formatters for coverage and matrix output
-  - [ ] 20-05-PLAN.md -- CLI coverage command with filters, matrix subcommand, and verify mode
+  - [x] 20-01-PLAN.md -- Coverage types, CoverageReporter interface, and thread-safe registry
+  - [x] 20-02-PLAN.md -- Per-scheduler static DirectiveCoverage tables (all 6 schedulers)
+  - [x] 20-03-PLAN.md -- Equivalence matrix builder, test coverage scanner, RegisterAllCoverage
+  - [x] 20-04-PLAN.md -- Markdown and JSON formatters for coverage and matrix output
+  - [x] 20-05-PLAN.md -- CLI coverage command with filters, matrix subcommand, and verify mode
 
 ## Progress
 
@@ -87,8 +87,8 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 17. Resource Constraint Parsing | v2.0 | 5/5 | Complete | 2026-03-11 |
 | 18. Environment Variable Resolution | v2.0 | 4/4 | Complete | 2026-03-12 |
 | 19. Script Generation | v2.0 | 4/4 | Complete | 2026-03-14 |
-| 20. Coverage Matrix | v2.0 | 0/5 | Not started | - |
+| 20. Coverage Matrix | v2.0 | 5/5 | Complete | 2026-03-14 |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-14 -- Phase 20 planned (5 plans, 3 waves)*
+*Last updated: 2026-03-14 -- Phase 20 complete (5 plans, 3 waves). v2.0 milestone shipped.*
