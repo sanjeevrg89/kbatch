@@ -64,6 +64,13 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
   - [x] 19-03-PLAN.md -- Grid Engine, HTCondor, LoadLeveler generators and RegisterAllGenerators
   - [x] 19-04-PLAN.md -- CLI convert command and round-trip correctness tests
 - [ ] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
+  **Plans:** 5 plans
+  Plans:
+  - [ ] 20-01-PLAN.md -- Coverage types, CoverageReporter interface, and thread-safe registry
+  - [ ] 20-02-PLAN.md -- Per-scheduler static DirectiveCoverage tables (all 6 schedulers)
+  - [ ] 20-03-PLAN.md -- Equivalence matrix builder, test coverage scanner, RegisterAllCoverage
+  - [ ] 20-04-PLAN.md -- Markdown and JSON formatters for coverage and matrix output
+  - [ ] 20-05-PLAN.md -- CLI coverage command with filters, matrix subcommand, and verify mode
 
 ## Progress
 
@@ -80,8 +87,8 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 | 17. Resource Constraint Parsing | v2.0 | 5/5 | Complete | 2026-03-11 |
 | 18. Environment Variable Resolution | v2.0 | 4/4 | Complete | 2026-03-12 |
 | 19. Script Generation | v2.0 | 4/4 | Complete | 2026-03-14 |
-| 20. Coverage Matrix | v2.0 | 0/TBD | Not started | - |
+| 20. Coverage Matrix | v2.0 | 0/5 | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-14 -- Phase 19 complete (4 plans, 3 waves)*
+*Last updated: 2026-03-14 -- Phase 20 planned (5 plans, 3 waves)*
