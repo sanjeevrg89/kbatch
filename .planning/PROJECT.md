@@ -40,23 +40,19 @@ Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
 - Release infrastructure (goreleaser, shell completions, Homebrew tap, PyPI publishing, CHANGELOG) — v1.1
 - Community infrastructure (issue/PR templates, CONTRIBUTING.md, VERSIONING.md) — v1.1
 
+**Parsing Intelligence & Production Readiness (v2.0):**
+- Resource constraint parsing (Slurm --constraint AST, PBS chunks, LSF -R sections) — v2.0
+- Environment variable resolution (cross-scheduler tables, detection, translation) — v2.0
+- Script generation (JobSpec → Slurm/PBS/LSF/SGE scripts, CLI convert command) — v2.0
+- Partial parsing / error recovery (diagnostics, suggestions, rich formatting) — v2.0
+- Source location tracking (line/column on every parsed field, opt-in zero overhead) — v2.0
+- Coverage matrix (per-scheduler directive tables, cross-scheduler equivalence, CI verify) — v2.0
+
 ### Active
 
-**Current Milestone: v2.0 — Parsing Intelligence & Production Readiness**
+No active milestone. All planned work through v2.0 is shipped.
 
-Goal: Deepen parsing intelligence and production readiness so the parser truly understands real-world HPC scripts.
-
-*Parsing Intelligence:*
-- [ ] Resource constraint parsing (Slurm --constraint, PBS select, LSF rusage)
-- [ ] Environment variable resolution ($SLURM_NTASKS, $PBS_NODEFILE → IR)
-- [ ] Script generation — reverse direction (JobSpec → Slurm/PBS/LSF scripts)
-
-*Production Readiness:*
-- [ ] Partial parsing / error recovery (collect everything, don't bail on first error)
-- [ ] Source location tracking (line numbers, character offsets on every parsed field)
-- [ ] Coverage matrix (document directives per parser, expose gaps programmatically)
-
-**Deferred (v2.0+):**
+**Deferred (v2.1+):**
 - [ ] Array job parsing (Slurm --array, PBS -J, SGE -t)
 - [ ] Dependency graph parsing
 - [ ] WASM compilation for browser/edge deployment
@@ -75,15 +71,18 @@ Goal: Deepen parsing intelligence and production readiness so the parser truly u
 
 ## Context
 
-**Current state (v1.1 shipped):**
-- Parser library: `pkg/hpcparser/` (~13K LOC Go)
-- CLI tool: `cmd/hpcparser/` (~1K LOC Go)
-- Python SDK: `sdk/hpcparser/` (~2.7K LOC Python)
+**Current state (v2.0 shipped):**
+- Parser library: `pkg/hpcparser/` (~37K LOC Go)
+- CLI tool: `cmd/hpcparser/` (~1.5K LOC Go)
+- Python SDK: `sdk/hpcparser/` (~3.5K LOC Python)
 - 6 scheduler parsers with Registry-based architecture
+- Structured constraint ASTs (Slurm grammar, PBS chunks, LSF -R)
+- Environment variable detection and cross-scheduler translation
+- Script generation for all 6 schedulers with round-trip correctness
+- Coverage matrix with equivalence mapping and CI verify mode
+- Parse diagnostics with source locations, suggestions, and rich formatting
 - Sky Pilot integration with 9 cloud provider support
-- 120 test fixture scripts, fuzzing, CI/CD pipeline
 - goreleaser for cross-platform binaries, Homebrew tap, PyPI package
-- Comprehensive godoc, README, Python SDK docs, CITATION.cff
 
 **Target users:**
 - Cloud migration teams moving HPC workloads to Kubernetes
@@ -118,6 +117,7 @@ Goal: Deepen parsing intelligence and production readiness so the parser truly u
 
 - v1.0 MVP (2026-03-07) — 9 phases, 33 plans
 - v1.1 Open Source Polish (2026-03-09) — 6 phases, 15 plans
+- v2.0 Parsing Intelligence & Production Readiness (2026-03-14) — 5 phases, 24 plans
 
 ---
-*Last updated: 2026-03-10 after v2.0 milestone started*
+*Last updated: 2026-03-14 after v2.0 milestone shipped*

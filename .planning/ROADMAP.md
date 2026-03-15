@@ -26,51 +26,14 @@ See `.planning/milestones/v1.1-ROADMAP.md` for full details.
 
 </details>
 
-### v2.0 Parsing Intelligence & Production Readiness (SHIPPED 2026-03-14)
+<details>
+<summary>v2.0 Parsing Intelligence & Production Readiness (Phases 16-20) - SHIPPED 2026-03-14</summary>
 
-**Milestone Goal:** Deepen parsing intelligence and production readiness so the parser truly understands real-world HPC scripts -- structured constraint ASTs, environment variable awareness, reverse-direction script generation, and comprehensive diagnostics.
+See `.planning/milestones/v2.0-ROADMAP.md` for full details.
 
-See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
+5 phases, 24 plans completed. Delivered: structured constraint ASTs, environment variable resolution, reverse-direction script generation (6 schedulers), programmatic coverage matrix, and comprehensive diagnostics with source location tracking.
 
-- [x] **Phase 16: Source Location & Error Recovery** - Parse diagnostics infrastructure with line/column tracking and partial parse results
-  **Plans:** 6 plans (completed 2026-03-11)
-  Plans:
-  - [x] 16-01-PLAN.md -- Foundation types (SourceLoc, ParseResult, ParseDiagnostic) and parser interfaces
-  - [x] 16-02-PLAN.md -- Slurm reference implementation (ParseDetailed, error recovery, source tracking)
-  - [x] 16-03-PLAN.md -- Suggestion engine (Levenshtein, typo detection) and error formatters (rich/compact/JSON)
-  - [x] 16-04-PLAN.md -- Remaining 5 parsers (PBS, LSF, Grid Engine, HTCondor, LoadLeveler)
-  - [x] 16-05-PLAN.md -- CLI integration (--format modes, diagnostic output, TTY detection)
-  - [x] 16-06-PLAN.md -- Python SDK (ParseResult models, parse_detailed function)
-- [x] **Phase 17: Resource Constraint Parsing** - Structured constraint ASTs for Slurm, PBS chunks, and LSF resource requirement strings
-  **Plans:** 5 plans (completed 2026-03-11)
-  Plans:
-  - [x] 17-01-PLAN.md -- IR types (ConstraintExpr, Chunk, Placement, ResourceRequirement) and JobSpec fields
-  - [x] 17-02-PLAN.md -- Slurm constraint parser (participle/v2 grammar, left-to-right precedence)
-  - [x] 17-03-PLAN.md -- PBS chunk parser and LSF resource requirement parser (hand-written)
-  - [x] 17-04-PLAN.md -- Scheduler integration (wire parsers into Slurm, PBS, LSF parsers)
-  - [x] 17-05-PLAN.md -- Python SDK Pydantic models for constraint types
-- [x] **Phase 18: Environment Variable Resolution** - Cross-scheduler variable tables, detection, and translation mappings
-  **Plans:** 4 plans (completed 2026-03-12)
-  Plans:
-  - [x] 18-01-PLAN.md -- IR DetectedVar type, cross-reference tables, classification, filename pattern translation
-  - [x] 18-02-PLAN.md -- Regex-based env var scanner (detect.go)
-  - [x] 18-03-PLAN.md -- Python SDK DetectedVar model and pure-Python envvar query API
-  - [x] 18-04-PLAN.md -- Parser integration (wire detection into all 6 parsers) and CLI envvar subcommand
-- [x] **Phase 19: Script Generation** - Reverse direction: JobSpec to Slurm/PBS/LSF/SGE scripts with CLI convert command
-  **Plans:** 4 plans (completed 2026-03-14)
-  Plans:
-  - [x] 19-01-PLAN.md -- Generator interface, registry, shared formatters (time/memory/envvar), Slurm generator
-  - [x] 19-02-PLAN.md -- PBS and LSF generators
-  - [x] 19-03-PLAN.md -- Grid Engine, HTCondor, LoadLeveler generators and RegisterAllGenerators
-  - [x] 19-04-PLAN.md -- CLI convert command and round-trip correctness tests
-- [x] **Phase 20: Coverage Matrix** - Programmatic directive coverage reporting with cross-scheduler equivalence
-  **Plans:** 5 plans (completed 2026-03-14)
-  Plans:
-  - [x] 20-01-PLAN.md -- Coverage types, CoverageReporter interface, and thread-safe registry
-  - [x] 20-02-PLAN.md -- Per-scheduler static DirectiveCoverage tables (all 6 schedulers)
-  - [x] 20-03-PLAN.md -- Equivalence matrix builder, test coverage scanner, RegisterAllCoverage
-  - [x] 20-04-PLAN.md -- Markdown and JSON formatters for coverage and matrix output
-  - [x] 20-05-PLAN.md -- CLI coverage command with filters, matrix subcommand, and verify mode
+</details>
 
 ## Progress
 
@@ -91,4 +54,4 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full phase details.
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-14 -- Phase 20 complete (5 plans, 3 waves). v2.0 milestone shipped.*
+*Last updated: 2026-03-14 -- v2.0 milestone archived. 3 milestones shipped (72 plans total).*
