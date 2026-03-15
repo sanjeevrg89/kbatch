@@ -1,686 +1,609 @@
-# Architecture Patterns: v2.0 Parsing Intelligence & Production Readiness
+# Architecture: Array Jobs, Dependency Graphs, and WASM Integration
 
-**Domain:** HPC job script parser library (Go)
-**Researched:** 2026-03-10
-**Confidence:** HIGH (based on direct codebase analysis)
+**Project:** QuantumHPC Parser v2 Milestone
+**Researched:** 2026-03-15
+**Confidence:** HIGH (based on direct source code analysis)
 
-## Current Architecture Summary
+## Executive Summary
 
-The existing codebase follows a clean interface-based design:
+The existing parser architecture is well-structured with clean interfaces (Parser, Generator, CoverageReporter) and a registry pattern. Array job parsing, dependency graph parsing, and WASM compilation each integrate at different layers. Array jobs and dependency graphs are IR-level additions that propagate through parsers, generators, and coverage. WASM is a build-target concern that requires separating pure parsing logic from I/O-dependent components (CLI, SkyPilot, filesystem).
+
+The key architectural insight: **the existing `ArrayIndex` (string) and `Dependencies` ([]string) fields already exist on JobSpec but store raw unparsed strings.** The new work adds structured AST types alongside these raw fields, exactly mirroring how `Constraints` (string) coexists with `ConstraintExpr` (*ConstraintExpr).
+
+## Current Architecture Map
 
 ```
-Input (io.Reader)
-    |
-    v
-[Registry] --selects--> [Parser (per scheduler)]
-                              |
-                              v
-                         [ir.JobSpec]
-                              |
-                              v
-                    [skypilot.ConvertJobSpec]
-                              |
-                              v
-                         [SkyTask YAML]
+cmd/hpcparser/          CLI (cobra, filesystem I/O)
+  |
+  v
+pkg/hpcparser/
+  parser/               Parser interface, Registry, DetailedParser, ParseOptions
+  generator/            Generator interface, GeneratorRegistry, format helpers
+  coverage/             CoverageReporter, DirectiveCoverage, EquivalenceMatrix
+  ir/                   JobSpec, Resources, Directive, ConstraintExpr, Chunk,
+                        Placement, ResourceRequirement, SourceLoc, ParseResult
+  constraint/           Slurm grammar (participle), PBS chunk parser, LSF resource parser
+  envvar/               VarTable, Detect, SubstituteEnvVars
+  errors/               ParseError, ValidationError, ErrorList, Suggestion
+  schedulers/           Per-scheduler parsers + generators + coverage reporters
+    register.go         RegisterAll(), RegisterAllGenerators(), RegisterAllCoverage()
+    slurm/              slurmParser, SlurmGenerator, coverageReporter
+    pbs/                pbsParser, PBSGenerator, coverageReporter
+    lsf/                lsfParser, LSFGenerator, coverageReporter
+    gridengine/         ...
+    htcondor/           htcondorParser + DAGMan parser (dagman.go)
+    loadleveler/        ...
+  skypilot/             ConvertJobSpec, SkyTask, distributed mode
+  |
+sdk/hpcparser/          Python SDK (Pydantic models, subprocess wrapper)
 ```
 
-**Key types:**
-- `parser.Parser` interface: `Name()`, `Parse(io.Reader)`, `Detect(io.Reader)`, `Validate(io.Reader)`
-- `parser.Registry`: thread-safe map of name->Parser, `ParseWithDetection()`, `Parse()`
-- `ir.JobSpec`: flat struct with `Resources`, `Environment`, `Extensions`, `Directives[]`
-- `ir.Directive`: `Line`, `Key`, `Value`, `Raw`, `Explicit`
-- `ir.Resources`: `NodeCount`, `CpuCount`, `Memory`, `GpuCount`, `GpuType`, `Walltime`, `TasksPerNode`
+## Integration Point 1: ArraySpec in the IR
 
-**Per-scheduler pattern (6 implementations, all identical structure):**
-1. Unexported struct (e.g., `slurmParser`) with `strict bool`, `logger *slog.Logger`
-2. Functional options (`WithStrict()`, `WithLogger()`)
-3. `DirectiveMapping` table mapping scheduler flags to `JobSpecField` strings
-4. Line-by-line scan: regex match directive -> lookup in mapping table -> apply to JobSpec
-5. Script body collected after directives end
+### Current State
 
-**Critical API surface (semver constraint):**
-- `parser.Parser` interface (3 methods)
-- `parser.Registry` struct and its methods
-- `ir.JobSpec`, `ir.Resources`, `ir.Directive` structs
-- `skypilot.ConvertJobSpec()`, `skypilot.BuildYAMLDocument()`
-- Each scheduler's `NewParser()` constructor
+`JobSpec.ArrayIndex` is a raw `string` field (e.g., `"1-100"`, `"1-10:2"`, `"1,3,5,7"`). Parsers store it verbatim. The generator emits it verbatim. No structured parsing occurs.
 
-## Feature Integration Analysis
+### Recommended Design: `ArraySpec` Struct
 
-### Feature 1: Resource Constraint Parsing
-
-**What:** Parse complex resource expressions like Slurm's `--mem-per-cpu=4G`, PBS's `-l select=2:ncpus=4:mem=8gb`, LSF's `rusage[mem=4096]`.
-
-**Integration point:** Inside each scheduler's `parseDirective()` / `applyMapping()` methods.
-
-**IR changes needed:**
+Add a new IR type in `pkg/hpcparser/ir/array.go`:
 
 ```go
-// New fields on ir.Resources (additive, non-breaking)
-type Resources struct {
-    // ... existing fields ...
+// ArraySpec is the parsed representation of an array job specification.
+// It normalizes the diverse array syntaxes across schedulers into a
+// uniform structure while preserving the raw string for round-trip.
+type ArraySpec struct {
+    // Ranges is the list of index ranges in the array specification.
+    // A single value like "5" becomes Range{Start:5, End:5, Step:1}.
+    Ranges []ArrayRange `json:"ranges" yaml:"ranges"`
 
-    // MemoryPerCPU is memory allocated per CPU core (e.g., "4G").
-    MemoryPerCPU string `json:"memory_per_cpu,omitempty" yaml:"memory_per_cpu,omitempty"`
+    // SimultaneousLimit is the maximum number of simultaneously running
+    // tasks (Slurm's %N suffix, e.g., "1-100%10" -> 10).
+    // Zero means no limit.
+    SimultaneousLimit int `json:"simultaneous_limit,omitempty" yaml:"simultaneous_limit,omitempty"`
 
-    // MemoryPerGPU is memory allocated per GPU (e.g., "16G").
-    MemoryPerGPU string `json:"memory_per_gpu,omitempty" yaml:"memory_per_gpu,omitempty"`
-
-    // MemoryPerNode is memory allocated per node (e.g., "64G").
-    MemoryPerNode string `json:"memory_per_node,omitempty" yaml:"memory_per_node,omitempty"`
-
-    // TotalTasks is the total number of tasks across all nodes.
-    TotalTasks int `json:"total_tasks,omitempty" yaml:"total_tasks,omitempty"`
-
-    // CpuCountPerNode is CPUs per node when distinct from CpuCount (per-task).
-    CpuCountPerNode int `json:"cpu_count_per_node,omitempty" yaml:"cpu_count_per_node,omitempty"`
-
-    // DiskSpace is scratch/temporary disk space requested (e.g., "100G").
-    DiskSpace string `json:"disk_space,omitempty" yaml:"disk_space,omitempty"`
-
-    // License holds license resource requests (e.g., "matlab:1").
-    Licenses []string `json:"licenses,omitempty" yaml:"licenses,omitempty"`
-
-    // CustomResources holds scheduler-specific GRES or custom resources.
-    CustomResources map[string]string `json:"custom_resources,omitempty" yaml:"custom_resources,omitempty"`
+    // Raw is the original array specification string for round-trip fidelity.
+    Raw string `json:"raw,omitempty" yaml:"raw,omitempty"`
 }
+
+// ArrayRange represents a single contiguous range within an array spec.
+type ArrayRange struct {
+    Start int `json:"start" yaml:"start"`
+    End   int `json:"end" yaml:"end"`
+    Step  int `json:"step,omitempty" yaml:"step,omitempty"` // 0 or 1 = step of 1
+}
+
+// Count returns the total number of task indices in this ArraySpec.
+func (a *ArraySpec) Count() int { ... }
+
+// Indices returns the expanded list of all task indices.
+func (a *ArraySpec) Indices() []int { ... }
 ```
 
-**New package:** None. This extends existing `ir.Resources` and each scheduler's directive mappings.
+### Where It Lives on JobSpec
 
-**Where it lives:** Each scheduler adds new `DirectiveMapping` entries and new cases in `applyMapping()`. Complex resource strings (like PBS `-l select=...`) get a helper function in the scheduler package (e.g., `pbs/resources.go`).
-
-**Impact on existing code:** Additive only. New fields have `omitempty` tags, so existing JSON/YAML output is unchanged. Existing parsers continue to work; new resource directives are added incrementally.
-
-**Recommended approach:**
-1. Add new `ir.Resources` fields
-2. Add a `NormalizeResources()` function in `ir/` that computes derived values (e.g., total memory from per-cpu * cpu-count)
-3. Update each scheduler's directive table and `applyMapping()` switch
-4. Update `skypilot.MapResources()` to use new fields
-
----
-
-### Feature 2: Environment Variable Resolution
-
-**What:** Resolve `$VAR`, `${VAR}`, `${VAR:-default}` in directive values and script body. Track which values are resolved vs. unresolvable.
-
-**Integration point:** Pre-processing step BEFORE per-scheduler parsing, or as a post-processing step on the parsed `JobSpec`.
-
-**Recommendation: Post-processing on JobSpec.** Rationale:
-- Pre-processing would require modifying the raw input before parsers see it, which is fragile (regex substitution in shell scripts is error-prone)
-- Post-processing operates on structured data: iterate over JobSpec string fields and resolve variables
-- The `Directives[]` slice preserves original values, so resolution is non-destructive
-- Users may want to see both resolved and unresolved values
-
-**New package: `pkg/hpcparser/envresolve/`**
+New field alongside the existing `ArrayIndex`:
 
 ```go
-package envresolve
-
-// Resolver resolves environment variable references in JobSpec field values.
-type Resolver struct {
-    // Env is the variable map to resolve against.
-    Env map[string]string
-
-    // TrackUnresolved records variables that could not be resolved.
-    Unresolved []UnresolvedVar
-}
-
-// UnresolvedVar records a variable reference that could not be resolved.
-type UnresolvedVar struct {
-    Name     string // Variable name
-    Field    string // Which JobSpec field contained it
-    Default  string // Default value if ${VAR:-default} syntax
-    HasDefault bool
-}
-
-// Resolve processes a JobSpec in-place, replacing variable references
-// in string fields with values from the Env map.
-func (r *Resolver) Resolve(spec *ir.JobSpec) error { ... }
-
-// ResolveString resolves variable references in a single string.
-func (r *Resolver) ResolveString(s string) string { ... }
+// ArraySpec is the parsed AST of the ArrayIndex string.
+// nil when array jobs are not specified or parsing fails.
+ArraySpec *ArraySpec `json:"array_spec,omitempty" yaml:"array_spec,omitempty"`
 ```
 
-**IR changes:** Add a field to track resolution metadata:
+**Pattern precedent:** This exactly mirrors `Constraints` (string) + `ConstraintExpr` (*ConstraintExpr). The raw string stays for backward compatibility; the structured type adds semantic access.
+
+### Cross-Scheduler Array Syntax
+
+| Scheduler    | Directive             | Syntax Example         | Notes                        |
+|--------------|-----------------------|------------------------|------------------------------|
+| Slurm        | `--array=`            | `1-100%10`, `1,3,5`   | Supports %, ranges, lists    |
+| PBS          | `-J`                  | `1-100`, `1-100:2`    | Range with step              |
+| LSF          | `-J "name[1-100]"`    | `[1-100]`, `[1-100]%5`| Embedded in job name         |
+| Grid Engine  | `-t`                  | `1-100:2`             | Range with step              |
+| HTCondor     | `queue N`             | `queue 100`            | Count-based, not range-based |
+| LoadLeveler  | N/A                   | N/A                    | No array support             |
+
+### Parser Integration
+
+Each scheduler's `applyMappingDetailed` (or equivalent) gains a new case:
 
 ```go
-type JobSpec struct {
-    // ... existing fields ...
-
-    // UnresolvedVars lists environment variables referenced but not resolved.
-    // Empty when all variables are resolved or no variables are referenced.
-    UnresolvedVars []UnresolvedVar `json:"unresolved_vars,omitempty" yaml:"unresolved_vars,omitempty"`
-}
-```
-
-**Integration with parse pipeline:**
-
-```
-Parse(io.Reader) -> JobSpec (with ${VAR} references in field values)
-                        |
-                        v
-               envresolve.Resolve(spec, envMap)
-                        |
-                        v
-                   JobSpec (with resolved values + UnresolvedVars list)
-```
-
-**Option integration:** Add `WithEnvironment(map[string]string)` to `parser.Option` and individual parser options. When set, auto-resolve after parsing. When not set, leave variables unresolved (backward-compatible default).
-
----
-
-### Feature 3: Script Generation (JobSpec -> Scheduler Script)
-
-**What:** Reverse of parsing. Take a `JobSpec` and produce a valid scheduler script for any supported scheduler.
-
-**Integration point:** Mirrors the `Parser` interface. New `Generator` interface in `parser/` package, new per-scheduler implementations.
-
-**New interface in `parser/interface.go`:**
-
-```go
-// Generator produces scheduler-specific job scripts from a JobSpec.
-// It is the inverse of Parser: Parser reads scripts, Generator writes them.
-type Generator interface {
-    // Name returns the scheduler name this generator produces (e.g., "slurm", "pbs").
-    Name() string
-
-    // Generate produces a job script from the given JobSpec.
-    // The output is a complete, valid script including shebang, directives, and body.
-    Generate(spec *ir.JobSpec, opts ...GenOption) (string, error)
-}
-
-// GenOption configures script generation behavior.
-type GenOption func(*GenConfig)
-
-type GenConfig struct {
-    // Shell is the shell for the shebang line (default: "/bin/bash").
-    Shell string
-
-    // IncludeDefaults includes directives even if they match scheduler defaults.
-    IncludeDefaults bool
-
-    // PreserveComments includes comments from the original Directives.
-    PreserveComments bool
-}
-```
-
-**New packages: One file per scheduler (co-located with parser)**
-
-```
-pkg/hpcparser/schedulers/slurm/generator.go
-pkg/hpcparser/schedulers/pbs/generator.go
-pkg/hpcparser/schedulers/lsf/generator.go
-... (one per scheduler)
-```
-
-**Registry extension:**
-
-```go
-// Add to Registry (non-breaking, new methods only)
-func (r *Registry) RegisterGenerator(name string, g Generator) { ... }
-func (r *Registry) GetGenerator(name string) (Generator, bool) { ... }
-func (r *Registry) Generate(scheduler string, spec *ir.JobSpec) (string, error) { ... }
-```
-
-**Why co-locate with parser, not a separate `generator/` package:**
-- Generators need the same `DirectiveMapping` tables the parsers use
-- Same domain expertise (scheduler-specific syntax) in one place
-- Avoids import cycles: `slurm` package already imports `ir`, generators need the same
-
-**Each generator uses the existing `DirectiveMapping` table in reverse:**
-1. Iterate over mappings
-2. For each mapping, read the corresponding `JobSpec` field
-3. If field is non-zero, emit a directive line
-4. Append script body
-
-This is the key architectural insight: the `DirectiveMapping` tables serve double duty.
-
----
-
-### Feature 4: Partial Parsing / Error Recovery
-
-**What:** When a script has errors, parse as much as possible and return both the partial `JobSpec` and errors. Currently, some errors abort parsing entirely.
-
-**Integration point:** Changes to the parse flow WITHIN each scheduler's `Parse()` method, plus `ir.JobSpec` metadata.
-
-**Current behavior analysis:**
-- Parsers already return `(spec, ErrorList)` -- the spec is partially populated
-- `ErrorList.HasErrors()` controls whether the caller sees an error
-- In permissive mode, unknown directives are stored in `Extensions` and parsing continues
-- In strict mode, unknown directives add to `ErrorList` but parsing still continues through all lines
-
-**Assessment: The existing architecture already supports partial parsing.** The pattern of `(spec, error)` where `spec` is non-nil even on error is correct. The improvements needed are:
-
-1. **Parse result metadata on JobSpec** (what was successfully parsed vs. what failed):
-
-```go
-type JobSpec struct {
-    // ... existing fields ...
-
-    // ParseCoverage indicates which fields were explicitly parsed vs defaulted vs failed.
-    // Keys are field paths (e.g., "Resources.NodeCount"), values are parse status.
-    ParseCoverage map[string]FieldStatus `json:"parse_coverage,omitempty" yaml:"parse_coverage,omitempty"`
-}
-
-type FieldStatus string
-const (
-    FieldExplicit FieldStatus = "explicit"  // Parsed from a directive
-    FieldDefault  FieldStatus = "default"   // Set by permissive default
-    FieldFailed   FieldStatus = "failed"    // Directive found but value parsing failed
-    FieldMissing  FieldStatus = "missing"   // Not present in script
-)
-```
-
-2. **Enhance error recovery in `applyMapping()` per scheduler:** Instead of silently ignoring parse failures (e.g., `strconv.Atoi` returning error and doing nothing), record the failure:
-
-```go
-// Current (slurm parser.go line 196-198):
-case "Resources.NodeCount":
-    if v, err := strconv.Atoi(value); err == nil {
-        spec.Resources.NodeCount = v
-    }
-    // BUG: silently drops the value on parse failure
-
-// Improved:
-case "Resources.NodeCount":
-    if v, err := strconv.Atoi(value); err == nil {
-        spec.Resources.NodeCount = v
-        spec.ParseCoverage["Resources.NodeCount"] = ir.FieldExplicit
+case "ArrayIndex":
+    spec.ArrayIndex = value
+    result.RecordSuccess("ArrayIndex", loc)
+    if arraySpec, err := ParseArraySpec(value, "slurm"); err == nil {
+        spec.ArraySpec = arraySpec
+        result.RecordSuccess("ArraySpec", loc)
     } else {
-        spec.ParseCoverage["Resources.NodeCount"] = ir.FieldFailed
-        errors.Add(hpcerrors.ParseError{Kind: hpcerrors.KindWarning, ...})
-    }
-```
-
-3. **New `ParseResult` wrapper (optional, non-breaking):**
-
-```go
-// In parser package - a richer return type for callers who want it
-type ParseResult struct {
-    Spec     *ir.JobSpec
-    Warnings []hpcerrors.ParseError
-    Errors   []hpcerrors.ParseError
-    Partial  bool // true if spec is incomplete due to errors
-}
-
-// New method on Registry (additive, does not change existing Parse)
-func (r *Registry) ParseDetailed(scheduler string, input io.Reader) (*ParseResult, error) { ... }
-```
-
-**Key constraint:** The existing `Parse(io.Reader) (*ir.JobSpec, error)` signature must not change. `ParseDetailed` is a new method that wraps it with richer metadata.
-
----
-
-### Feature 5: Source Location Tracking
-
-**What:** Track which line/directive produced each field value in the `JobSpec`. Enables "where did this value come from?" queries.
-
-**Integration point:** The `Directives[]` slice already captures line numbers. The gap is connecting those directives to specific JobSpec fields.
-
-**Current state:**
-- `ir.Directive` has `Line`, `Key`, `Value`, `Raw`, `Explicit`
-- But there's no link from `JobSpec.Resources.NodeCount = 4` back to "which Directive set this"
-
-**Recommended approach: Source map (separate struct, not wrapping every field)**
-
-Wrapping every IR field (e.g., `Tracked[int]` for NodeCount) would break the entire API. Instead, use a separate tracking map:
-
-```go
-// In ir/ package
-type SourceMap struct {
-    // Fields maps JobSpec field paths to their source directive(s).
-    // Key: field path (e.g., "Resources.NodeCount")
-    // Value: slice of Directive indices that contributed to this field
-    Fields map[string][]int `json:"fields,omitempty" yaml:"fields,omitempty"`
-}
-
-type JobSpec struct {
-    // ... existing fields ...
-
-    // SourceMap tracks which directives produced which field values.
-    // Indices reference the Directives slice.
-    SourceMap *SourceMap `json:"source_map,omitempty" yaml:"source_map,omitempty"`
-}
-```
-
-**Why a separate map rather than wrapping fields:**
-- **Non-breaking:** Adding a pointer field with `omitempty` does not change existing behavior
-- **Opt-in:** Only populated when source tracking is requested via option
-- **No generics needed:** Avoids `Tracked[T]` which would change every field type
-- **Queryable:** `spec.SourceMap.Fields["Resources.NodeCount"]` -> `[3]` -> `spec.Directives[3]`
-
-**Integration with parsers:** Each parser's `applyMapping()` records the directive index:
-
-```go
-func (p *slurmParser) applyMapping(spec *ir.JobSpec, mapping DirectiveMapping, ...) {
-    directiveIdx := len(spec.Directives) // about to be appended
-    // ... existing apply logic ...
-    if spec.SourceMap != nil {
-        spec.SourceMap.Fields[mapping.JobSpecField] = append(
-            spec.SourceMap.Fields[mapping.JobSpecField], directiveIdx,
-        )
-    }
-}
-```
-
-**Option:** `WithSourceTracking()` initializes `spec.SourceMap` in Parse(). Without the option, `SourceMap` is nil (zero overhead, fully backward-compatible).
-
----
-
-### Feature 6: Coverage Matrix
-
-**What:** Report which directives each parser supports. Enables "what can this library parse?" documentation and gap analysis.
-
-**Integration point:** Static metadata on each parser, queryable via Registry.
-
-**New interface method (extends Parser, BREAKING if mandatory):**
-
-**Recommendation: Use a separate optional interface to avoid breaking Parser.**
-
-```go
-// In parser package
-type CoverageReporter interface {
-    // Coverage returns the list of directives this parser supports,
-    // with metadata about each.
-    Coverage() []DirectiveCoverage
-}
-
-type DirectiveCoverage struct {
-    // Flag is the scheduler-specific directive (e.g., "--nodes", "-l").
-    Flag string
-
-    // Aliases are alternate forms (e.g., "-N" for "--nodes").
-    Aliases []string
-
-    // JobSpecField is the target field in JobSpec.
-    JobSpecField string
-
-    // Category groups directives (e.g., "resources", "output", "scheduling").
-    Category string
-
-    // Status indicates support level.
-    Status CoverageStatus
-}
-
-type CoverageStatus string
-const (
-    CoverageFull    CoverageStatus = "full"     // Fully parsed and mapped
-    CoveragePartial CoverageStatus = "partial"  // Parsed but some values ignored
-    CoverageStored  CoverageStatus = "stored"   // Stored in Extensions, not mapped
-    CoverageIgnored CoverageStatus = "ignored"  // Known but intentionally skipped
-)
-```
-
-**Per-scheduler implementation:** Each scheduler already has a `DirectiveMapping` table. Coverage can be derived from it:
-
-```go
-// In slurm/parser.go
-func (p *slurmParser) Coverage() []parser.DirectiveCoverage {
-    var coverage []parser.DirectiveCoverage
-    for _, m := range slurmDirectives {
-        coverage = append(coverage, parser.DirectiveCoverage{
-            Flag:         m.SBATCHFlag,
-            JobSpecField: m.JobSpecField,
-            Category:     categorize(m.JobSpecField),
-            Status:       parser.CoverageFull,
+        result.AddDiagnostic(ir.ParseDiagnostic{
+            Severity: ir.SeverityWarning,
+            Location: loc,
+            Field:    "ArraySpec",
+            RawValue: value,
+            Message:  fmt.Sprintf("array spec parse failed: %v", err),
         })
     }
-    return coverage
-}
 ```
 
-**Registry aggregation:**
+**Where the parser lives:** New package `pkg/hpcparser/array/` with per-scheduler parse functions. Similar to how `pkg/hpcparser/constraint/` has `slurm.go`, `pbs.go`, `lsf.go`.
+
+```
+pkg/hpcparser/array/
+    slurm.go       ParseSlurmArray(s string) (*ir.ArraySpec, error)
+    pbs.go         ParsePBSArray(s string) (*ir.ArraySpec, error)
+    lsf.go         ParseLSFArray(s string) (*ir.ArraySpec, error)
+    gridengine.go  ParseGridEngineArray(s string) (*ir.ArraySpec, error)
+    htcondor.go    ParseHTCondorArray(s string) (*ir.ArraySpec, error)
+    common.go      Shared range-parsing utilities
+```
+
+## Integration Point 2: DependencySpec in the IR
+
+### Current State
+
+`JobSpec.Dependencies` is `[]string` storing raw dependency expressions verbatim (e.g., `"afterok:12345:12346"`). No structured parsing occurs.
+
+### Recommended Design: `DependencySpec` Struct
+
+Add a new IR type in `pkg/hpcparser/ir/dependency.go`:
 
 ```go
-// In registry.go
-func (r *Registry) CoverageMatrix() map[string][]DirectiveCoverage {
-    matrix := make(map[string][]DirectiveCoverage)
-    for name, p := range r.parsers {
-        if cr, ok := p.(CoverageReporter); ok {
-            matrix[name] = cr.Coverage()
-        }
-    }
-    return matrix
+// DependencyType represents the kind of dependency relationship.
+type DependencyType string
+
+const (
+    DepAfterOK     DependencyType = "afterok"      // Run after jobs succeed
+    DepAfterNotOK  DependencyType = "afternotok"    // Run after jobs fail
+    DepAfterAny    DependencyType = "afterany"      // Run after jobs complete (any status)
+    DepAfter       DependencyType = "after"         // Run after jobs start
+    DepBeforeOK    DependencyType = "beforeok"      // Run before (Slurm-specific)
+    DepSingleton   DependencyType = "singleton"     // Only one instance at a time
+    DepDAGParent   DependencyType = "dag_parent"    // DAGMan parent relationship
+)
+
+// DependencyEdge represents a single dependency relationship.
+type DependencyEdge struct {
+    // Type is the dependency relationship kind.
+    Type DependencyType `json:"type" yaml:"type"`
+
+    // JobIDs is the list of job IDs this edge depends on.
+    // Empty for singleton dependencies.
+    JobIDs []string `json:"job_ids,omitempty" yaml:"job_ids,omitempty"`
+
+    // JobNames is the list of job names this edge depends on.
+    // Used by HTCondor DAGMan and LoadLeveler where names are used instead of IDs.
+    JobNames []string `json:"job_names,omitempty" yaml:"job_names,omitempty"`
+}
+
+// DependencySpec is the parsed representation of job dependencies.
+// It normalizes the diverse dependency syntaxes across schedulers.
+type DependencySpec struct {
+    // Edges is the list of dependency relationships.
+    Edges []DependencyEdge `json:"edges" yaml:"edges"`
+
+    // Raw holds the original dependency strings for round-trip fidelity.
+    Raw []string `json:"raw,omitempty" yaml:"raw,omitempty"`
 }
 ```
 
-**Why optional interface:** The `CoverageReporter` interface is separate from `Parser`. Existing third-party parsers implementing `Parser` will not break. The Registry uses a type assertion to check if a parser also implements `CoverageReporter`.
+### Where It Lives on JobSpec
 
----
-
-## New Component Summary
-
-### New Packages
-
-| Package | Purpose | Depends On |
-|---------|---------|------------|
-| `pkg/hpcparser/envresolve/` | Environment variable resolution | `ir` |
-
-### New Files in Existing Packages
-
-| File | Package | Purpose |
-|------|---------|---------|
-| `ir/sourcemap.go` | `ir` | SourceMap type, FieldStatus type |
-| `ir/normalize.go` | `ir` | NormalizeResources() for derived resource values |
-| `parser/generator.go` | `parser` | Generator interface, GenOption, GenConfig |
-| `parser/coverage.go` | `parser` | CoverageReporter interface, DirectiveCoverage type |
-| `schedulers/slurm/generator.go` | `slurm` | Slurm script generator |
-| `schedulers/pbs/generator.go` | `pbs` | PBS script generator |
-| `schedulers/lsf/generator.go` | `lsf` | LSF script generator |
-| `schedulers/gridengine/generator.go` | `gridengine` | SGE script generator |
-| `schedulers/htcondor/generator.go` | `htcondor` | HTCondor submit file generator |
-| `schedulers/loadleveler/generator.go` | `loadleveler` | LoadLeveler script generator |
-
-### Modified Files
-
-| File | Change |
-|------|--------|
-| `ir/types.go` | Add new Resources fields, UnresolvedVars, ParseCoverage, SourceMap |
-| `ir/directive.go` | No changes needed |
-| `parser/interface.go` | No changes (Generator is a new interface, not modifying Parser) |
-| `parser/registry.go` | Add RegisterGenerator(), GetGenerator(), Generate(), ParseDetailed(), CoverageMatrix() |
-| `parser/options.go` | Add WithSourceTracking(), WithEnvironment() options |
-| `schedulers/register.go` | Add RegisterAllGenerators() convenience function |
-| `schedulers/*/parser.go` | Enhanced applyMapping() for source tracking, error recovery, new directive mappings |
-| `schedulers/*/types.go` | New DirectiveMapping entries for resource constraints |
-| `skypilot/resources.go` | MapResources() updated to use new Resources fields |
-
-### Types Added to Existing Packages
-
-| Package | Type | Kind |
-|---------|------|------|
-| `ir` | `FieldStatus` | string enum |
-| `ir` | `SourceMap` | struct |
-| `ir` | `UnresolvedVar` | struct (moved from envresolve for IR co-location) |
-| `parser` | `Generator` | interface |
-| `parser` | `GenOption`, `GenConfig` | functional option types |
-| `parser` | `CoverageReporter` | interface |
-| `parser` | `DirectiveCoverage`, `CoverageStatus` | struct + enum |
-| `parser` | `ParseResult` | struct |
-
----
-
-## Data Flow: Before and After
-
-### Current Flow
-
-```
-io.Reader --> Parser.Parse() --> ir.JobSpec --> skypilot.ConvertJobSpec() --> SkyTask
+```go
+// DependencySpec is the parsed structure of the Dependencies strings.
+// nil when no dependencies are specified or parsing fails.
+DependencySpec *DependencySpec `json:"dependency_spec,omitempty" yaml:"dependency_spec,omitempty"`
 ```
 
-### v2.0 Flow
+**Pattern precedent:** Same as ArraySpec -- raw `Dependencies []string` coexists with structured `DependencySpec *DependencySpec`.
+
+### Cross-Scheduler Dependency Syntax
+
+| Scheduler    | Directive             | Syntax Example                     | Notes                            |
+|--------------|-----------------------|------------------------------------|----------------------------------|
+| Slurm        | `--dependency=`       | `afterok:12345:12346`              | Type:ID:ID colon-separated       |
+| PBS          | `-W depend=`          | `afterok:12345.pbs01`              | Type:JobID with server suffix     |
+| LSF          | `-w`                  | `done(12345) && done(12346)`       | Function-call syntax             |
+| Grid Engine  | `-hold_jid`           | `job1,job2`                        | Name-based, comma-separated      |
+| HTCondor     | DAGMan                | `PARENT A CHILD B`                 | Graph-based in DAG files         |
+| LoadLeveler  | `# @ dependency`      | `(jobname == "step1")`             | Expression-based                 |
+
+### Parser Integration
+
+New package `pkg/hpcparser/dependency/`:
 
 ```
-io.Reader --> Parser.Parse() --> ir.JobSpec
-                                     |
-                    +----------------+----------------+
-                    |                |                |
-                    v                v                v
-            envresolve.Resolve  SourceMap       ParseCoverage
-            (optional)          (optional)       (optional)
-                    |                |                |
-                    +----------------+----------------+
-                                     |
-                    +----------------+----------------+
-                    |                                 |
-                    v                                 v
-        skypilot.ConvertJobSpec()            Generator.Generate()
-                    |                                 |
-                    v                                 v
-              SkyTask YAML                   Scheduler Script
+pkg/hpcparser/dependency/
+    slurm.go       ParseSlurmDependency(s string) (*ir.DependencySpec, error)
+    pbs.go         ParsePBSDependency(s string) (*ir.DependencySpec, error)
+    lsf.go         ParseLSFDependency(s string) (*ir.DependencySpec, error)
+    gridengine.go  ParseGridEngineDependency(s string) (*ir.DependencySpec, error)
+    htcondor.go    ParseHTCondorDependency(deps [][]string) (*ir.DependencySpec, error)
+    common.go      Shared types, normalization
 ```
 
-**Key insight:** All new features are ADDITIVE to the existing flow. No existing paths are modified, only new branches are added.
+Each scheduler parser calls its dependency parser in the same pattern as constraint parsing. The HTCondor case is special: it already parses DAGMan relationships in `dagman.go` -- the new code normalizes the `dagDependencies` extension data into the structured `DependencySpec`.
 
----
+### DAGMan Integration
 
-## Dependency Graph Between Features
+The existing `htcondor/dagman.go` already parses `PARENT/CHILD` relationships into `spec.Extensions["dagDependencies"]` as `[][]string`. The refactoring converts this to `DependencySpec`:
+
+```go
+// In htcondor/dagman.go ParseDAG():
+// Instead of: spec.Extensions["dagDependencies"] = dependencies
+// Now:
+depSpec := &ir.DependencySpec{}
+for _, pair := range dependencies {
+    depSpec.Edges = append(depSpec.Edges, ir.DependencyEdge{
+        Type:     ir.DepDAGParent,
+        JobNames: []string{pair[0]},  // parent
+    })
+}
+spec.DependencySpec = depSpec
+```
+
+## Integration Point 3: Generator Updates
+
+### Array Translation
+
+Generators already handle `ArrayIndex` as a raw string passthrough. With `ArraySpec`, generators can intelligently translate between scheduler syntaxes:
+
+```go
+// In slurm/generator.go Generate():
+if spec.ArraySpec != nil {
+    writeDirective(&b, "array", FormatSlurmArray(spec.ArraySpec))
+} else if spec.ArrayIndex != "" {
+    writeDirective(&b, "array", spec.ArrayIndex)  // fallback
+}
+```
+
+New format functions per scheduler in `pkg/hpcparser/array/`:
+
+```go
+func FormatSlurmArray(a *ir.ArraySpec) string   // "1-100%10"
+func FormatPBSArray(a *ir.ArraySpec) string      // "1-100:2"
+func FormatLSFArray(a *ir.ArraySpec) string      // "[1-100]%5"
+func FormatGridEngineArray(a *ir.ArraySpec) string // "1-100:2"
+```
+
+### Dependency Translation
+
+Same pattern. Generators use `DependencySpec` when available for cross-scheduler translation, falling back to raw `Dependencies` strings:
+
+```go
+if spec.DependencySpec != nil {
+    writeDirective(&b, "dependency", FormatSlurmDependency(spec.DependencySpec))
+} else if len(spec.Dependencies) > 0 {
+    writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
+}
+```
+
+## Integration Point 4: Coverage Matrix Updates
+
+### New Coverage Entries
+
+Each scheduler's `coverageReporter` gains entries for ArraySpec and DependencySpec:
+
+```go
+// In slurm/coverage.go:
+{
+    Directive: "--array",
+    Status:    coverage.StatusSupported,
+    MapsTo:    "JobSpec.ArraySpec",  // Updated from "JobSpec.ArrayIndex"
+},
+{
+    Directive: "--dependency",
+    Aliases:   []string{"-d"},
+    Status:    coverage.StatusSupported,
+    MapsTo:    "JobSpec.DependencySpec",  // Updated from "JobSpec.Dependencies"
+},
+```
+
+The equivalence matrix auto-generates from `MapsTo` paths, so updating the `MapsTo` values to reference the structured types automatically creates cross-scheduler equivalence entries for "arrayspec" and "dependencyspec" concepts.
+
+## Integration Point 5: Python SDK Updates
+
+### New Pydantic Models
+
+Following the exact pattern of `ConstraintExpr`, `Chunk`, `Placement`, `ResourceRequirement`:
+
+```python
+# In sdk/hpcparser/src/hpcparser/models.py:
+
+class ArrayRange(BaseModel):
+    """Single range within an array specification."""
+    start: int = Field(ge=0)
+    end: int = Field(ge=0)
+    step: int = Field(default=1, ge=0)
+    model_config = {"extra": "ignore"}
+
+class ArraySpec(BaseModel):
+    """Parsed array job specification."""
+    ranges: List[ArrayRange] = Field(default_factory=list)
+    simultaneous_limit: int = Field(default=0, ge=0)
+    raw: str = Field(default="")
+    model_config = {"extra": "ignore"}
+
+    def count(self) -> int:
+        """Total number of task indices."""
+        ...
+
+class DependencyEdge(BaseModel):
+    """Single dependency relationship."""
+    type: str = Field(default="")
+    job_ids: Optional[List[str]] = Field(default=None)
+    job_names: Optional[List[str]] = Field(default=None)
+    model_config = {"extra": "ignore"}
+
+class DependencySpec(BaseModel):
+    """Parsed job dependency specification."""
+    edges: List[DependencyEdge] = Field(default_factory=list)
+    raw: Optional[List[str]] = Field(default=None)
+    model_config = {"extra": "ignore"}
+```
+
+New fields on `JobSpec`:
+
+```python
+# In JobSpec class:
+array_spec: Optional[ArraySpec] = Field(default=None)
+dependency_spec: Optional[DependencySpec] = Field(default=None)
+```
+
+**The SDK communicates via JSON subprocess calls.** The Go binary serializes these new types via JSON tags. The Pydantic models deserialize them. No protocol changes needed -- just new optional fields on the existing JSON contract.
+
+## Integration Point 6: WASM Build
+
+### What Gets Included
+
+The WASM target exposes pure parsing functionality -- no filesystem, no network, no CLI, no cloud deployment:
+
+**Include:**
+- `pkg/hpcparser/ir/` -- All IR types (JobSpec, ArraySpec, DependencySpec, etc.)
+- `pkg/hpcparser/parser/` -- Parser interface, Registry, DetectionResult
+- `pkg/hpcparser/generator/` -- Generator interface, Registry, format helpers
+- `pkg/hpcparser/constraint/` -- All constraint parsers
+- `pkg/hpcparser/array/` -- All array parsers (new)
+- `pkg/hpcparser/dependency/` -- All dependency parsers (new)
+- `pkg/hpcparser/envvar/` -- VarTable, Detect (pure string analysis)
+- `pkg/hpcparser/coverage/` -- CoverageReporter, EquivalenceMatrix
+- `pkg/hpcparser/errors/` -- Error types
+- `pkg/hpcparser/schedulers/` -- All 6 scheduler parsers + generators + coverage
+
+**Exclude:**
+- `cmd/hpcparser/` -- CLI (cobra, os.Exit, filesystem I/O)
+- `pkg/hpcparser/skypilot/` -- SkyPilot integration (exec, YAML gen for deployment)
+- `sdk/hpcparser/` -- Python SDK (subprocess wrapper, not relevant for WASM)
+- All cloud SDKs (AWS, GCP, Azure, etc.)
+- Database packages, Kubernetes packages, etc.
+
+### WASM API Surface
+
+A new `cmd/hpcparser-wasm/main.go` entry point using `syscall/js`:
+
+```go
+//go:build js && wasm
+
+package main
+
+import (
+    "syscall/js"
+    "encoding/json"
+    "strings"
+
+    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
+    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
+    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
+)
+
+var parserRegistry *parser.Registry
+var generatorRegistry *generator.GeneratorRegistry
+
+func main() {
+    parserRegistry = schedulers.NewDefaultRegistry()
+    generatorRegistry = schedulers.NewDefaultGeneratorRegistry()
+
+    js.Global().Set("hpcparser", js.ValueOf(map[string]interface{}{
+        "parse":          js.FuncOf(parse),
+        "parseDetailed":  js.FuncOf(parseDetailed),
+        "detect":         js.FuncOf(detect),
+        "generate":       js.FuncOf(generate),
+        "convert":        js.FuncOf(convert),
+        "validate":       js.FuncOf(validate),
+    }))
+
+    // Block forever (WASM module stays alive).
+    select {}
+}
+```
+
+**Recommended functions to expose:**
+
+| Function | Signature (JS) | Purpose |
+|----------|----------------|---------|
+| `parse` | `parse(script: string, scheduler?: string) -> JobSpec JSON` | Core parsing |
+| `detect` | `detect(script: string) -> DetectionResult JSON` | Auto-detect scheduler |
+| `generate` | `generate(jobSpecJSON: string, targetScheduler: string) -> string` | Generate script |
+| `convert` | `convert(script: string, fromScheduler: string, toScheduler: string) -> string` | Parse + generate |
+| `validate` | `validate(script: string, scheduler?: string) -> ValidationResult JSON` | Validate script |
+| `parseDetailed` | `parseDetailed(script: string, scheduler?: string) -> ParseResult JSON` | Rich diagnostics |
+
+**Do NOT expose:** SkyPilot conversion, deploy, cloud operations, file system operations.
+
+### WASM Build Isolation Strategy
+
+**Option A: Build tags (recommended)**
+
+The existing code is already WASM-compatible because:
+1. All parsers read from `io.Reader` (strings.NewReader in WASM)
+2. No filesystem access in parser/generator code
+3. No network access in parser/generator code
+4. Only dependency is `log/slog` which works in WASM
+
+The only concern is transitive dependencies from `go.mod`. The WASM entry point only imports `pkg/hpcparser/...` packages, which have minimal external deps:
+- `participle/v2` (constraint grammar) -- pure Go, WASM-safe
+- Standard library only for everything else
+
+**The SkyPilot package** imports `os/exec` for `sky launch` -- but since the WASM entry point does not import `skypilot/`, this is not pulled in.
+
+**Build command:**
+```bash
+GOOS=js GOARCH=wasm go build -o hpcparser.wasm ./cmd/hpcparser-wasm/
+```
+
+**Option B: Separate go.mod (not recommended)**
+
+Creating a separate module would cause import path issues and duplicate code. Avoid this.
+
+### WASM Size Optimization
+
+Estimated unoptimized WASM size: ~8-15 MB (Go WASM is notoriously large).
+
+Mitigation strategies:
+1. `tinygo` -- Can reduce to 1-3 MB but may have compatibility issues with `participle/v2` (reflection-heavy)
+2. `-ldflags="-s -w"` -- Strip debug info, saves ~30%
+3. Brotli/gzip compression -- 3-5x reduction for network transfer
+4. Consider exposing only `parse` and `detect` in a minimal WASM build to reduce dead-code inclusion
+
+**Recommendation:** Start with standard Go WASM + compression. Only pursue TinyGo if size is a hard blocker for the target use case (browser vs. server-side WASM).
+
+## Integration Point 7: Existing Parsers I/O Pattern
+
+All existing parsers follow the same I/O pattern, which is WASM-friendly:
+
+```go
+func (p *slurmParser) Parse(r io.Reader) (*ir.JobSpec, error)
+func (p *slurmParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.ParseResult, error)
+```
+
+Input: `io.Reader` (can be `strings.NewReader` in WASM)
+Output: Go struct serialized to JSON
+
+No filesystem access. No network. No goroutine pools. This is ideal for WASM.
+
+## Component Dependency Graph
 
 ```
-Feature 1: Resource Constraints  (IR changes)
-    |
-    v
-Feature 5: Source Tracking       (needs IR fields to exist to track them)
-    |
-    v
-Feature 4: Partial Parse         (needs source tracking to report what succeeded/failed)
-    |
-    v
-Feature 6: Coverage Matrix       (needs directive tables to be complete from Feature 1)
-
-Feature 2: Env Resolution        (independent, operates on existing string fields)
-
-Feature 3: Script Generation     (depends on Feature 1 for complete resource round-trip)
-    |
-    +--- also benefits from Feature 6 (uses coverage to know what to generate)
+ir/ (zero dependencies within hpcparser)
+  ^
+  |--- constraint/ (depends on ir/)
+  |--- array/ (depends on ir/)         [NEW]
+  |--- dependency/ (depends on ir/)     [NEW]
+  |--- envvar/ (depends on ir/)
+  |--- errors/ (no deps)
+  |
+  |--- parser/ (depends on ir/, errors/)
+  |--- generator/ (depends on ir/)
+  |--- coverage/ (no deps on ir/)
+  |
+  |--- schedulers/*/ (depends on ir/, parser/, generator/, coverage/,
+  |                    constraint/, array/, dependency/, envvar/, errors/)
+  |
+  |--- skypilot/ (depends on ir/)       [EXCLUDED from WASM]
+  |
+  v
+cmd/hpcparser/  (depends on schedulers/, parser/, generator/, coverage/)  [EXCLUDED from WASM]
+cmd/hpcparser-wasm/  (depends on schedulers/, parser/, generator/)        [NEW, WASM only]
+sdk/hpcparser/  (Python, talks to cmd/hpcparser via subprocess)
 ```
 
 ## Suggested Build Order
 
-Based on dependencies and risk:
+### Phase A: IR Types + Array Parsing (Foundation)
 
-### Phase 1: IR Foundation & Resource Constraints
-**Features:** 1 (Resource Constraints) + 5 (Source Tracking infrastructure)
-**Rationale:** All other features depend on the IR being complete. Resource constraint parsing is the most straightforward extension -- it follows the exact same pattern as existing code (add fields, add mappings, add cases). Source tracking infrastructure (the `SourceMap` type and `ir/sourcemap.go`) should be added now even if not wired into parsers yet, because it shapes how applyMapping() evolves.
+1. Add `ir/array.go` -- ArraySpec, ArrayRange types
+2. Add `ir/dependency.go` -- DependencySpec, DependencyEdge, DependencyType
+3. Add `ArraySpec` and `DependencySpec` fields to `JobSpec` in `ir/types.go`
+4. Update Python SDK models with ArraySpec, DependencySpec, ArrayRange, DependencyEdge
 
-**Deliverables:**
-- New `ir.Resources` fields
-- `ir.SourceMap` type definition
-- `ir.NormalizeResources()` helper
-- Updated directive tables in all 6 schedulers
-- Updated `skypilot.MapResources()`
+**Rationale:** IR types are the foundation. All downstream work depends on these being defined. Adding both at once avoids two rounds of JobSpec changes.
 
-### Phase 2: Error Recovery & Source Tracking Wiring
-**Features:** 4 (Partial Parsing) + 5 (wire Source Tracking into parsers)
-**Rationale:** With IR fields defined, enhance `applyMapping()` in all parsers to (a) record source locations in SourceMap and (b) report parse failures properly instead of silent drops. This is the hardest phase because it touches all 6 parser implementations.
+### Phase B: Array Parsers (Per-Scheduler)
 
-**Deliverables:**
-- `WithSourceTracking()` parser option
-- `ParseResult` type and `ParseDetailed()` on Registry
-- Updated `applyMapping()` in all 6 parsers
-- `ParseCoverage` map populated during parsing
+1. Create `pkg/hpcparser/array/` package with shared utilities
+2. Implement `ParseSlurmArray()` -- most common, best for validation
+3. Implement `ParsePBSArray()`, `ParseGridEngineArray()` -- similar syntax
+4. Implement `ParseLSFArray()` -- embedded in job name, more complex
+5. Implement `ParseHTCondorArray()` -- count-based, different model
+6. Wire into each scheduler's parser (same pattern as constraint parsing)
+7. Update generators to use ArraySpec for cross-scheduler translation
+8. Update coverage tables with new MapsTo paths
+9. Add test fixtures for each scheduler's array syntax
 
-### Phase 3: Environment Resolution
-**Feature:** 2 (Environment Variable Resolution)
-**Rationale:** Independent of other features. Can be built in parallel with Phase 2 if resources allow. Clean boundary (new package, operates on existing JobSpec).
+### Phase C: Dependency Parsers (Per-Scheduler)
 
-**Deliverables:**
-- `pkg/hpcparser/envresolve/` package
-- `WithEnvironment()` parser option
-- `UnresolvedVars` field on JobSpec
+1. Create `pkg/hpcparser/dependency/` package with shared types
+2. Implement `ParseSlurmDependency()` -- type:id:id format
+3. Implement `ParsePBSDependency()` -- similar to Slurm with server suffix
+4. Implement `ParseGridEngineDependency()` -- name-based
+5. Implement `ParseLSFDependency()` -- function-call syntax (most complex)
+6. Refactor `htcondor/dagman.go` to produce DependencySpec
+7. Wire into each scheduler's parser
+8. Update generators for cross-scheduler dependency translation
+9. Update coverage tables
 
-### Phase 4: Script Generation
-**Feature:** 3 (Script Generation)
-**Rationale:** Needs complete resource fields (Phase 1) and benefits from source tracking (Phase 2) for round-trip fidelity. This is a large feature (6 generators) but follows a clear pattern.
+### Phase D: WASM Build
 
-**Deliverables:**
-- `Generator` interface in `parser/`
-- 6 generator implementations
-- `RegisterAllGenerators()` convenience function
-- `Registry.Generate()` method
+1. Create `cmd/hpcparser-wasm/main.go` with syscall/js bindings
+2. Expose `parse`, `detect`, `generate`, `convert`, `validate`, `parseDetailed`
+3. Build and test: `GOOS=js GOARCH=wasm go build`
+4. Add JavaScript wrapper/loader (wasm_exec.js from Go distribution)
+5. Size optimization (strip flags, compression)
+6. Integration tests in Node.js or browser environment
 
-### Phase 5: Coverage Matrix
-**Feature:** 6 (Coverage Matrix)
-**Rationale:** Needs complete directive tables from Phase 1 and works best after generators exist (Phase 4) so coverage can report what's both parseable and generatable. Low complexity, high documentation value.
-
-**Deliverables:**
-- `CoverageReporter` interface
-- Coverage implementations in all 6 schedulers
-- `Registry.CoverageMatrix()` aggregation
-
----
+**Rationale for ordering:** D depends on B and C being complete (WASM should expose the full feature set). B and C are independent and could be parallelized, but B (array) is simpler and establishes the pattern for C.
 
 ## Anti-Patterns to Avoid
 
-### Anti-Pattern 1: Modifying the Parser Interface
-**What:** Adding methods to `parser.Parser` (e.g., `Generate()`, `Coverage()`)
-**Why bad:** Breaks every existing implementation including any third-party parsers. Violates semver.
-**Instead:** Use separate interfaces (`Generator`, `CoverageReporter`) and type assertions.
+### 1. Putting WASM Logic in Parser Packages
 
-### Anti-Pattern 2: Wrapping IR Fields with Generics
-**What:** `type Tracked[T any] struct { Value T; Source Directive }` for every field
-**Why bad:** Changes every field type, breaks all consumers, requires Go 1.18+, makes JSON serialization complex.
-**Instead:** Use a separate `SourceMap` that references `Directives[]` by index.
+Do NOT add `//go:build js` tags to parser code. The parsers are already WASM-safe. The WASM entry point is a thin wrapper in its own `cmd/` package.
 
-### Anti-Pattern 3: Pre-processing Environment Variables
-**What:** String-replacing `$VAR` in the raw input before parsing
-**Why bad:** Regex substitution in shell scripts is fragile (heredocs, single-quoted strings, escaped dollars). Destroys provenance -- the `Directives[].Raw` field would show resolved values instead of originals.
-**Instead:** Post-process the structured `JobSpec` fields, preserving originals in `Directives[]`.
+### 2. Breaking the Raw + Structured Dual Pattern
 
-### Anti-Pattern 4: Global Mutable State for Source Tracking
-**What:** Package-level variables to track parse state
-**Why bad:** Parsers must be safe for concurrent use (documented in interface.go). Global state breaks thread safety.
-**Instead:** Source tracking state lives on the `JobSpec` itself (per-parse instance).
+Do NOT remove `ArrayIndex` or `Dependencies` fields when adding `ArraySpec` and `DependencySpec`. The raw fields provide backward compatibility and round-trip fidelity. The structured fields provide semantic access. Both coexist.
 
-### Anti-Pattern 5: Monolithic Resource Parsing Helper
-**What:** One shared `ParseResourceString()` that handles all schedulers
-**Why bad:** Resource syntax varies wildly (Slurm `--gres=gpu:4`, PBS `-l select=2:ncpus=4`, LSF `rusage[mem=4096]`). A unified parser would be a mess of conditionals.
-**Instead:** Keep resource parsing per-scheduler. Share only the normalization step (`ir.NormalizeResources()`).
+### 3. Scheduler-Specific Types in IR
 
-## Patterns to Follow
+Do NOT add Slurm-specific or PBS-specific fields to the IR types. `ArraySpec` and `DependencySpec` must be scheduler-agnostic. Scheduler-specific details (like PBS server suffixes in job IDs) stay in the per-scheduler parser code, not in the IR.
 
-### Pattern 1: Optional Interface Extension
-**What:** New capabilities as separate interfaces checked via type assertion
-**When:** Adding capability to an existing interface without breaking it
-**Example:**
-```go
-if cr, ok := p.(CoverageReporter); ok {
-    coverage := cr.Coverage()
-}
+### 4. Tight Coupling Between Array and Dependency
+
+Do NOT make `DependencyEdge` reference `ArraySpec`. While array jobs can have dependencies between sub-tasks, the dependency graph operates at the job level. Array task-level dependencies are scheduler-specific and should use `Extensions` if needed.
+
+### 5. WASM Binary Including Cloud SDKs
+
+The `go.mod` includes massive cloud SDK dependencies (AWS, GCP, Azure, OCI). Ensure the WASM entry point's import graph NEVER transitively reaches these. Verify with:
+```bash
+GOOS=js GOARCH=wasm go build -v ./cmd/hpcparser-wasm/ 2>&1 | grep -v "pkg/hpcparser"
 ```
-
-### Pattern 2: Additive IR with omitempty
-**What:** New fields on existing structs with `omitempty` JSON/YAML tags
-**When:** Extending the IR without breaking existing serialization
-**Example:** All new `Resources` fields use `omitempty`.
-
-### Pattern 3: Option-Gated Behavior
-**What:** New behavior only activates when explicitly requested via functional option
-**When:** Adding features that have performance or compatibility implications
-**Example:** `WithSourceTracking()` -- without it, `SourceMap` is nil and zero overhead.
-
-### Pattern 4: DirectiveMapping Table Reuse
-**What:** Generators read the same `DirectiveMapping` tables that parsers use
-**When:** Building the reverse (generation) of an existing forward (parsing) path
-**Example:** Slurm generator iterates `slurmDirectives` to emit `#SBATCH` lines.
 
 ## Scalability Considerations
 
-| Concern | Current (6 schedulers) | At 12 schedulers | At 20+ schedulers |
-|---------|------------------------|-------------------|-------------------|
-| Registry lookup | O(n) detect, fine | Still fine | Consider index by directive prefix |
-| IR size | ~20 fields, small | Same IR | Same IR (scheduler-specific goes in Extensions) |
-| Generator maintenance | 6 files | 12 files | Consider code generation from DirectiveMapping tables |
-| Test matrix | 6 * N test cases | 12 * N | Table-driven tests with shared test fixtures |
+| Concern | Impact | Mitigation |
+|---------|--------|------------|
+| WASM binary size | 8-15 MB uncompressed | Brotli compression (2-4 MB), lazy loading |
+| Array spec with 1M indices | Memory pressure from Indices() | Lazy expansion, Count() without materialization |
+| Dependency graph cycles | Invalid but possible in user input | Cycle detection in DependencySpec.Validate() |
+| Cross-scheduler translation loss | Not all features translate | Diagnostics on untranslatable features, warnings not errors |
 
 ## Sources
 
-- Direct codebase analysis: `pkg/hpcparser/` (all files read and analyzed)
-- Interface design: `parser/interface.go` -- the `Parser` interface contract
-- IR design: `ir/types.go`, `ir/directive.go` -- the JobSpec exchange format
-- Parser pattern: `schedulers/slurm/parser.go` -- canonical implementation
-- Directive tables: `schedulers/slurm/types.go` -- the mapping pattern
-- Registry: `parser/registry.go` -- registration and detection flow
-- Conversion: `skypilot/convert.go`, `skypilot/resources.go` -- downstream consumer
-- Error types: `errors/errors.go` -- existing error handling patterns
+All findings based on direct source code analysis of the following files:
+- `pkg/hpcparser/ir/types.go` (JobSpec definition, existing ArrayIndex and Dependencies fields)
+- `pkg/hpcparser/ir/constraint.go` (ConstraintExpr pattern to follow)
+- `pkg/hpcparser/parser/interface.go` (Parser, DetailedParser interfaces)
+- `pkg/hpcparser/parser/registry.go` (Registry pattern)
+- `pkg/hpcparser/generator/interface.go` (Generator interface)
+- `pkg/hpcparser/coverage/reporter.go` (CoverageReporter interface)
+- `pkg/hpcparser/coverage/equivalence.go` (EquivalenceMatrix auto-generation from MapsTo)
+- `pkg/hpcparser/schedulers/slurm/parser.go` (reference parser implementation, constraint wiring pattern)
+- `pkg/hpcparser/schedulers/slurm/types.go` (DirectiveMapping, existing --array and --dependency mappings)
+- `pkg/hpcparser/schedulers/slurm/generator.go` (reference generator, existing ArrayIndex and Dependencies handling)
+- `pkg/hpcparser/schedulers/slurm/coverage.go` (coverage table pattern)
+- `pkg/hpcparser/schedulers/htcondor/dagman.go` (existing DAGMan parser, dependency structure)
+- `pkg/hpcparser/skypilot/convert.go` (SkyPilot integration, excluded from WASM)
+- `sdk/hpcparser/src/hpcparser/models.py` (Python SDK Pydantic models, existing ConstraintExpr pattern)
+- `testdata/slurm/002-array-jobs.sh` (existing array test fixture)
+- `testdata/slurm/005-dependencies.sh` (existing dependency test fixture)
+- `go.mod` (Go 1.25, dependency list for WASM compatibility assessment)
