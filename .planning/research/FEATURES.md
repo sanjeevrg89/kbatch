@@ -1,755 +1,610 @@
-# Feature Research: v2.0 Parsing Intelligence & Production Readiness
+# Feature Landscape: Array Jobs, Dependency Graphs, and WASM
 
-**Domain:** HPC Job Script Parser Library (v2.0 features)
-**Researched:** 2026-03-10
-**Confidence:** HIGH for scheduler syntax details (verified against official docs and codebase), MEDIUM for script generation patterns (based on ecosystem survey)
+**Domain:** HPC script parser -- subsequent milestone features
+**Researched:** 2026-03-15
+**Overall confidence:** HIGH (array/dependency syntax is stable, well-documented across all 6 schedulers)
 
-## Scope
+## Current State
 
-This document covers six v2.0 feature areas for the existing HPC parser library:
-
-1. Resource constraint parsing (Slurm `--constraint`, PBS `-l select`, LSF `-R`)
-2. Environment variable resolution (scheduler env vars)
-3. Script generation / reverse direction (JobSpec to scheduler script)
-4. Partial parsing / error recovery
-5. Source location tracking
-6. Coverage matrix / per-parser directive documentation
-
-Existing v1.0 capabilities (already built) are documented in the v1.0 FEATURES.md snapshot and not repeated here.
+The existing IR stores array jobs as `ArrayIndex string` and dependencies as `Dependencies []string`. Both are unparsed strings -- no structured representation, no cross-scheduler normalization, no validation. The codebase already has a strong AST pattern established with `ConstraintExpr`, `Chunk`, `Placement`, and `ResourceRequirement` that should be followed for consistency.
 
 ---
 
-## 1. Resource Constraint Parsing
+## Table Stakes
 
-### 1a. Slurm `--constraint` / `-C`
+Features users expect. Missing = product feels incomplete for this milestone.
 
-**Current state:** Stored as raw string in `Constraints` field. No parsing of the expression.
+### ARRAY-01: Parse Array Syntax Into Structured ArraySpec (All 6 Schedulers)
 
-**Real-world syntax (verified against [official Slurm docs](https://slurm.schedmd.com/sbatch.html) and [Slurm extra_constraints](https://slurm.schedmd.com/extra_constraints.html)):**
+| Scheduler | Directive | Range | Step | Throttle | Notes |
+|-----------|-----------|-------|------|----------|-------|
+| **Slurm** | `--array` / `-a` | `0-99` | `0-15:2` | `0-99%4` | Comma-separated lists: `1,3,5,7`. Combined: `0-100:10%4` |
+| **PBS Pro** | `-J` | `1-100` | `1-100:2` | N/A (no throttle in PBS Pro) | Torque uses `-t` with `%` throttle. PBS Pro `-J` has no throttle. |
+| **LSF** | `-J "name[range]"` | `[1-100]` | N/A (no step in standard LSF) | `[1-100]%10` | Array spec embedded in job name. Must parse name vs index separately. |
+| **SGE** | `-t` | `1-100` | `1-100:2` | Separate `-tc N` directive | Throttle is a distinct directive, not inline. `SGE_TASK_ID` env var. |
+| **HTCondor** | `queue N` | Implicit `0..N-1` | N/A | N/A | Also: `queue var matching pattern`, `queue var from file`, `queue var in (list)`. Fundamentally different model. |
+| **LoadLeveler** | `#@ step_name` | N/A | N/A | N/A | No true array jobs. Uses multi-step jobs with `#@ queue` separators. Not directly equivalent. |
 
-Slurm constraints are a mini-language with boolean operators, grouping, and count modifiers:
+**Why expected:** The parser already captures `ArrayIndex` as a raw string. Users upgrading expect structured parsing that enables cross-scheduler translation of array jobs.
 
-| Syntax | Meaning | Example |
-|--------|---------|---------|
-| `feature` | Node must have feature | `--constraint="gpu"` |
-| `feat1&feat2` | AND: node must have both | `--constraint="haswell&infiniband"` |
-| `feat1\|feat2` | OR: node must have at least one | `--constraint="v100\|a100"` |
-| `(feat1\|feat2)&feat3` | Grouped: parentheses for precedence | `--constraint="(v100\|a100)&nvlink"` |
-| `[feat1\|feat2]` | Matching OR: all nodes get same feature | `--constraint="[rack1\|rack2]"` |
-| `feat*N` | Count: at least N nodes with feature | `--constraint="gpu*4"` (4 of allocated nodes must have gpu) |
-| `[(f1\|f2)*N&f3*M]` | Bracket with counts | `--constraint="[(knl\|skx)*4&haswell*1]"` |
+**Complexity:** Medium-High. Each scheduler has different syntax. HTCondor and LoadLeveler are fundamentally different models from the range-based approach.
 
-**Operator precedence:** Without parentheses, parsed strictly left to right. `foo&bar|baz` means `(foo&bar)|baz`. All boolean operators at a given parenthesis level must be identical (cannot mix `&` and `|` at same level without grouping).
+**Dependencies:** Extends existing `JobSpec.ArrayIndex` field. Must add `ArraySpec` struct to `ir/` package.
 
-**"Extra constraints" (Slurm 23.11+):** Slurm added extra data-based constraints with comparison operators: `a!=1.23`, `b=0`, `foo>baz`, `c<=0.0001`. These use `--extra` or can appear in `--constraint` with `XAND`/`XOR` operators. This is newer syntax and less commonly used.
+**Confidence:** HIGH -- syntax verified against official Slurm, PBS, LSF, SGE docs and existing test fixtures in the codebase.
 
-**What to build:**
+---
 
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Tokenizer for `&`, `\|`, `()`, `[]`, `*N` | MEDIUM | Yes |
-| AST for constraint expressions | MEDIUM | Yes |
-| Flatten to list of required features (simple AND) | LOW | Yes |
-| Preserve full expression for round-trip | LOW | Yes |
-| Extra constraints (`>`, `<`, `!=`) | HIGH | No, defer |
-| Evaluate constraints against node inventory | HIGH | No, anti-feature |
+### ARRAY-02: Structured ArraySpec IR Type
 
-### 1b. PBS `-l select` Statements
-
-**Current state:** Parser handles `select=N:ncpus=X:mem=Y:ngpus=Z` and classic `nodes=N:ppn=X:gpus=Z`. Single chunk type only.
-
-**Real-world syntax (verified against [PBS Pro docs](https://manualzz.com/doc/o/cekn8/pbs-pro-user-s-guide-working-with-pbs-jobs) and [MetaCentrum PBS resources](https://docs.metacentrum.cz/en/docs/computing/resources/resources)):**
-
-PBS Pro `select` is a chunk-based resource specification. The full grammar:
-
-```
--l select=[N:]res=val[:res=val...][+[M:]res=val[:res=val...]]...
--l place=arrangement[:sharing[:grouping]]
-```
-
-**Chunk composition with `+`:** Multiple chunk types separated by `+`:
-```bash
-#PBS -l select=6:ncpus=2:mem=4gb+3:ncpus=8:mem=4GB
-```
-This requests 6 chunks with 2 CPUs/4GB each, PLUS 3 chunks with 8 CPUs/4GB each = 9 total chunks, heterogeneous.
-
-**Place directive:** Controls chunk placement:
-- `pack` - all chunks on one host
-- `scatter` - each chunk on a different host
-- `free` - scheduler decides placement
-- `excl` - exclusive node access
-- Grouping: `group=resource` (e.g., `group=switch` for network topology)
-
-**Custom resources in chunks:** Sites define custom resources:
-```bash
-#PBS -l select=2:ncpus=8:ngpus=4:accelerator_model=Tesla_V100
-```
-
-**What the parser currently misses:**
-- Heterogeneous chunks (`+` separator)
-- Place directive
-- Custom resource keys within chunks
-- The implicit chunk count (omitted N defaults to 1)
-
-**What to build:**
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Parse `+` separated heterogeneous chunks | MEDIUM | Yes, for migration accuracy |
-| Parse each chunk's resource key-value pairs | LOW | Yes |
-| Store as `[]Chunk` in IR, not just flat Resources | MEDIUM | Yes |
-| Parse `-l place=` directive | LOW | Yes |
-| Support custom resource keys (pass-through) | LOW | Yes |
-| Flatten heterogeneous chunks to single Resources (lossy summary) | LOW | Yes, for backward compat |
-
-### 1c. LSF `-R` Resource Requirement Strings
-
-**Current state:** Parser handles `rusage[mem=N]`, `span[ptile=N]`, `span[hosts=N]`. Other sections ignored.
-
-**Real-world syntax (verified against [IBM Spectrum LSF docs](https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=requirements-resource-requirement-strings) and [BSC LSF reference](https://www.bsc.es/support/LSF/9.1.2/lsf_admin/res_req_strings_about.html)):**
-
-LSF `-R` strings have multiple named sections, each in square brackets:
-
-```
--R "select[expr] order[list] rusage[spec] span[spec] same[list] cu[spec] affinity[spec]"
-```
-
-**Section details:**
-
-| Section | Purpose | Example |
-|---------|---------|---------|
-| `select[]` | Boolean host selection | `select[ngpus>0 && mem>32000]` |
-| `order[]` | Sort selected hosts | `order[r15s:pg]` |
-| `rusage[]` | Resource reservation/consumption | `rusage[mem=4096:duration=2h:decay=1]` |
-| `span[]` | Job layout across hosts | `span[ptile=8]` or `span[hosts=1]` |
-| `same[]` | Hosts must share attribute | `same[type]` |
-| `cu[]` | Compute unit requirements | `cu[excl]` |
-| `affinity[]` | CPU/memory affinity | `affinity[core(1)]` |
-
-**`select[]` operators:** Boolean expressions with `&&`, `||`, `>`, `<`, `>=`, `<=`, `==`, `!=`, and the `defined()` function. String resources use `==`, numeric use comparison operators.
-
-**`rusage[]` advanced features:**
-- Duration: `rusage[mem=4096:duration=2h]` - reserve for 2 hours
-- Decay: `rusage[mem=4096:duration=2h:decay=1]` - linearly decrease reservation
-- Multi-phase: `rusage[mem=(50 10):duration=(10):decay=(0)]` - 50MB for 10min, then 10MB
-- Alternative resources with `||`: `rusage[lic_a=1||lic_b=1]` - use license A or B
-- Multiple resources: `rusage[mem=4096,tmp=10000]`
-
-**Multiple `-R` flags:** LSF merges multiple `-R` options for `order`, `same`, `rusage` (non-multi-phase), and `select` sections. This means a single script can have:
-```bash
-#BSUB -R "select[ngpus>0]"
-#BSUB -R "span[ptile=8]"
-#BSUB -R "rusage[mem=4096]"
-```
-And they are combined into one requirement string.
-
-**What to build:**
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Parse all section names (`select`, `order`, `rusage`, `span`, `same`, `cu`, `affinity`) | MEDIUM | Yes |
-| Parse `select[]` boolean expressions | HIGH | Yes for migration |
-| Parse `rusage[]` with multiple resources and duration/decay | MEDIUM | Yes |
-| Merge multiple `-R` flags into unified requirement | MEDIUM | Yes |
-| Parse `affinity[]` and `cu[]` | LOW | No, rare |
-| Multi-phase rusage `(val val):duration=(d)` | HIGH | No, very rare |
-
-### IR Changes Required for Constraints
-
-The current `Constraints string` field in JobSpec is insufficient. Recommended IR extension:
+Replace `ArrayIndex string` with a structured type following the established `ConstraintExpr` AST pattern.
 
 ```go
-// ConstraintExpr represents a parsed resource constraint expression.
-type ConstraintExpr struct {
-    Raw       string            // Original unparsed string
-    Features  []string          // Simple flat list (AND of features)
-    Expr      *ConstraintNode   // Full AST for complex expressions (optional)
-    Scheduler string            // Source scheduler for context
+// ArraySpec represents a parsed array/task-array specification.
+type ArraySpec struct {
+    // Ranges holds one or more index ranges (supports comma-separated in Slurm).
+    Ranges []ArrayRange `json:"ranges" yaml:"ranges"`
+
+    // Throttle is the max concurrent tasks (0 = unlimited).
+    // Slurm: %N suffix. LSF: %N suffix. SGE: separate -tc directive.
+    Throttle int `json:"throttle,omitempty" yaml:"throttle,omitempty"`
+
+    // Raw is the original directive value for round-trip preservation.
+    Raw string `json:"raw,omitempty" yaml:"raw,omitempty"`
 }
 
-// Chunk represents a PBS-style resource chunk.
-type Chunk struct {
-    Count     int               // Number of this chunk type
-    Resources map[string]string // Key-value pairs (ncpus, mem, ngpus, custom...)
-}
-
-// ResourceRequirement represents an LSF -R string.
-type ResourceRequirement struct {
-    Select   string            // Raw select expression
-    Order    string            // Raw order string
-    Rusage   map[string]string // Resource name -> value
-    Span     string            // ptile=N or hosts=N
-    Same     []string          // Attributes that must match
-    Raw      string            // Original -R string
+// ArrayRange represents a single contiguous range or explicit index.
+type ArrayRange struct {
+    Start int `json:"start" yaml:"start"`
+    End   int `json:"end" yaml:"end"`     // Same as Start for single index
+    Step  int `json:"step,omitempty" yaml:"step,omitempty"` // 0 or 1 = every index
 }
 ```
 
----
+**Why expected:** Without structured parsing, downstream consumers cannot translate array specs between schedulers. A string is opaque.
 
-## 2. Environment Variable Resolution
+**Complexity:** Medium. The struct is straightforward. Parsing each scheduler's syntax into it is the work.
 
-### Scheduler Environment Variables
-
-Each scheduler exposes a set of environment variables at job runtime. These appear in two contexts:
-1. **In directives:** Output file paths (`%j`, `$PBS_JOBID`, `%J`)
-2. **In script body:** `$SLURM_NTASKS`, `$PBS_NODEFILE`, etc.
-
-### 2a. Slurm Environment Variables
-
-**Verified against [official sbatch docs](https://slurm.schedmd.com/sbatch.html) and [MSU HPCC docs](https://docs.icer.msu.edu/Slurm_Environment_Variables/):**
-
-**Core variables (HIGH confidence):**
-
-| Variable | Description | Derivable from JobSpec? |
-|----------|-------------|------------------------|
-| `SLURM_JOB_ID` / `SLURM_JOBID` | Job allocation number | No (runtime) |
-| `SLURM_JOB_NAME` | Job name | Yes: `JobName` |
-| `SLURM_NTASKS` | Total number of tasks | Partially: `NodeCount * TasksPerNode` |
-| `SLURM_NNODES` / `SLURM_JOB_NUM_NODES` | Number of nodes | Yes: `NodeCount` |
-| `SLURM_CPUS_PER_TASK` | CPUs per task | Yes: `CpuCount` |
-| `SLURM_CPUS_ON_NODE` | CPUs available on node | No (runtime) |
-| `SLURM_MEM_PER_NODE` | Memory per node | Yes: `Memory` |
-| `SLURM_NODELIST` / `SLURM_JOB_NODELIST` | List of allocated nodes | No (runtime) |
-| `SLURM_SUBMIT_DIR` | Directory of submission | No (runtime) |
-| `SLURM_JOB_PARTITION` | Partition name | Yes: `Queue` |
-| `SLURM_JOB_ACCOUNT` | Account name | Yes: `Account` |
-| `SLURM_JOB_QOS` | QoS level | Yes: `QoS` |
-| `SLURM_ARRAY_JOB_ID` | Array master job ID | No (runtime) |
-| `SLURM_ARRAY_TASK_ID` | Array index | Partially: from `ArrayIndex` range |
-| `SLURM_ARRAY_TASK_COUNT` | Number of array tasks | Derivable from `ArrayIndex` |
-| `SLURM_TASKS_PER_NODE` | Tasks per node | Yes: `TasksPerNode` |
-| `SLURM_GPUS` | Total GPUs | Yes: `GpuCount * NodeCount` |
-| `SLURM_GPUS_PER_NODE` | GPUs per node | Yes: `GpuCount` |
-| `SLURM_PROCID` | MPI rank | No (runtime, per-process) |
-| `SLURM_LOCALID` | Node-local task ID | No (runtime) |
-
-**Filename replacement patterns:** `%j` (job ID), `%A` (array master ID), `%a` (array index), `%N` (first node name), `%x` (job name), `%u` (username). A number between `%` and letter zero-pads the result.
-
-### 2b. PBS Environment Variables
-
-**Verified against [NASA HECC docs](https://www.nas.nasa.gov/hecc/support/kb/pbs-environment-variables_178.html) and [NCI docs](https://opus.nci.org.au/display/Help/Useful+PBS+Environment+Variables):**
-
-| Variable | Description | Derivable from JobSpec? |
-|----------|-------------|------------------------|
-| `PBS_JOBID` | Job identifier | No (runtime) |
-| `PBS_JOBNAME` | Job name | Yes: `JobName` |
-| `PBS_NODEFILE` | File with node list | No (runtime) |
-| `PBS_O_WORKDIR` | Submission directory | No (runtime) |
-| `PBS_O_HOME` | Submitter's HOME | No (runtime) |
-| `PBS_O_PATH` | Submitter's PATH | No (runtime) |
-| `PBS_O_SHELL` | Submitter's shell | No (runtime) |
-| `PBS_QUEUE` | Queue name | Yes: `Queue` |
-| `PBS_ENVIRONMENT` | `PBS_BATCH` or `PBS_INTERACTIVE` | Always `PBS_BATCH` for scripts |
-| `PBS_ARRAY_INDEX` | Array job index | Partially: from `ArrayIndex` |
-| `PBS_ARRAY_ID` | Array job ID | No (runtime) |
-| `PBS_NODENUM` | Node number in allocation | No (runtime) |
-| `PBS_VNODENUM` | Virtual node number | No (runtime) |
-| `PBS_NP` | Number of processors (Torque) | Yes: `CpuCount * NodeCount` |
-| `PBS_NUM_NODES` | Number of nodes (Torque) | Yes: `NodeCount` |
-| `PBS_NUM_PPN` | Processors per node (Torque) | Yes: `CpuCount` |
-| `NCPUS` | Number of CPUs (PBS Pro) | Yes: `CpuCount` |
-
-### 2c. LSF Environment Variables
-
-**Verified against [BSC LSF reference](https://www.bsc.es/support/LSF/9.1.2/lsf_config_ref/lsf_envars_job_exec.html) and [IBM docs](https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=variables-environment-variable-reference):**
-
-| Variable | Description | Derivable from JobSpec? |
-|----------|-------------|------------------------|
-| `LSB_JOBID` | Job ID | No (runtime) |
-| `LSB_JOBINDEX` | Array job index | Partially: from `ArrayIndex` |
-| `LSB_JOBNAME` | Job name | Yes: `JobName` |
-| `LSB_HOSTS` | Space-separated host list | No (runtime) |
-| `LSB_DJOB_NUMPROC` | Number of processors | Yes: `CpuCount * NodeCount` |
-| `LSB_QUEUE` | Queue name | Yes: `Queue` |
-| `LSB_JOB_CWD` | Current working directory | Partially: `WorkingDirectory` |
-| `LS_SUBCWD` | Submission directory | No (runtime) |
-| `LSB_INTERACTIVE` | `Y` if interactive | Always empty for batch |
-| `LSB_MAX_MEM_RUSAGE` | Max memory usage | No (post-execution) |
-| `LSB_ACCUMULATED_CPUTIME` | CPU time used | No (post-execution) |
-
-### What to Build for Env Vars
-
-**Two distinct features:**
-
-**Feature 2A: Variable cross-reference table (for script generation)**
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Mapping table: Slurm var <-> PBS var <-> LSF var | LOW | Yes, for script generation |
-| Populate derivable vars from JobSpec fields | LOW | Yes |
-| Flag runtime-only vars as non-translatable | LOW | Yes |
-
-**Feature 2B: Variable substitution in script body (for migration)**
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Detect scheduler vars in script body (`$SLURM_*`, `$PBS_*`, `$LSB_*`) | MEDIUM | Yes, differentiator |
-| Replace with target scheduler equivalents | MEDIUM | Yes |
-| Flag untranslatable vars (runtime-only) as warnings | LOW | Yes |
-| Handle filename patterns (`%j` -> `$PBS_JOBID` etc.) | LOW | Yes |
+**Dependencies:** None (new type in `ir/` package). Must update `JobSpec` to add `ArraySpec *ArraySpec` alongside keeping `ArrayIndex string` for backward compat during transition.
 
 ---
 
-## 3. Script Generation (JobSpec to Scheduler Script)
+### DEP-01: Parse Dependency Syntax Into Structured DependencySpec (All 6 Schedulers)
 
-**This is the "killer feature" for migration teams.** Parse a Slurm script, generate PBS or LSF equivalent.
+| Scheduler | Directive | Types | ID Format | Operators |
+|-----------|-----------|-------|-----------|-----------|
+| **Slurm** | `--dependency` / `-d` | `afterok`, `afternotok`, `afterany`, `aftercorr`, `after`, `singleton` | Numeric job IDs, colon-separated | Comma separates multiple conditions |
+| **PBS** | `-W depend=` | `afterok`, `afternotok`, `afterany`, `before`, `beforeok`, `beforenotok`, `afterokarray` | `jobid.server` format, colon-separated | Single expression per type |
+| **LSF** | `-w` | `done()`, `exit()`, `ended()`, `started()` | Job ID or job name (wildcards `*` allowed) | Boolean: `&&`, `||`, `!` -- full expression language |
+| **SGE** | `-hold_jid`, `-hold_jid_ad` | Hold until complete (implicit afterok) | Job names or patterns | Comma-separated list. `-hold_jid_ad` for array-task-to-array-task deps. |
+| **HTCondor** | DAGMan `PARENT/CHILD` | DAG edges (implicit afterok) | Job names within DAG | `PARENT A B CHILD C D` creates edges |
+| **LoadLeveler** | `#@ dependency` | Step-level within a job | Step names | Return-code-based conditions |
 
-### How Existing Tools Handle This
+**Why expected:** Dependencies are already captured as `[]string` but not structured. Cross-scheduler translation requires understanding the semantics, not just the raw text.
 
-**Ecosystem survey (MEDIUM confidence, based on [web search results](https://hpc.nih.gov/docs/pbs2slurm.html) and [Marquette PBS-to-Slurm guide](https://www.marquette.edu/high-performance-computing/pbs-to-slurm.php)):**
+**Complexity:** HIGH. LSF's `-w` is a full boolean expression language requiring a real parser (not just string splitting). Slurm has 6+ dependency types. HTCondor's DAGMan is a graph, not a list.
 
-Most existing tools are simple find-and-replace scripts (e.g., NIH's `pbs2slurm.py`). They do regex substitution of directive prefixes and flag names. This is fragile because:
-- It does not handle complex expressions (constraints, resource strings)
-- It does not translate environment variables in the script body
-- It does not handle semantic differences (LSF's total-cores-plus-span vs Slurm's nodes-times-cpus-per-task)
-- It does not handle scheduler-specific defaults
+**Dependencies:** Existing `dagman.go` already parses DAG structure into Extensions. This feature should unify the representation.
 
-**Our advantage:** We already parse into a semantic IR (JobSpec). Generation from JobSpec is a principled approach.
-
-### Script Generator Architecture
-
-The generator is the inverse of parsing: `JobSpec -> scheduler-specific script text`.
-
-**Pattern: Template-based generation with semantic mapping**
-
-```
-JobSpec
-  |
-  v
-[Semantic Mapper] -- maps IR fields to scheduler-specific directives
-  |
-  v
-[Directive Formatter] -- formats directives with correct prefix/syntax
-  |
-  v
-[Script Assembler] -- combines shebang + directives + script body
-  |
-  v
-Scheduler Script Text
-```
-
-### Per-Scheduler Generation Rules
-
-**Slurm generation:**
-
-| JobSpec Field | Generated Directive | Notes |
-|--------------|-------------------|-------|
-| `NodeCount` | `#SBATCH --nodes=N` | |
-| `CpuCount` | `#SBATCH --cpus-per-task=N` | |
-| `GpuCount` + `GpuType` | `#SBATCH --gres=gpu:type:N` or `#SBATCH --gres=gpu:N` | |
-| `Memory` | `#SBATCH --mem=X` | Needs unit normalization |
-| `Walltime` | `#SBATCH --time=HH:MM:SS` | Duration -> Slurm format |
-| `Queue` | `#SBATCH --partition=X` | |
-| `Account` | `#SBATCH --account=X` | |
-| `QoS` | `#SBATCH --qos=X` | |
-| `JobName` | `#SBATCH --job-name=X` | |
-| `OutputFile` | `#SBATCH --output=X` | Translate vars to `%j` patterns |
-| `ErrorFile` | `#SBATCH --error=X` | |
-| `ArrayIndex` | `#SBATCH --array=X` | |
-| `Constraints` | `#SBATCH --constraint=X` | Pass through if from Slurm; translate if possible |
-| `Dependencies` | `#SBATCH --dependency=afterok:id1:id2` | |
-
-**PBS generation:**
-
-| JobSpec Field | Generated Directive | Notes |
-|--------------|-------------------|-------|
-| `NodeCount`, `CpuCount`, `Memory`, `GpuCount` | `#PBS -l select=N:ncpus=C:mem=M:ngpus=G` | Combined into select statement |
-| `Walltime` | `#PBS -l walltime=HH:MM:SS` | |
-| `Queue` | `#PBS -q X` | |
-| `Account` | `#PBS -A X` | |
-| `JobName` | `#PBS -N X` | |
-| `OutputFile` | `#PBS -o X` | Translate `%j` -> `${PBS_JOBID}` |
-| `ErrorFile` | `#PBS -e X` | |
-| `ArrayIndex` | `#PBS -J X` | |
-| `Dependencies` | `#PBS -W depend=afterok:id1:id2` | |
-
-**LSF generation:**
-
-| JobSpec Field | Generated Directive | Notes |
-|--------------|-------------------|-------|
-| `NodeCount`, `CpuCount` | `#BSUB -n TOTAL` + `#BSUB -R "span[ptile=C]"` | Need to compute total = N*C |
-| `Memory` | `#BSUB -R "rusage[mem=M]"` | Convert to MB |
-| `GpuCount` | `#BSUB -gpu "num=G"` | |
-| `Walltime` | `#BSUB -W HH:MM` | Duration -> LSF format (no seconds) |
-| `Queue` | `#BSUB -q X` | |
-| `Account` | `#BSUB -P X` | |
-| `JobName` | `#BSUB -J X` | |
-| `OutputFile` | `#BSUB -o X` | Translate vars to `%J` patterns |
-| `ErrorFile` | `#BSUB -e X` | |
-| `Dependencies` | `#BSUB -w 'done(id1) && done(id2)'` | |
-
-### What to Build
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Generator interface (`Generate(spec *JobSpec, target string) (string, error)`) | LOW | Yes |
-| Slurm generator | MEDIUM | Yes |
-| PBS generator | MEDIUM | Yes |
-| LSF generator | MEDIUM | Yes |
-| Grid Engine generator | MEDIUM | No, lower priority |
-| HTCondor generator | HIGH | No, submit-file format is very different |
-| Time format conversion (Duration -> scheduler-specific) | LOW | Yes |
-| Memory unit normalization | LOW | Yes |
-| Environment variable translation in script body | MEDIUM | Yes, key differentiator |
-| Filename pattern translation (`%j` <-> `$PBS_JOBID` <-> `%J`) | LOW | Yes |
-| Comment preservation in output | LOW | Nice to have |
-| `--dry-run` / preview mode in CLI | LOW | Yes |
-| Round-trip test: parse(generate(parse(script))) == parse(script) | MEDIUM | Yes, for correctness |
-
-### Semantic Gaps in Translation
-
-Some concepts do not map 1:1 between schedulers. The generator must handle these:
-
-| Concept | Slurm | PBS | LSF | Translation Difficulty |
-|---------|-------|-----|-----|----------------------|
-| CPU specification | Per-task (`--cpus-per-task`) | Per-chunk (`ncpus=`) | Total (`-n`) + layout (`span`) | MEDIUM: semantic math needed |
-| Memory specification | Per-node (`--mem`) or per-CPU (`--mem-per-cpu`) | Per-chunk or per-job | MB in rusage | LOW: unit conversion |
-| GPU request | `--gres=gpu:type:N` | `ngpus=N` in select chunk | `-gpu "num=N"` | LOW |
-| Constraints/features | `--constraint` expression | Custom resources in select | `select[]` expression | HIGH: different grammars |
-| Exclusive access | `--exclusive` | `place=excl` | `-x` | LOW |
-| Array jobs | `--array=1-100` | `-J 1-100` | `[1-100]` (in job name) | LOW |
-| Dependencies | `afterok:id` | `depend=afterok:id` | `done(id)` | MEDIUM: expression syntax differs |
+**Confidence:** HIGH -- syntax verified against official docs and existing test fixtures.
 
 ---
 
-## 4. Partial Parsing / Error Recovery
-
-### Current State
-
-The current parser has two modes:
-- **Permissive (default):** Unknown directives stored in `Extensions`, missing fields get defaults
-- **Strict:** Unknown directives cause errors, required fields validated
-
-However, the parser currently stops collecting useful information when it encounters unparseable directives. A malformed `--time` value, for example, silently produces a zero Duration rather than reporting the error and continuing.
-
-### How Parser Libraries Handle This
-
-**Verified against compiler design literature ([GeeksforGeeks](https://www.geeksforgeeks.org/compiler-design/error-recovery-strategies-in-compiler-design/), [Laurence Tratt's blog](https://tratt.net/laurie/blog/2020/automatic_syntax_error_recovery.html)):**
-
-The four standard strategies, applied to HPC script parsing:
-
-| Strategy | Description | Applicability to HPC Parsers |
-|----------|-------------|------------------------------|
-| **Panic mode** | Skip to next synchronization point | HIGH: skip to next `#SBATCH`/`#PBS`/`#BSUB` line |
-| **Phrase-level** | Local correction of remaining input | MEDIUM: attempt to fix common typos |
-| **Error productions** | Grammar rules for known bad patterns | HIGH: handle `--mem 4G` (space instead of `=`) |
-| **Global correction** | Minimum-edit-distance repair | LOW: overkill for directive parsing |
-
-**Best fit for HPC parsing:** Panic mode + error productions. Each directive line is independent (unlike programming language statements), so "skip to next directive" is natural and loses minimal information.
-
-### What to Build
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Per-directive error collection (not fail-fast) | LOW | Yes |
-| Return partial `JobSpec` alongside error list | LOW | Yes (already partially done) |
-| Each field parser returns `(value, error)` instead of silently defaulting | MEDIUM | Yes |
-| `ParseResult` struct: `{Spec *JobSpec, Errors []ParseError, Warnings []ParseWarning}` | LOW | Yes |
-| Track which fields were successfully parsed vs failed vs defaulted | LOW | Yes |
-| Common typo detection (`--mem 4G` -> suggest `--mem=4G`) | MEDIUM | Differentiator |
-| Suggestion engine ("did you mean `--partition`?") for unknown flags | MEDIUM | Differentiator |
-| Recovery from malformed values (parse what you can, error on rest) | MEDIUM | Yes |
-
-### Recommended `ParseResult` Design
+### DEP-02: Structured DependencyExpr IR Type
 
 ```go
-type ParseResult struct {
-    Spec     *ir.JobSpec       // Best-effort parsed result (always non-nil)
-    Errors   []ParseError      // Hard errors (field could not be parsed)
-    Warnings []ParseWarning    // Soft warnings (defaulted, deprecated, ambiguous)
-    Coverage ParseCoverage     // Which fields were set, defaulted, or failed
-}
+// DependencyType is the condition under which a dependency is satisfied.
+type DependencyType string
 
-type ParseCoverage struct {
-    Parsed   []string  // Fields successfully parsed from directives
-    Defaulted []string // Fields that received default values
-    Failed   []string  // Fields where parsing failed
-    Unknown  []string  // Directives not recognized
-}
-
-type ParseError struct {
-    Line       int
-    Column     int        // NEW: character offset
-    Field      string
-    RawValue   string
-    Message    string
-    Suggestion string     // "did you mean --partition?"
-}
-```
-
----
-
-## 5. Source Location Tracking
-
-### Current State
-
-The `Directive` struct already has `Line int` (1-based). This is a solid foundation. Missing: character offsets, field-to-location mapping for non-directive sources.
-
-### What IDE/Tooling Integration Needs
-
-For language server protocol (LSP) integration, error highlighting, and click-to-navigate:
-
-| Capability | What's Needed | Current State |
-|------------|--------------|---------------|
-| Error highlighting | Line + start column + end column | Line only |
-| Hover info | Field -> source location mapping | Not tracked |
-| Go to definition | Directive -> line number | `Directive.Line` exists |
-| Inline diagnostics | Error location with squiggly underline | Line only |
-
-### What to Build
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Add `Column int` and `EndColumn int` to `Directive` | LOW | Yes |
-| Add `SourceLoc` to each `JobSpec` field (line, col, end_col) | MEDIUM | Yes |
-| Track byte offset for each parsed value | LOW | Yes |
-| `FieldOrigin` map: field name -> source location | MEDIUM | Yes |
-| Preserve original text span for each field | LOW | Yes |
-
-### Recommended Design
-
-```go
-// SourceLoc tracks the position of a parsed element in the original script.
-type SourceLoc struct {
-    Line      int  // 1-based line number
-    Column    int  // 1-based column (byte offset from line start)
-    EndLine   int  // End line (usually same as Line for directives)
-    EndColumn int  // End column
-    Offset    int  // Byte offset from start of file
-}
-
-// FieldOrigin maps a JobSpec field path to its source location.
-// Example: "Resources.NodeCount" -> SourceLoc{Line: 3, Column: 18, ...}
-type FieldOrigin map[string]SourceLoc
-```
-
-**Integration with Directive struct:**
-
-```go
-type Directive struct {
-    Line     int        // Existing
-    Column   int        // NEW
-    Key      string     // Existing
-    Value    string     // Existing
-    Raw      string     // Existing
-    Explicit bool       // Existing
-    Loc      SourceLoc  // NEW: full location info
-}
-```
-
----
-
-## 6. Coverage Matrix / Per-Parser Directive Documentation
-
-### Purpose
-
-Users need to know: "Does your parser handle `#SBATCH --gres`?" A machine-readable coverage matrix answers this and enables:
-- Auto-generated documentation
-- Gap analysis across schedulers
-- Test generation for untested directives
-- CI coverage tracking
-
-### What to Build
-
-| Component | Complexity | Table Stakes? |
-|-----------|-----------|---------------|
-| Structured coverage data per parser (Go struct or YAML) | LOW | Yes |
-| Auto-generate from directive mapping tables | LOW | Yes |
-| CLI command: `hpcparser coverage [--scheduler slurm]` | LOW | Yes |
-| Markdown table output for docs | LOW | Yes |
-| JSON output for programmatic consumption | LOW | Yes |
-| Cross-scheduler equivalence matrix | MEDIUM | Differentiator |
-| Test coverage verification (ensure each mapped directive has a test) | MEDIUM | Yes |
-
-### Coverage Data Structure
-
-```go
-type DirectiveCoverage struct {
-    Scheduler   string
-    Directive   string            // e.g., "--nodes" or "-N"
-    Aliases     []string          // e.g., ["-N"] for "--nodes"
-    Status      CoverageStatus    // Supported, Partial, Unsupported, Deprecated
-    MapsTo      string            // JobSpec field: "Resources.NodeCount"
-    Notes       string            // Any caveats
-    TestedBy    []string          // Test function names
-    Equivalents map[string]string // {"pbs": "-l nodes=", "lsf": "-n"}
-}
-
-type CoverageStatus int
 const (
-    Supported CoverageStatus = iota
-    Partial     // Parsed but some syntax variants missed
-    Unsupported // Known directive, not parsed
-    Deprecated  // Scheduler deprecated this directive
+    DepAfterOK      DependencyType = "afterok"       // Success (Slurm, PBS, SGE -hold_jid)
+    DepAfterFail    DependencyType = "afterfail"      // Failure (Slurm afternotok, PBS afternotok, LSF exit())
+    DepAfterAny     DependencyType = "afterany"       // Any termination (Slurm, PBS, LSF ended())
+    DepAfterStart   DependencyType = "afterstart"     // Started (LSF started())
+    DepAfterCorr    DependencyType = "aftercorr"      // Corresponding array task (Slurm, SGE -hold_jid_ad)
+    DepSingleton    DependencyType = "singleton"       // Same name/user uniqueness (Slurm only)
+    DepBefore       DependencyType = "before"          // PBS reverse dependency
+    DepBeforeOK     DependencyType = "beforeok"        // PBS reverse on success
+    DepBeforeFail   DependencyType = "beforefail"      // PBS reverse on failure
+)
+
+// DependencyExpr is a node in a dependency expression tree.
+// Simple cases: single Dep node with Type + Targets.
+// LSF complex cases: Op node with And/Or combining sub-expressions.
+type DependencyExpr struct {
+    // Op combines children (empty for leaf dependency nodes).
+    Op DependencyOp `json:"op,omitempty" yaml:"op,omitempty"`
+
+    // Type is the dependency condition for leaf nodes.
+    Type DependencyType `json:"type,omitempty" yaml:"type,omitempty"`
+
+    // Targets are job IDs or names this dependency references.
+    Targets []string `json:"targets,omitempty" yaml:"targets,omitempty"`
+
+    // Negate is true for LSF !done() style negation.
+    Negate bool `json:"negate,omitempty" yaml:"negate,omitempty"`
+
+    // Children for compound expressions (LSF boolean logic).
+    Children []*DependencyExpr `json:"children,omitempty" yaml:"children,omitempty"`
+
+    // Raw is the original dependency string (root node only).
+    Raw string `json:"raw,omitempty" yaml:"raw,omitempty"`
+}
+
+type DependencyOp string
+
+const (
+    DepOpAnd DependencyOp = "and"
+    DepOpOr  DependencyOp = "or"
 )
 ```
 
-### Cross-Scheduler Equivalence Matrix (sample)
+**Why expected:** The existing `ConstraintExpr` AST pattern works perfectly here. LSF dependencies are boolean expressions (AND, OR, NOT with function-call syntax), which maps naturally to the tree structure.
 
-| Concept | Slurm | PBS | LSF | Grid Engine | HTCondor |
-|---------|-------|-----|-----|-------------|----------|
-| Node count | `--nodes`/`-N` | `-l select=N:` / `-l nodes=N:` | `-n` + `span[ptile]` | `-pe N` | `machine_count` |
-| CPUs | `--cpus-per-task`/`-c` | `ncpus=` in select | `-n` (total) | slots in PE | `request_cpus` |
-| GPUs | `--gres=gpu:N` | `ngpus=` in select | `-gpu "num=N"` | `-l gpu=N` | `request_gpus` |
-| Memory | `--mem` | `mem=` in select / `-l mem=` | `-M` / `rusage[mem=]` | `-l h_vmem=` | `request_memory` |
-| Wall time | `--time`/`-t` | `-l walltime=` | `-W` | `-l h_rt=` | `+MaxRunTime` |
-| Queue | `--partition`/`-p` | `-q` | `-q` | `-q` | `queue` |
-| Job name | `--job-name`/`-J` | `-N` | `-J` | `-N` | `JobName` (in submit) |
-| Output | `--output`/`-o` | `-o` | `-o` | `-o` | `output` |
-| Error | `--error`/`-e` | `-e` | `-e` | `-e` | `error` |
-| Account | `--account`/`-A` | `-A` | `-P` | `-A` | `accounting_group` |
-| Array | `--array` | `-J` | `[idx]` in name | `-t` | `queue N` |
-| Constraints | `--constraint`/`-C` | custom resources in select | `select[]` | `-l` resources | `requirements` |
-| Dependencies | `--dependency`/`-d` | `-W depend=` | `-w` | `-hold_jid` | `dag_node_name` |
-| Exclusive | `--exclusive` | `place=excl` | `-x` | `-l exclusive=true` | (not standard) |
+**Complexity:** Medium for the type definition. The parsing of LSF `-w` expressions is the hard part (see DEP-01).
+
+**Dependencies:** None (new type in `ir/` package). Replaces `Dependencies []string`.
 
 ---
 
-## Feature Categorization Summary
+### ARRAY-03: Cross-Scheduler Array Spec Translation
 
-### Table Stakes (must have for v2.0)
+Generate correct array syntax when converting between schedulers. Key translations:
 
-| # | Feature | Complexity | Dependencies |
-|---|---------|-----------|--------------|
-| 1 | PBS heterogeneous chunk parsing (`+` syntax) | MEDIUM | Existing PBS parser |
-| 2 | LSF `-R` section parsing (all sections, not just rusage/span) | MEDIUM | Existing LSF parser |
-| 3 | Slurm constraint tokenization (& | () []) | MEDIUM | Existing Slurm parser |
-| 4 | Script generation: Slurm | MEDIUM | JobSpec IR |
-| 5 | Script generation: PBS | MEDIUM | JobSpec IR |
-| 6 | Script generation: LSF | MEDIUM | JobSpec IR |
-| 7 | Partial parse result (errors + partial spec) | LOW | All parsers |
-| 8 | Per-directive error recovery | LOW | All parsers |
-| 9 | Column-level source location tracking | LOW | Directive struct |
-| 10 | Coverage matrix data structure | LOW | Directive mappings |
-| 11 | Environment variable cross-reference table | LOW | None |
-| 12 | Filename pattern translation | LOW | Env var table |
+| From | To | Translation Notes |
+|------|----|-------------------|
+| Slurm `--array=0-99%4` | PBS `-J 0-99` | PBS Pro has no throttle -- emit diagnostic warning about lost throttle |
+| Slurm `--array=1,3,5,7` | SGE `-t 1-7:2` | If comma list is arithmetic sequence, compress to range:step |
+| Slurm `--array=0-99%4` | LSF `-J "name[0-99]%4"` | Must embed in job name brackets |
+| SGE `-t 1-100` + `-tc 10` | Slurm `--array=1-100%10` | Merge two directives into one |
+| HTCondor `queue 100` | Slurm `--array=0-99` | Translate count to 0-based range |
+| LoadLeveler multi-step | Any | NOT TRANSLATABLE as array job. Emit error/warning. |
 
-### Differentiators (competitive advantage)
+**Why expected:** The parser already does cross-scheduler translation for resources, constraints, environment vars. Array jobs are a gap.
 
-| # | Feature | Complexity | Dependencies |
-|---|---------|-----------|--------------|
-| 13 | Environment variable substitution in script body | MEDIUM | Env var table |
-| 14 | "Did you mean?" suggestions for unknown directives | MEDIUM | Directive mappings |
-| 15 | Cross-scheduler equivalence matrix (machine-readable) | MEDIUM | Coverage matrix |
-| 16 | Round-trip correctness tests: parse(generate(parse(x))) == parse(x) | MEDIUM | Script generators |
-| 17 | CLI `convert` command: one-step scheduler-to-scheduler | LOW | Script generators |
-| 18 | Grid Engine script generator | MEDIUM | JobSpec IR |
-| 19 | Common typo detection / error productions | MEDIUM | Parser internals |
-| 20 | `FieldOrigin` map for IDE integration | MEDIUM | Source tracking |
+**Complexity:** Medium. Most translations are straightforward arithmetic. LoadLeveler is the odd one out.
 
-### Anti-Features (deliberately NOT build)
+**Dependencies:** Requires ARRAY-01 and ARRAY-02. Extends existing generator infrastructure.
 
-| Feature | Why Avoid | What to Do Instead |
-|---------|----------|-------------------|
-| **Constraint evaluation against node inventory** | Requires live cluster state; couples parser to runtime | Parse and preserve constraint expressions; let the scheduler evaluate |
-| **LSF multi-phase rusage parsing** | Extremely rare, complex grammar, negligible user base | Store as raw string in Extensions; document as unsupported |
-| **Slurm extra constraints (23.11+ `XAND`/`XOR`)** | Very new, rare adoption, complex | Defer until user demand; store raw |
-| **LSF `affinity[]` and `cu[]` parsing** | Niche, site-specific, rarely in job scripts | Store raw string; pass through in generation |
-| **Semantic validation of generated scripts** | Would need to understand scheduler version, site config | Generate syntactically correct scripts; leave semantic validation to the scheduler |
-| **Auto-optimization during translation** | Changing user intent is dangerous; resource math may not be equivalent | Translate faithfully; warn about semantic gaps |
-| **HTCondor script generation** | Submit file format is fundamentally different (ClassAd key=value, not shell directives) | Defer; HTCondor users expect different tooling |
-| **Interactive job translation** | Interactive sessions (`salloc`, `qsub -I`, `bsub -I`) are fundamentally different workflow | Explicitly out of scope; batch scripts only |
+---
+
+### DEP-03: Cross-Scheduler Dependency Translation
+
+| From | To | Translation Notes |
+|------|----|-------------------|
+| Slurm `afterok:123` | PBS `-W depend=afterok:123` | Direct mapping |
+| Slurm `afterok:123` | LSF `-w "done(123)"` | Map type to function name |
+| Slurm `afternotok:123` | LSF `-w "exit(123)"` | Map type to function name |
+| Slurm `singleton` | LSF/PBS | No direct equivalent. Emit warning. |
+| LSF `done(A) && exit(B)` | Slurm `afterok:A,afternotok:B` | Flatten boolean tree to comma list (only if all-AND) |
+| LSF `done(A) \|\| done(B)` | Slurm | CANNOT translate OR semantics. Slurm deps are all-AND. Emit error. |
+| SGE `-hold_jid name` | Slurm `--dependency=afterok:ID` | Name-to-ID resolution not possible at parse time. Preserve name. |
+| HTCondor DAGMan | Any | DAG is multi-job workflow, not single-job dependency. Different abstraction level. |
+
+**Why expected:** Completing the cross-scheduler story. Without this, array+dependency scripts cannot be translated.
+
+**Complexity:** HIGH. LSF OR-dependencies have no Slurm equivalent. DAGMan is a fundamentally different abstraction.
+
+**Dependencies:** Requires DEP-01 and DEP-02.
+
+---
+
+### GEN-01: Script Generation for Array Specs
+
+All 6 generators must emit correct array directives from `ArraySpec`.
+
+**Complexity:** Medium. Inverse of parsing -- serialize the struct back to scheduler-specific syntax.
+
+**Dependencies:** Requires ARRAY-02. Extends existing generator infrastructure.
+
+---
+
+### GEN-02: Script Generation for Dependency Specs
+
+All 6 generators must emit correct dependency directives from `DependencyExpr`.
+
+**Complexity:** Medium-High. LSF expression serialization needs parenthesization logic (similar to `ConstraintExpr.String()`).
+
+**Dependencies:** Requires DEP-02. Extends existing generator infrastructure.
+
+---
+
+### COV-01: Coverage Matrix for Array and Dependency Fields
+
+Extend the existing coverage matrix to track array and dependency parsing/generation across all schedulers.
+
+**Complexity:** Low. Pattern already exists in `coverage.go` files for each scheduler.
+
+**Dependencies:** Requires ARRAY-01 and DEP-01 to be parseable.
+
+---
+
+## Differentiators
+
+Features that set the product apart. Not expected but valued.
+
+### DIFF-01: Array Index Expansion and Validation
+
+Expand an `ArraySpec` to its full list of indices for validation purposes. Detect issues like:
+- Array size exceeding common cluster limits (Slurm `MaxArraySize` default 1001)
+- Step size producing no valid indices (e.g., `5-3:2`)
+- Throttle exceeding array size (wasteful, not harmful)
+- Empty ranges after expansion
+- 0-based vs 1-based index confusion when translating
+
+```go
+func (a *ArraySpec) Expand() []int      // Returns all valid indices
+func (a *ArraySpec) Count() int          // Total task count without expanding
+func (a *ArraySpec) Validate() []string  // Returns list of warnings
+```
+
+**Value proposition:** No other HPC parser validates array specs semantically. This catches common user errors before submission.
+
+**Complexity:** Low. Pure arithmetic.
+
+**Dependencies:** Requires ARRAY-02.
+
+---
+
+### DIFF-02: Dependency Graph Cycle Detection
+
+When multiple job scripts are parsed together (workflow mode), detect cycles in the dependency graph.
+
+**Value proposition:** Catching circular dependencies before submission saves hours of debugging failed pipelines.
+
+**Complexity:** Medium. Standard topological sort / DFS cycle detection.
+
+**Dependencies:** Requires DEP-02. Requires a "workflow" or "multi-script" parsing mode.
+
+---
+
+### DIFF-03: LSF Dependency Expression Parser (Full Boolean Logic)
+
+LSF `-w` supports a real expression language: `done(123) && (exit(456) || ended(789))`. This requires a proper recursive descent parser, not string splitting.
+
+**Value proposition:** LSF is heavily used in finance and pharma HPC. Correct parsing of complex dependency expressions is rare in tooling.
+
+**Complexity:** HIGH. Need tokenizer + recursive descent parser for the expression grammar:
+```
+expr      = term (("&&" | "||") term)*
+term      = "!" term | atom
+atom      = func_call | "(" expr ")"
+func_call = ("done" | "exit" | "ended" | "started") "(" job_ref ["," exit_code] ")"
+job_ref   = number | name | name "*"
+```
+
+LSF also supports:
+- Wildcard matching in job names: `done(jobA*)` matches all jobs starting with "jobA"
+- Exit code conditions: `exit(123, !=0)` or `exit(123, ==5)`
+- Negation: `!done(123)` (job has NOT completed successfully)
+
+**Dependencies:** Requires DEP-02.
+
+---
+
+### DIFF-04: HTCondor Advanced Queue Parsing
+
+Beyond `queue N`, HTCondor supports:
+- `queue var matching <pattern>` -- file glob expansion
+- `queue var from <file>` -- read list from file
+- `queue var in (list)` -- inline list
+- `queue var1, var2 from <file>` -- multi-variable from file
+
+These create array-like behavior but with heterogeneous per-task variable bindings, which is fundamentally richer than numeric index ranges.
+
+**Value proposition:** Most tools only handle `queue N`. Supporting the full queue syntax handles real-world HTCondor submit files.
+
+**Complexity:** Medium-High. The `matching` form requires understanding file glob patterns. The `from` form references external files. The variable binding model differs from numeric arrays.
+
+**Dependencies:** Requires ARRAY-02. May need an `ArraySpec` extension or separate `CondorQueueSpec` type.
+
+**Recommendation:** Model HTCondor's queue as a separate `QueueSpec` field in Extensions for the advanced forms, and map the simple `queue N` case to the standard `ArraySpec` with range `0..N-1`. The advanced forms should NOT be forced into `ArraySpec` -- they are a different abstraction.
+
+---
+
+### DIFF-05: WASM Parser Playground
+
+Compile the Go parser to WebAssembly and serve it in a browser-based playground where users can:
+1. Paste an HPC script
+2. See parsed `JobSpec` output in real-time
+3. Select a target scheduler and see the translated script
+4. View diagnostics, warnings, and coverage
+
+**Value proposition:** Zero-install demo of the parser. Marketing tool. Instant try-before-you-install. No existing HPC parser offers a browser-based WASM playground.
+
+**Complexity:** Medium.
+- Go compiles to WASM via `GOOS=js GOARCH=wasm go build`
+- Expose `Parse()` and `Generate()` via `syscall/js.FuncOf()` + `js.Global().Set()`
+- Include `wasm_exec.js` glue from Go SDK
+- Build minimal HTML/JS/CSS frontend (single page)
+- WASM binary size will be ~5-15MB (Go WASM is not small)
+
+**Architecture pattern (verified from Go template playground, Permify playground):**
+```
+[Browser] --paste script--> [JS Frontend]
+    |
+    v
+[Go WASM Module via syscall/js]
+    |-- Parse(script) -> JobSpec JSON
+    |-- Generate(jobspec, targetScheduler) -> script string
+    |-- Detect(script) -> scheduler name
+    |
+    v
+[JS Frontend] --render--> [Output Panel]
+```
+
+**Key implementation details:**
+- `syscall/js` is marked EXPERIMENTAL in Go stdlib but is widely used in production Go WASM apps
+- Go WASM requires a persistent goroutine (`select {}`) to keep the module alive in the browser
+- No filesystem access in browser -- all parsing must work on string input (already the case)
+- Web Workers recommended to avoid blocking main thread during large script parsing
+- The `wasm_exec.js` file from `$GOROOT/misc/wasm/` provides the JS-to-Go bridge
+- Functions are registered via `js.Global().Set("parse", js.FuncOf(parseWrapper))` and become globally callable from JavaScript
+
+**WASM build command:**
+```bash
+GOOS=js GOARCH=wasm go build -o hpcparser.wasm ./cmd/wasm-playground/
+```
+
+**Size optimization options:**
+- TinyGo produces much smaller WASM (~1-3MB vs 5-15MB for standard Go)
+- `wasm-opt` from Binaryen can reduce size further
+- Gzip/Brotli compression brings transfer size to ~1-3MB
+
+**Dependencies:** Core parser must be cleanly separated from any OS-specific code (it already is). No dependency on file I/O for parsing.
+
+---
+
+### DIFF-06: Diagnostic Suggestions for Array/Dependency Directives
+
+Extend the existing suggestion engine to provide smart fixes for common array/dependency mistakes:
+- "Did you mean `--array=0-99` instead of `--array=0:99`?" (colon vs dash confusion)
+- "PBS `-J` does not support throttle. Use separate resource limits instead." (when translating from Slurm)
+- "SGE array throttle uses `-tc` as a separate directive, not inline with `-t`."
+- "Slurm `singleton` has no equivalent in PBS. Job will run without dependency constraint."
+- "LSF OR-dependency (`||`) cannot be translated to Slurm. All Slurm dependencies are AND-combined."
+
+**Value proposition:** Actionable diagnostics during cross-scheduler translation. Saves users from silent data loss.
+
+**Complexity:** Medium. Extends existing diagnostic infrastructure.
+
+**Dependencies:** Requires ARRAY-01 and DEP-01.
+
+---
+
+### DIFF-07: LoadLeveler Multi-Step Job Parsing
+
+LoadLeveler does not have array jobs but has multi-step jobs with inter-step dependencies. A job command file can contain multiple `#@ queue` blocks, each defining a separate step with its own resources, and steps can be linked via `#@ dependency`.
+
+```bash
+# @ step_name = preprocess
+# @ class = short
+# @ wall_clock_limit = 00:30:00
+# @ queue
+
+# @ step_name = simulate
+# @ dependency = (preprocess == 0)
+# @ class = compute
+# @ node = 16
+# @ wall_clock_limit = 04:00:00
+# @ queue
+
+# @ step_name = postprocess
+# @ dependency = (simulate >= 0) && (simulate <= 4)
+# @ class = short
+# @ wall_clock_limit = 01:00:00
+# @ queue
+```
+
+The `dependency` expression uses step names and return code comparisons with `==`, `!=`, `>=`, `<=`, `>`, `<`, combined with `&&` and `||`.
+
+**Value proposition:** Properly handling LoadLeveler's unique multi-step model rather than silently ignoring or misrepresenting it.
+
+**Complexity:** Medium-High. Requires parsing multi-step jobs into separate `JobSpec` instances with inter-step dependency edges.
+
+**Dependencies:** DEP-02 for the dependency model. May need `[]JobSpec` or `WorkflowSpec` wrapper type.
+
+---
+
+## Anti-Features
+
+Features to explicitly NOT build. Common mistakes in this domain.
+
+### ANTI-01: Do NOT Resolve Job IDs at Parse Time
+
+Dependencies reference job IDs (`afterok:12345`). The parser should NOT attempt to resolve these to running jobs, verify they exist, or contact a scheduler daemon. The parser is a static analysis tool.
+
+**Why avoid:** Job IDs are runtime artifacts. The parser operates on script text. Mixing static parsing with runtime state creates fragile, environment-dependent behavior.
+
+**What to do instead:** Preserve job IDs/names as strings in `DependencyExpr.Targets`. Let downstream consumers (deployers, validators) resolve them.
+
+---
+
+### ANTI-02: Do NOT Execute HTCondor `queue matching` Globs
+
+When parsing `queue file matching *.dat`, do NOT glob the filesystem. The parser should record the pattern as metadata.
+
+**Why avoid:** The parser may run on a different machine than where the submit file will execute. Filesystem access makes parsing non-deterministic and environment-dependent.
+
+**What to do instead:** Store the glob pattern in the `QueueSpec` (Extensions). Downstream tools can expand it if they have filesystem access.
+
+---
+
+### ANTI-03: Do NOT Build a Full DAGMan Workflow Engine
+
+DAGMan is a workflow orchestrator, not just a dependency specification. Parsing DAGMan files to extract the dependency graph is valuable. Building retry logic, pre/post script execution, or workflow state machines is NOT.
+
+**Why avoid:** DAGMan is a runtime system. The parser extracts structure. Building a workflow engine is a separate product.
+
+**What to do instead:** Parse DAGMan into the existing `DAGJob` / `dagDependencies` structure (already done in `dagman.go`). Expose it via `DependencyExpr` for the dependency graph. Stop there.
+
+---
+
+### ANTI-04: Do NOT Force LoadLeveler Multi-Step Into ArraySpec
+
+LoadLeveler's multi-step jobs (`#@ step_name` with `#@ dependency` between steps) are NOT array jobs. They are sequential pipeline stages with different resource requirements and different executables.
+
+**Why avoid:** Mapping fundamentally different abstractions to the same IR creates lossy, misleading representations. Steps have heterogeneous resources; array tasks are homogeneous.
+
+**What to do instead:** Model LoadLeveler steps as a separate `Steps []JobSpec` or via Extensions. When translating to a scheduler with array jobs, emit a diagnostic: "LoadLeveler multi-step jobs cannot be represented as array jobs. Each step requires a separate job submission."
+
+---
+
+### ANTI-05: Do NOT Over-Engineer WASM Frontend
+
+The playground should be a minimal single-page app: textarea input, parsed output, scheduler selector. Do NOT build:
+- User accounts or saved scripts
+- Collaborative editing
+- Full syntax-highlighting editor (Monaco/CodeMirror adds significant bundle size)
+- Server-side anything
+- State persistence beyond the browser session
+
+**Why avoid:** Scope creep. The value is zero-install parser demo. A simple `<textarea>` + `<pre>` with a dropdown is sufficient for v1.
+
+**What to do instead:** Ship the simplest possible HTML page. Iterate based on user feedback. The Go template playground (ataylor.io) and Permify playground both started minimal.
+
+---
+
+### ANTI-06: Do NOT Translate DAGMan to Single-Job Dependencies
+
+A DAGMan file describes a multi-job workflow (job A, job B, job C with edges between them). This is fundamentally different from single-job dependencies (`--dependency=afterok:123`). Do NOT attempt to flatten a DAG into a single job's dependency list.
+
+**Why avoid:** The abstractions are at different levels. A DAG contains multiple jobs, each with its own resources. A dependency list modifies when a single job starts.
+
+**What to do instead:** Parse DAGMan into a graph data structure. If users want to translate a DAG workflow to another scheduler, that is a workflow translation feature, not a dependency translation feature.
 
 ---
 
 ## Feature Dependencies
 
 ```
-[Constraint Parsing] ----requires----> [Existing Parsers]
+ARRAY-02 (ArraySpec IR)
     |
-    +---enables----> [Script Generation] (constraint translation)
-    +---enables----> [Coverage Matrix] (constraint directive coverage)
+    +---> ARRAY-01 (Parse all 6 schedulers)
+    |         |
+    |         +---> ARRAY-03 (Cross-scheduler translation)
+    |         |
+    |         +---> GEN-01 (Script generation)
+    |         |
+    |         +---> DIFF-01 (Expansion/validation)
+    |
+    +---> DIFF-06 (Diagnostic suggestions for arrays)
 
-[Env Var Table] ----requires----> [None / standalone data]
+DEP-02 (DependencyExpr IR)
     |
-    +---enables----> [Script Generation] (variable substitution)
-    +---enables----> [Env Var Substitution in Script Body]
-    +---enables----> [Filename Pattern Translation]
+    +---> DEP-01 (Parse all 6 schedulers)
+    |         |
+    |         +---> DEP-03 (Cross-scheduler translation)
+    |         |
+    |         +---> GEN-02 (Script generation)
+    |         |
+    |         +---> DIFF-02 (Cycle detection)
+    |
+    +---> DIFF-03 (LSF expression parser)
+    |
+    +---> DIFF-07 (LoadLeveler multi-step parsing)
+    |
+    +---> DIFF-06 (Diagnostic suggestions for deps)
 
-[Script Generation] ----requires----> [JobSpec IR]
-    |                ----requires----> [Env Var Table]
-    |                ----requires----> [Constraint Parsing] (for constraint translation)
-    |
-    +---enables----> [CLI convert command]
-    +---enables----> [Round-trip tests]
+COV-01 -- requires ARRAY-01 + DEP-01
 
-[Partial Parsing] ----requires----> [Existing Parsers] (refactor)
+DIFF-05 (WASM playground) -- INDEPENDENT, can be done in parallel
     |
-    +---enables----> [Source Location Tracking] (error column info)
-    +---enables----> [Suggestion Engine]
-
-[Source Location Tracking] ----requires----> [Directive struct changes]
-    |
-    +---enables----> [FieldOrigin map]
-    +---enables----> [IDE integration]
-
-[Coverage Matrix] ----requires----> [Directive mapping tables]
-    |
-    +---enables----> [Auto-generated docs]
-    +---enables----> [Cross-scheduler equivalence]
-    +---enables----> [Test coverage verification]
+    +---> Requires: stable Parse() and Generate() APIs (already exist)
+    +---> No dependency on array/dependency features
 ```
 
-### Recommended Build Order
+## Environment Variable Cross-Reference Additions
 
-Based on dependencies:
+Array jobs introduce scheduler-specific env vars that must be added to the existing cross-reference tables:
 
-1. **Phase A: Foundation** - Env var table, source location tracking, partial parsing refactor
-2. **Phase B: Deep Parsing** - Constraint parsing (Slurm, PBS chunks, LSF -R sections)
-3. **Phase C: Generation** - Script generators (Slurm, PBS, LSF) + env var substitution
-4. **Phase D: Polish** - Coverage matrix, CLI convert command, round-trip tests, suggestions
+| Canonical | Slurm | PBS | LSF | SGE | HTCondor | LoadLeveler |
+|-----------|-------|-----|-----|-----|----------|-------------|
+| `array_job_id` | `SLURM_ARRAY_JOB_ID` | `PBS_ARRAY_ID` | `LSB_JOBID` | `JOB_ID` | `$(Cluster)` | `$(jobid)` |
+| `array_task_id` | `SLURM_ARRAY_TASK_ID` | `PBS_ARRAY_INDEX` | `LSB_JOBINDEX` | `SGE_TASK_ID` | `$(Process)` | `$(stepid)` |
+| `array_task_count` | `SLURM_ARRAY_TASK_COUNT` | N/A | N/A | N/A | N/A | N/A |
+| `array_task_min` | `SLURM_ARRAY_TASK_MIN` | N/A | N/A | `SGE_TASK_FIRST` | N/A | N/A |
+| `array_task_max` | `SLURM_ARRAY_TASK_MAX` | N/A | N/A | `SGE_TASK_LAST` | N/A | N/A |
+| `array_task_step` | `SLURM_ARRAY_TASK_STEP` | N/A | N/A | `SGE_TASK_STEPSIZE` | N/A | N/A |
 
-Rationale: Env var table and source tracking are low-complexity foundations that Phase B and C depend on. Constraint parsing must happen before generation (otherwise generated constraints are just raw pass-through). Coverage matrix is a documentation/quality feature that benefits from everything else being built first.
+## MVP Recommendation
 
----
+For minimum viable milestone, prioritize in this order:
 
-## Complexity Budget
+1. **ARRAY-02 + ARRAY-01** -- Define the IR type, then parse all 6 schedulers. This is the foundation.
+2. **DEP-02 + DEP-01** -- Define the IR type, then parse all 6 schedulers. Start the LSF expression parser with flat expressions (`done(X) && done(Y)` without nesting) and enhance later.
+3. **GEN-01 + GEN-02** -- Script generation for both. Required for round-trip correctness.
+4. **ARRAY-03 + DEP-03** -- Cross-scheduler translation. This is where users get real value.
+5. **COV-01** -- Coverage matrix. Low effort, high visibility.
+6. **DIFF-05** -- WASM playground. Independent track, can proceed in parallel once the parser APIs are stable.
 
-| Phase | Features | Estimated Complexity |
-|-------|----------|---------------------|
-| A: Foundation | Env var table, source tracking, partial parsing | LOW-MEDIUM |
-| B: Deep Parsing | Slurm constraints, PBS chunks, LSF -R | MEDIUM-HIGH |
-| C: Generation | 3 generators + env var substitution + filename patterns | MEDIUM |
-| D: Polish | Coverage matrix, CLI, round-trip tests, suggestions | LOW-MEDIUM |
+Defer to post-milestone:
+- **DIFF-02** (cycle detection): Requires multi-script workflow mode which is a separate feature.
+- **DIFF-04** (HTCondor advanced queue): Diminishing returns. `queue N` covers 80% of real-world usage.
+- **DIFF-07** (LoadLeveler multi-step): Low demand scheduler. Parse what exists, do not build new workflow abstraction.
 
-**Highest risk:** LSF `-R` select expression parsing (boolean expressions with comparison operators) and Slurm constraint bracket/count syntax. These need careful grammar design.
+## Complexity Budget Summary
 
-**Lowest risk:** Env var table, coverage matrix, CLI convert command. These are data-driven with clear specifications.
+| Feature | Complexity | Risk |
+|---------|-----------|------|
+| ARRAY-02 (IR type) | Low | Low -- follows established pattern |
+| ARRAY-01 (parse 6 schedulers) | Medium | Medium -- LSF name-embedded syntax is tricky |
+| DEP-02 (IR type) | Medium | Low -- follows ConstraintExpr pattern |
+| DEP-01 (parse 6 schedulers) | High | High -- LSF boolean expression parser |
+| ARRAY-03 (cross-scheduler) | Medium | Medium -- lossy translations need diagnostics |
+| DEP-03 (cross-scheduler) | High | High -- OR-deps have no Slurm equivalent |
+| GEN-01 (array generation) | Medium | Low |
+| GEN-02 (dep generation) | Medium-High | Medium -- LSF expression serialization |
+| COV-01 (coverage) | Low | Low |
+| DIFF-05 (WASM) | Medium | Medium -- Go WASM binary size, syscall/js experimental |
+
+**Highest risk:** LSF `-w` dependency expression parsing (DIFF-03/DEP-01). This is a real parser for a real grammar, not just string splitting. Budget extra time and consider generating the parser from a grammar specification.
+
+**Lowest risk:** ARRAY-02 (IR type), COV-01 (coverage). These are data structure definitions and metadata, not parsing logic.
 
 ---
 
 ## Sources
 
-### Official Documentation (HIGH confidence)
-- [Slurm sbatch documentation](https://slurm.schedmd.com/sbatch.html) - constraint syntax, env vars, filename patterns
-- [Slurm extra_constraints](https://slurm.schedmd.com/extra_constraints.html) - new constraint operators
-- [IBM Spectrum LSF resource requirement strings](https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=requirements-resource-requirement-strings)
-- [BSC LSF select string reference](https://scicomp.ethz.ch/public/manual/LSF/9.1.3/lsf_admin/select_string.html)
-- [BSC LSF rusage reference](https://www.bsc.es/support/LSF/9.1.2/lsf_admin/usage_string.html)
-- [BSC LSF environment variables](https://www.bsc.es/support/LSF/9.1.2/lsf_config_ref/lsf_envars_job_exec.html)
+### Array Job Syntax
+- [Slurm Job Array Support](https://slurm.schedmd.com/job_array.html) -- HIGH confidence
+- [Slurm sbatch documentation](https://slurm.schedmd.com/sbatch.html) -- HIGH confidence
+- [PBS -J vs -t discussion (OpenPBS)](https://community.openpbs.org/t/submitting-array-job-with-t-vs-j/2459) -- MEDIUM confidence
+- [UTS eResearch PBS Array Jobs](https://hpc.research.uts.edu.au/pbs/array_jobs/) -- MEDIUM confidence
+- [LSF Job Arrays Admin Guide](http://sunray2.mit.edu/kits/platform-lsf/7.0.6/1/guides/kit_lsf_guide_source/admin/jobarrays.html) -- HIGH confidence
+- [LSF Job Array Slot Limit](https://www.bsc.es/support/LSF/9.1.2/lsf_admin/job_aray_slot_limit.html) -- HIGH confidence
+- [SGE Array Jobs (Liverpool)](https://arc.liv.ac.uk/SGE/howto/sge-array.html) -- MEDIUM confidence
+- [Oracle SGE 6.1 Array Job Docs](https://docs.oracle.com/cd/E19957-01/820-0699/i999498/index.html) -- HIGH confidence
+- [HTCondor Multiple Jobs (CHTC)](https://chtc.cs.wisc.edu/uw-research-computing/multiple-jobs) -- HIGH confidence
+- [HTCondor condor_submit Manual](https://htcondor.readthedocs.io/en/latest/man-pages/condor_submit.html) -- HIGH confidence
+- [OSG School 2025 queue from](https://osg-htc.org/school-2025/materials/htcondor/part2-ex3-queue-from/) -- MEDIUM confidence
+- [OSG School 2025 queue matching](https://osg-htc.org/school-2025/materials/htcondor/part2-ex4-queue-matching/) -- MEDIUM confidence
 
-### Institutional HPC Documentation (MEDIUM confidence)
-- [NASA HECC PBS environment variables](https://www.nas.nasa.gov/hecc/support/kb/pbs-environment-variables_178.html)
-- [NCI PBS environment variables](https://opus.nci.org.au/display/Help/Useful+PBS+Environment+Variables)
-- [MSU HPCC Slurm environment variables](https://docs.icer.msu.edu/Slurm_Environment_Variables/)
-- [Sheffield HPC Slurm env vars](https://docs.hpc.shef.ac.uk/en/latest/referenceinfo/scheduler/SLURM/SLURM-environment-variables.html)
-- [MetaCentrum PBS resources](https://docs.metacentrum.cz/en/docs/computing/resources/resources)
-- [NIH PBS to Slurm migration](https://hpc.nih.gov/docs/pbs2slurm.html)
-- [Marquette PBS to Slurm conversion](https://www.marquette.edu/high-performance-computing/pbs-to-slurm.php)
+### Dependency Syntax
+- [Slurm Job Dependencies (HKU)](https://hpc.hku.hk/guide/slurm-guide/slurm-job-dependencies/) -- MEDIUM confidence
+- [Slurm Dependencies (NIH)](https://hpc.nih.gov/docs/job_dependencies.html) -- HIGH confidence
+- [PBS Job Dependencies (Imperial)](https://icl-rcs-user-guide.readthedocs.io/en/latest/hpc/queues/job-dependencies/) -- MEDIUM confidence
+- [PBS Dependencies (DataScience Workbook)](https://datascience.101workbook.org/06-hpc/05-job-queue/02-pbs/04-pbs-submitting-dependency/) -- MEDIUM confidence
+- [PBS Array Dependencies (OpenPBS)](https://community.openpbs.org/t/looking-for-some-help-with-job-array-dependencies-in-openpbs/4143/4) -- MEDIUM confidence
+- [LSF Job Dependencies (DTU)](https://www.hpc.dtu.dk/?page_id=1709) -- MEDIUM confidence
+- [LSF bsub Defining Jobs](https://tin6150.github.io/psg/3rdParty/lsf4_userGuide/6-job-define.html) -- MEDIUM confidence
+- [SGE qsub man page (-hold_jid)](https://gridscheduler.sourceforge.net/htmlman/htmlman1/qsub.html) -- HIGH confidence
+- [SGE Job Dependencies (Oracle)](https://docs.oracle.com/cd/E19957-01/820-0699/auto35/index.html) -- HIGH confidence
+- [IBM LoadLeveler 5.1.0 Multi-Step Jobs](https://www.ibm.com/docs/en/loadleveler/5.1.0?topic=file-using-multiple-steps-in-job-command) -- HIGH confidence
 
-### Compiler Design (MEDIUM confidence)
-- [Error recovery strategies - GeeksforGeeks](https://www.geeksforgeeks.org/compiler-design/error-recovery-strategies-in-compiler-design/)
-- [Automatic syntax error recovery - Laurence Tratt](https://tratt.net/laurie/blog/2020/automatic_syntax_error_recovery.html)
+### WASM Playground
+- [Go WebAssembly Wiki](https://go.dev/wiki/WebAssembly) -- HIGH confidence
+- [Go Template Playground with WASM (ataylor.io)](https://ataylor.io/blog/go-templates/) -- MEDIUM confidence
+- [Permify WASM Playground](https://permify.co/post/wasm-go/) -- MEDIUM confidence
+- [Go WASM Step-by-Step (PADAS, Nov 2025)](https://www.padas.io/blog/2025/11/03/webassembly-with-go/) -- MEDIUM confidence
+- [syscall/js package docs](https://pkg.go.dev/syscall/js) -- HIGH confidence
+- [Go WASM with Web Workers](https://digitalflapjack.com/blog/go-wasm-workers/) -- MEDIUM confidence
 
-### Codebase (HIGH confidence)
-- `pkg/hpcparser/schedulers/slurm/parser.go` - current Slurm parser implementation
-- `pkg/hpcparser/schedulers/slurm/types.go` - directive mappings
-- `pkg/hpcparser/schedulers/pbs/README.md` - PBS parser documentation
-- `pkg/hpcparser/schedulers/lsf/README.md` - LSF parser documentation
-- `pkg/hpcparser/ir/types.go` - JobSpec IR definition
-- `pkg/hpcparser/ir/directive.go` - Directive struct
-
----
-
-*Feature research for: HPC Script Parser v2.0 Parsing Intelligence & Production Readiness*
-*Researched: 2026-03-10*
+### Codebase (Direct Inspection) -- HIGH confidence
+- `pkg/hpcparser/ir/types.go` -- Current JobSpec IR with `ArrayIndex string` and `Dependencies []string`
+- `pkg/hpcparser/ir/constraint.go` -- Established AST pattern (`ConstraintExpr`)
+- `pkg/hpcparser/ir/resource_requirement.go` -- Established structured type pattern (`ResourceRequirement`)
+- `pkg/hpcparser/schedulers/htcondor/dagman.go` -- Existing DAGMan parser
+- `pkg/hpcparser/schedulers/slurm/types.go` -- Current directive mapping (array as raw string)
+- `testdata/slurm/002-array-jobs.sh`, `testdata/pbs/006-array-jobs.sh`, etc. -- Existing test fixtures
+- `testdata/slurm/005-dependencies.sh`, `testdata/pbs/009-dependencies.sh`, etc. -- Existing dependency test fixtures

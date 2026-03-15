@@ -1,9 +1,9 @@
-# Technology Stack: v2.0 Parsing Intelligence & Production Readiness
+# Technology Stack: v3.0 Array Jobs, Dependency Graphs, and WASM Compilation
 
 **Project:** HPC Script Parser & Deployer
-**Researched:** 2026-03-10
-**Scope:** Stack ADDITIONS for v2.0 features only (constraint parsing, env resolution, script generation, partial parsing, source locations, coverage matrix)
-**Overall Confidence:** HIGH (verified against existing codebase + official package docs)
+**Researched:** 2026-03-15
+**Scope:** Stack ADDITIONS for v3.0 features only (array job parsing, dependency graph parsing, WASM compilation for browser/edge)
+**Overall Confidence:** HIGH (verified against official docs, codebase analysis, and multiple sources)
 
 ---
 
@@ -11,333 +11,354 @@
 
 | Feature Area | Recommendation | External Dependency? |
 |---|---|---|
-| Constraint expression parsing | `alecthomas/participle/v2` for Slurm/PBS/LSF constraint grammars | YES - new dependency |
-| Source location tracking | Custom `SourceSpan` type on existing IR (Go stdlib `token.Position` pattern) | NO |
-| Script generation (JobSpec to scripts) | `text/template` from Go stdlib | NO |
-| Partial parsing / error recovery | Extend existing `errors.ErrorList` with recovery checkpoints | NO |
-| Environment variable resolution | Custom resolver with `os.Expand`-style interface | NO |
-| Coverage matrix | Build-time code generation with `go:generate` + reflection on directive tables | NO |
+| Array job range parsing | Hand-roll parser; stdlib only | NO |
+| Dependency graph (DAG) | Hand-roll ~100-line DAG; do NOT use `dominikbraun/graph` | NO |
+| WASM compilation (browser) | Standard Go compiler `GOOS=js GOARCH=wasm` | NO (build target only) |
+| WASM compilation (edge/WASI) | Standard Go compiler `GOOS=wasip1 GOARCH=wasm` | NO (build target only) |
+| WASM binary optimization | `binaryen` (wasm-opt) as build-time tool | YES - build tool, not Go dep |
+| JS/WASM bridge glue | Go stdlib `wasm_exec.js` + thin wrapper | NO |
 
-**Net new dependencies: 1** (`participle/v2`). Everything else uses stdlib or extends existing code.
+**Net new Go dependencies: 0.** Everything uses stdlib or hand-rolled code. Build tooling additions only.
 
 ---
 
-## New Dependency: participle/v2
+## Array Job Range Parsing: No New Dependency
 
-### Why This Is Needed
+### What Needs Parsing
 
-The existing parsers treat `--constraint`, `-l select=`, and `-R rusage[]` as opaque strings stored verbatim in `JobSpec.Constraints` or `Extensions`. v2.0 needs to actually parse these into structured ASTs because:
+Array job index expressions across schedulers:
 
-1. **Slurm constraints** use a full boolean algebra: `&` (AND), `|` (OR), `[]` (matching OR), `()` (grouping), `*N` (node counts). Example: `[(knl&snc4&flat)*4&haswell*1]`
-2. **PBS select** uses colon-delimited chunk specifications: `select=2:ncpus=8:mpiprocs=8:mem=16gb+1:ncpus=4:mem=8gb`
-3. **LSF rusage** uses bracket-delimited resource expressions: `rusage[mem=20:duration=10:decay=0]` with multi-phase support `mem=(50 10):duration=(10)`
+| Scheduler | Syntax | Examples |
+|---|---|---|
+| Slurm | `--array=RANGE[%MAX]` | `1-100`, `1-10:2`, `1,3,5,7`, `1-100%10` |
+| PBS | `-J RANGE` | `1-100`, `1-100:2` |
+| LSF | `-J "name[RANGE]"` | `1-100`, `1-100:2`, `1,3,5` |
+| SGE | `-t RANGE` | `1-100`, `1-100:2` |
+| HTCondor | `queue N` | `queue 100` (simpler model) |
 
-These are real grammars, not regex-friendly patterns. A proper parser is required.
+### Why No Library Needed
 
-### Why participle/v2 Specifically
+Array index expressions are simple: they are comma-separated lists of `start[-end[:step]]` with an optional trailing `%maxConcurrent`. This is a 50-line parser, not a grammar problem. Using participle (already in the project) would be overkill -- the syntax has no nesting, no operator precedence, no ambiguity.
 
-| Criterion | participle/v2 | Hand-written recursive descent | hashicorp/go-bexpr |
+### Recommended IR Type
+
+```go
+// ArraySpec is the parsed representation of an array job index expression.
+type ArraySpec struct {
+    Ranges        []ArrayRange `json:"ranges"`                    // Parsed index ranges
+    MaxConcurrent int          `json:"max_concurrent,omitempty"`   // Slurm %N throttle
+    Raw           string       `json:"raw"`                        // Original expression
+}
+
+// ArrayRange is a single contiguous range within an array spec.
+type ArrayRange struct {
+    Start int `json:"start"`
+    End   int `json:"end"`            // Same as Start for single indices
+    Step  int `json:"step,omitempty"` // Default 1
+}
+
+// Expand returns all individual indices in the array spec.
+func (a *ArraySpec) Expand() []int { ... }
+
+// Count returns the total number of tasks without expanding.
+func (a *ArraySpec) Count() int { ... }
+```
+
+### Integration Point
+
+The existing `ir.JobSpec.ArrayIndex` field is currently a raw `string`. The change:
+
+```go
+// Before (current)
+ArrayIndex string `json:"array_index,omitempty"`
+
+// After (v3.0)
+ArrayIndex string     `json:"array_index,omitempty"`     // Preserved for compat
+ArraySpec  *ArraySpec `json:"array_spec,omitempty"`      // Parsed representation
+```
+
+This mirrors the existing pattern where `Constraints` (string) coexists with `ConstraintExpr` (*ConstraintExpr). Same approach, proven pattern.
+
+---
+
+## Dependency Graph (DAG): Hand-Roll, Do NOT Use dominikbraun/graph
+
+### What dominikbraun/graph Offers
+
+`dominikbraun/graph` v0.23.0 (latest, released July 2023) is a generic graph library with:
+- Topological sort (Kahn's algorithm)
+- Cycle detection
+- Transitive reduction
+- Zero external dependencies
+- ~90% test coverage
+
+### Why NOT to Use It
+
+1. **API instability.** The library is v0.x ("the public API shouldn't be considered stable"). For a library embedded in our IR, API churn is unacceptable.
+
+2. **Massive over-abstraction.** We need exactly 3 operations: add edge, detect cycles, topological sort. `dominikbraun/graph` provides ~40 graph algorithms we will never use. The useful surface area is <5% of the library.
+
+3. **Our graph is tiny.** HPC dependency graphs have 2-20 nodes typically, 100 nodes in extreme cases. Performance characteristics of graph algorithms are irrelevant at this scale. A naive O(V+E) topological sort on 20 nodes takes nanoseconds.
+
+4. **Last release 2+ years ago** (July 2023). While zero-dependency libraries age well, the lack of activity combined with v0 status is a yellow flag.
+
+5. **Serialization mismatch.** Our IR serializes to JSON with `omitempty`. `dominikbraun/graph` uses its own internal representation that does not map cleanly to our existing JSON schema.
+
+### What to Build Instead
+
+A ~100-line `dag` package with:
+
+```go
+package dag
+
+// Graph is a simple directed acyclic graph for job dependencies.
+type Graph struct {
+    nodes map[string]*Node
+    edges map[string][]Edge
+}
+
+type Node struct {
+    JobID   string            `json:"job_id"`
+    Name    string            `json:"name,omitempty"`
+    Meta    map[string]string `json:"meta,omitempty"`
+}
+
+type Edge struct {
+    From      string         `json:"from"`
+    To        string         `json:"to"`
+    Type      DependencyType `json:"type"`
+}
+
+type DependencyType string
+
+const (
+    AfterOK    DependencyType = "afterok"
+    AfterAny   DependencyType = "afterany"
+    AfterNotOK DependencyType = "afternotok"
+    After      DependencyType = "after"
+    Singleton  DependencyType = "singleton"
+)
+
+// AddNode adds a job to the graph.
+func (g *Graph) AddNode(id, name string) error { ... }
+
+// AddEdge adds a dependency. Returns error if it would create a cycle.
+func (g *Graph) AddEdge(from, to string, depType DependencyType) error { ... }
+
+// TopologicalSort returns nodes in valid execution order.
+func (g *Graph) TopologicalSort() ([]string, error) { ... }
+
+// Validate checks for cycles and dangling references.
+func (g *Graph) Validate() []error { ... }
+```
+
+This is ~100 lines of implementation. Topological sort is Kahn's algorithm in ~30 lines. Cycle detection is a byproduct of topological sort (if not all nodes are visited, there is a cycle).
+
+### Dependency Expression Parsing
+
+The dependency expressions also need parsing. These are scheduler-specific:
+
+| Scheduler | Syntax | Example |
+|---|---|---|
+| Slurm | `--dependency=TYPE:JOBID[:JOBID...]` | `afterok:12345:12346`, `afterany:100,afterok:200` |
+| PBS | `-W depend=TYPE:JOBID[:JOBID...]` | `afterok:123.pbs01` |
+| LSF | `-w "done(JOBID) && started(JOBID)"` | `done(12345) && exit(12346,1)` |
+| HTCondor | `PARENT/CHILD` in DAGMan `.dag` files | `PARENT A CHILD B C` |
+
+Slurm/PBS are simple colon-separated parsing (no library needed). LSF's `-w` expressions use `done()`, `exit()`, `started()`, `ended()` functions with `&&`/`||` operators -- this COULD use participle, but the expressions are simple enough for hand-written parsing.
+
+### IR Addition
+
+```go
+// DependencySpec is the parsed representation of job dependencies.
+type DependencySpec struct {
+    Rules []DependencyRule `json:"rules"`
+    Graph *dag.Graph       `json:"graph,omitempty"` // Built when multiple jobs parsed together
+}
+
+type DependencyRule struct {
+    Type   string   `json:"type"`    // "afterok", "afterany", etc.
+    JobIDs []string `json:"job_ids"` // Referenced job IDs
+    Raw    string   `json:"raw"`     // Original expression
+}
+```
+
+---
+
+## WASM Compilation: Standard Go Compiler, NOT TinyGo
+
+### The Critical Constraint: participle Requires Full Reflection
+
+This project uses `alecthomas/participle/v2` for constraint grammar parsing. Participle relies heavily on Go's `reflect` package:
+- `reflect.Type.NumField()` for struct tag parsing
+- `reflect.Type.Method()` for grammar construction
+- `reflect.Value.Set()` for AST node population
+
+**TinyGo's reflect package is incomplete.** Key methods like `reflect.Type.Method()`, `reflect.Type.NumOut()`, and `reflect.Value.Method()` are unimplemented. This means participle CANNOT compile under TinyGo.
+
+**Verdict: TinyGo is ruled out.** Use the standard Go compiler for all WASM targets.
+
+### Two WASM Targets
+
+| Target | Command | Use Case | JS Interop |
 |---|---|---|---|
-| Grammar definition | Go struct tags (idiomatic) | Manual code | Fixed grammar, not customizable |
-| Position tracking | Built-in `Pos`/`EndPos` fields auto-populated | Must implement manually | No position tracking |
-| Error messages | `lexer.Position`-aware errors with line:col | Must implement manually | Generic errors |
-| Maintenance | MIT, 451 importers, actively maintained | All on us | Designed for filtering, not parsing |
-| Learning curve | Low for Go devs (struct tag syntax) | Medium | Low but wrong abstraction |
-| Custom lexers | StatefulLexer, SimpleRule, or custom | N/A | N/A |
+| Browser | `GOOS=js GOARCH=wasm go build` | Browser-based parser playground, in-page validation | YES via `syscall/js` |
+| Edge/WASI | `GOOS=wasip1 GOARCH=wasm go build` | Cloudflare Workers, Deno Deploy, server-side WASM | NO (WASI syscalls) |
 
-**The key win:** participle gives us source location tracking for free. Every AST node gets `Pos lexer.Position` (filename, line, column, offset) and `EndPos lexer.Position` automatically. This directly feeds the source location tracking feature.
+### Browser Target (`GOOS=js GOARCH=wasm`)
 
-### Version and Installation
+**How it works:**
+1. Compile parser library to `.wasm` binary
+2. Include Go's `wasm_exec.js` (must match Go compiler version exactly)
+3. Expose Go functions via `syscall/js` to JavaScript
+4. JavaScript calls `parse(script)` and gets back JSON
 
-| Package | Version | Published | License |
-|---|---|---|---|
-| `github.com/alecthomas/participle/v2` | v2.1.4 | 2025-03-24 | MIT |
+**API Surface for WASM:**
+```go
+// Only expose the core parsing functions. Keep the WASM surface minimal.
+// File: cmd/hpcparser-wasm/main.go
+
+func main() {
+    js.Global().Set("hpcparse", js.FuncOf(parseScript))
+    js.Global().Set("hpcdetect", js.FuncOf(detectScheduler))
+    js.Global().Set("hpcvalidate", js.FuncOf(validateScript))
+    select {} // Block forever
+}
+
+func parseScript(this js.Value, args []js.Value) interface{} {
+    script := args[0].String()
+    // ... parse and return JSON
+}
+```
+
+**Required build flags:**
+```bash
+GOOS=js GOARCH=wasm go build \
+    -ldflags="-w -s" \
+    -o hpcparser.wasm \
+    ./cmd/hpcparser-wasm/
+```
+
+**Expected binary size:**
+- Without optimization: ~5-8 MB (parser + all 6 scheduler plugins + constraint grammars + participle runtime)
+- With `-ldflags="-w -s"`: ~4-6 MB
+- Gzipped: ~1.5-2 MB (estimated)
+- After `wasm-opt -Oz`: ~1-1.5 MB gzipped (estimated)
+
+### Edge/WASI Target (`GOOS=wasip1 GOARCH=wasm`)
+
+**How it works:**
+1. Compile to WASI-compatible module
+2. Uses WASI Preview 1 syscall API for I/O
+3. Runs in Wasmtime, Wazero, Cloudflare Workers (via WASI shim), Deno Deploy
+4. No JavaScript interop -- communicates via stdin/stdout or exported functions
+
+**Go 1.24+ enhancement:** `go:wasmexport` directive allows exporting Go functions directly:
+```go
+//go:wasmexport parse
+func parse(scriptPtr, scriptLen uint32) uint64 { ... }
+```
+
+This avoids the stdin/stdout overhead and enables direct function calls from the host.
+
+**Build command:**
+```bash
+GOOS=wasip1 GOARCH=wasm go build \
+    -ldflags="-w -s" \
+    -o hpcparser.wasm \
+    ./cmd/hpcparser-wasi/
+```
+
+### Edge Runtime Compatibility
+
+| Runtime | WASM Support | Size Limit | Memory Limit | Recommendation |
+|---|---|---|---|---|
+| Cloudflare Workers | YES (WASM import) | 10 MB (paid), 3 MB (free) gzipped | 128 MB per isolate | Use `GOOS=js` target; gzipped ~1.5 MB fits paid plan |
+| Deno Deploy | YES (WebAssembly.instantiate) | 20 MB per deployment | 512 MB | Either target works |
+| Vercel Edge | YES (WASM import) | 4 MB compressed | 128 MB | Tight; may need to strip schedulers |
+| Node.js/Bun | YES (WASI or JS target) | No practical limit | System memory | Either target works |
+
+**Key risk: Cloudflare free plan (3 MB).** The full parser with all 6 schedulers + constraint grammars may exceed 3 MB gzipped. Mitigations:
+1. Build scheduler-specific WASM modules (parse only Slurm = smaller binary)
+2. Use paid plan (10 MB limit)
+3. Lazy-load scheduler plugins
+
+### WASM Binary Size Optimization
+
+**Build-time tool: `wasm-opt` from Binaryen**
 
 ```bash
-go get github.com/alecthomas/participle/v2@v2.1.4
+# Install (macOS)
+brew install binaryen
+
+# Optimize for size
+wasm-opt hpcparser.wasm --enable-bulk-memory -Oz -o hpcparser.opt.wasm
 ```
 
-**Confidence:** HIGH - verified via pkg.go.dev, active maintenance, 451 downstream importers.
+`wasm-opt` is a build tool, not a Go dependency. Add it to the Makefile and CI pipeline.
 
-### How It Integrates
+**Makefile targets:**
+```makefile
+.PHONY: wasm wasm-browser wasm-wasi
 
-participle does NOT replace the existing regex-based directive extraction. The architecture is layered:
+wasm: wasm-browser wasm-wasi
 
-```
-Layer 1: Existing regex parsers (unchanged)
-  - Extract #SBATCH/PBS/BSUB directives line-by-line
-  - Produce raw key-value pairs
+wasm-browser:
+	GOOS=js GOARCH=wasm go build -ldflags="-w -s" -o dist/hpcparser.wasm ./cmd/hpcparser-wasm/
+	cp "$(shell go env GOROOT)/lib/wasm/wasm_exec.js" dist/
+	wasm-opt dist/hpcparser.wasm --enable-bulk-memory -Oz -o dist/hpcparser.opt.wasm
+	gzip -9 -k dist/hpcparser.opt.wasm
 
-Layer 2: NEW constraint sub-parsers (participle-powered)
-  - Only invoked for complex value fields (--constraint, -l select=, -R rusage[])
-  - Parse the VALUE string into a structured AST
-  - Attach source location relative to directive line
-
-Layer 3: Existing IR (extended)
-  - JobSpec.Constraints changes from string to *ConstraintExpr
-  - New ConstraintExpr type holds the parsed AST with positions
+wasm-wasi:
+	GOOS=wasip1 GOARCH=wasm go build -ldflags="-w -s" -o dist/hpcparser-wasi.wasm ./cmd/hpcparser-wasi/
+	wasm-opt dist/hpcparser-wasi.wasm --enable-bulk-memory -Oz -o dist/hpcparser-wasi.opt.wasm
 ```
 
-This means zero breaking changes to existing parser flow. The constraint parsers are opt-in sub-parsers.
+### What About go:wasmexport (Go 1.24+)?
 
-### Example: Slurm Constraint Grammar with participle
+Go 1.24 introduced `//go:wasmexport` for the `wasip1` target. This allows exporting Go functions as WASM exports without the stdin/stdout overhead. Since the project already requires Go 1.25+, this is available.
 
-```go
-package constraint
+However, `go:wasmexport` currently only works with `GOOS=wasip1`, NOT `GOOS=js`. For browser targets, you still need `syscall/js` for JS interop.
 
-import (
-    "github.com/alecthomas/participle/v2"
-    "github.com/alecthomas/participle/v2/lexer"
-)
-
-// ConstraintExpr is the top-level constraint expression.
-type ConstraintExpr struct {
-    Pos    lexer.Position
-    EndPos lexer.Position
-    Or     []*AndExpr `parser:"@@ ( '|' @@ )*"`
-}
-
-// AndExpr represents AND-connected feature terms.
-type AndExpr struct {
-    Pos    lexer.Position
-    Terms  []*Term `parser:"@@ ( '&' @@ )*"`
-}
-
-// Term is a single feature, optionally with a node count.
-type Term struct {
-    Pos      lexer.Position
-    EndPos   lexer.Position
-    Bracket  *BracketExpr `parser:"( '[' @@ ']'"`
-    Paren    *ConstraintExpr `parser:"| '(' @@ ')'"`
-    Feature  *string         `parser:"| @Ident )"`
-    Count    *int            `parser:"( '*' @Int )?"`
-}
-
-// BracketExpr is a matching-OR expression: [feat1|feat2|feat3]
-type BracketExpr struct {
-    Pos    lexer.Position
-    Terms  []*AndExpr `parser:"@@ ( '|' @@ )*"`
-}
-
-var constraintLexer = lexer.MustSimple([]lexer.SimpleRule{
-    {Name: "Int", Pattern: `[0-9]+`},
-    {Name: "Ident", Pattern: `[a-zA-Z_][a-zA-Z0-9_-]*`},
-    {Name: "Punct", Pattern: `[&|*\[\]()]`},
-    {Name: "WS", Pattern: `\s+`},
-})
-
-var constraintParser = participle.MustBuild[ConstraintExpr](
-    participle.Lexer(constraintLexer),
-    participle.Elide("WS"),
-)
-```
-
-### Alternatives Considered and Rejected
-
-| Alternative | Why Rejected |
-|---|---|
-| **hashicorp/go-bexpr** | Designed for filtering Go structs, not parsing custom constraint grammars. Fixed grammar cannot model Slurm's `[]`, `*N`, or PBS chunk syntax. |
-| **google/cel-go** | Heavyweight (pulls in protobuf, gRPC deps). Designed for policy evaluation, massive overkill for constraint parsing. |
-| **Knetic/govaluate** | Expression evaluator, not parser. Cannot produce AST with source locations. |
-| **Hand-written recursive descent** | Viable but requires implementing position tracking, error recovery, and lexing from scratch for 3+ different grammars. participle gives all of this in struct tags. The maintenance burden does not justify the ~0 performance gain for constraint strings that are typically <100 characters. |
-| **PEG parser (pointlander/peg)** | Code generation approach. Produces less idiomatic Go. No built-in position tracking on AST nodes. |
+**Recommendation:** Use `go:wasmexport` for the WASI target, `syscall/js` for the browser target.
 
 ---
 
-## No New Dependency: Source Location Tracking
+## Alternatives Considered and Rejected
 
-### Design
+### TinyGo for Smaller WASM Binaries
 
-Extend the existing `ir.Directive` type with character-level spans, following Go's `token.Position` pattern:
-
-```go
-// SourceSpan marks a range in source text.
-type SourceSpan struct {
-    Filename string // Source filename (empty for stdin)
-    StartLine   int // 1-based line number
-    StartCol    int // 1-based column (byte offset within line)
-    EndLine     int // 1-based end line
-    EndCol      int // 1-based end column
-    StartOffset int // 0-based byte offset from start of file
-    EndOffset   int // 0-based byte offset from start of file
-}
-```
-
-**Why not use `go/token.Position` directly?** Because `go/token` is designed for Go source code with a global `FileSet` that manages position encoding. Our use case is simpler: we parse individual scripts, not packages. A plain struct is more appropriate and avoids importing `go/token` for a non-Go-parsing use case.
-
-**Why not use participle's `lexer.Position`?** We DO use it inside the constraint sub-parsers. But the top-level directive tracking (which line is `#SBATCH --nodes=4` on?) happens in the existing regex-based layer, which should not depend on participle. `SourceSpan` is our own type that both layers can populate.
-
-### Integration Points
-
-| Existing Type | Change |
-|---|---|
-| `ir.Directive` | Add `Span SourceSpan` field |
-| `errors.ParseError` | Add `Span SourceSpan` field (currently has only `Line int`) |
-| `errors.ValidationError` | Add `Span SourceSpan` field |
-| `ir.JobSpec` | Add `SourceFile string` field for provenance |
-
-The existing `Line int` fields remain for backward compatibility. `Span` is the richer replacement.
-
----
-
-## No New Dependency: Script Generation
-
-### Design
-
-Use Go's `text/template` stdlib for generating scheduler scripts from `JobSpec`. This is the reverse direction of parsing.
-
-**Why text/template and not a code generation library?**
-
-| Approach | Verdict |
-|---|---|
-| `text/template` | Correct choice. HPC scripts are plain text with simple substitution patterns. Templates are readable, testable, and maintainable. |
-| `dave/jennifer` | Wrong abstraction. jennifer generates Go code, not shell scripts. |
-| String concatenation / `fmt.Sprintf` | Fragile for multi-line scripts. Hard to maintain indentation and conditionals. |
-| `bytes.Buffer` with manual writes | Works but reinvents templating poorly. |
-
-### Template Architecture
-
-```go
-// Generator produces scheduler scripts from JobSpec.
-type Generator interface {
-    Generate(spec *ir.JobSpec) (string, error)
-    SchedulerName() string
-}
-
-// Each scheduler provides templates:
-// pkg/hpcparser/schedulers/slurm/templates/job.sh.tmpl
-// pkg/hpcparser/schedulers/pbs/templates/job.sh.tmpl
-// pkg/hpcparser/schedulers/lsf/templates/job.sh.tmpl
-```
-
-Templates are embedded using `//go:embed` (Go 1.16+, already available). No filesystem dependency at runtime.
-
-```go
-//go:embed templates/*.tmpl
-var templateFS embed.FS
-```
-
-**Round-trip fidelity:** The existing `ir.Directive` slice with `Raw` field preservation enables reconstructing scripts that closely match the original. The generator should prefer round-tripping from `Directives` when available, falling back to template generation from `JobSpec` fields when creating new scripts.
-
----
-
-## No New Dependency: Partial Parsing / Error Recovery
-
-### Design
-
-The existing `errors.ErrorList` already accumulates errors and supports `HasErrors()` / `OnlyWarnings()`. Extend this pattern, do not replace it.
-
-**New additions to existing error infrastructure:**
-
-```go
-// RecoveryPoint marks where the parser resumed after an error.
-type RecoveryPoint struct {
-    Line    int    // Line where parsing resumed
-    Context string // What we skipped (e.g., "malformed directive")
-}
-
-// ParseResult wraps a partial JobSpec with accumulated diagnostics.
-type ParseResult struct {
-    Spec       *ir.JobSpec       // Partial result (always non-nil)
-    Errors     ErrorList         // All errors encountered
-    Warnings   ErrorList         // All warnings
-    Recovered  []RecoveryPoint   // Where we recovered from errors
-    Complete   bool              // True if no errors prevented full parsing
-}
-```
-
-**Why not use participle's error recovery?** participle only parses constraint sub-expressions, not the full script. The line-by-line directive extraction in the existing parsers is already naturally error-recovering (it processes each line independently). The enhancement is to formalize the partial result and make it always available, rather than returning `nil, error` on first fatal error.
-
-### Key Pattern Change
-
-Current: `Parse(r io.Reader) (*ir.JobSpec, error)` -- returns nil spec on error.
-New: `ParseWithDiagnostics(r io.Reader) (*ParseResult, error)` -- always returns partial spec.
-
-The existing `Parse()` signature is preserved for backward compatibility. `ParseWithDiagnostics()` is additive.
-
----
-
-## No New Dependency: Environment Variable Resolution
-
-### Design
-
-Environment variable resolution needs to handle scheduler-specific variables like `$SLURM_NTASKS`, `$PBS_NODEFILE`, `$LSF_HOSTS`. These are not real environment variables at parse time -- they are symbolic references that resolve at job execution time.
-
-```go
-// EnvResolver resolves environment variable references in script bodies.
-type EnvResolver interface {
-    // Resolve returns the resolved value, or the original reference if unknown.
-    Resolve(varName string) (value string, known bool)
-}
-
-// StaticResolver resolves from a provided map (for testing, simulation).
-type StaticResolver struct {
-    Vars map[string]string
-}
-
-// SchedulerResolver knows about scheduler-specific variables and their semantics.
-type SchedulerResolver struct {
-    Scheduler string
-    JobSpec   *ir.JobSpec // Used to derive values like SLURM_NTASKS from Resources
-}
-```
-
-**Why not use `os.ExpandEnv`?** Because these variables do not exist in the current process environment. We need a custom resolver that can:
-1. Map scheduler variables to JobSpec fields (e.g., `$SLURM_NTASKS` -> `spec.Resources.TasksPerNode * spec.Resources.NodeCount`)
-2. Flag unresolvable variables as warnings rather than silently leaving them
-3. Support dry-run/simulation mode where values are symbolic
-
-**Implementation uses `os.Expand()` with custom mapping function** -- this is the stdlib pattern for custom variable expansion without depending on actual environment.
-
----
-
-## No New Dependency: Coverage Matrix
-
-### Design
-
-The coverage matrix tracks which directives each parser handles. This is metadata derived from the existing `DirectiveMapping` tables (like `slurmDirectives` in `slurm/types.go`).
-
-```go
-// Coverage represents what a parser supports.
-type Coverage struct {
-    Scheduler      string
-    TotalKnown     int              // Total directives this scheduler has
-    Implemented    int              // How many we parse
-    Directives     []DirectiveInfo  // Per-directive detail
-}
-
-type DirectiveInfo struct {
-    Name        string // e.g., "--nodes", "-N"
-    Implemented bool
-    Category    string // "resources", "io", "scheduling", "advanced"
-    Notes       string
-}
-```
-
-**Build-time generation:** Use `go:generate` to produce coverage reports from the directive mapping tables. No runtime reflection needed. The generator reads the `*Directives` slices from each scheduler package and produces a JSON/Markdown coverage matrix.
-
----
-
-## Complete Dependency Table (v2.0 Additions)
-
-| Dependency | Version | Type | Size Impact | Purpose |
-|---|---|---|---|---|
-| `github.com/alecthomas/participle/v2` | v2.1.4 | Direct, new | ~2MB compiled | Constraint expression parsing with source locations |
-
-**Transitive dependencies of participle/v2:** 0 (zero external dependencies -- participle depends only on Go stdlib). This is a major advantage over alternatives like cel-go which would pull in protobuf, gRPC, etc.
-
----
-
-## What NOT to Add
-
-| Library | Why Considered | Why Rejected |
+| Criterion | Standard Go | TinyGo |
 |---|---|---|
-| `google/cel-go` | Powerful expression language | 30+ transitive deps including protobuf/gRPC. Constraint parsing is 5% of our work; cel-go would be 80% of our dependency tree. |
-| `hashicorp/go-bexpr` | Boolean expression evaluation | Cannot model Slurm bracket syntax, PBS chunk syntax, or LSF rusage syntax. Wrong abstraction level. |
-| `antlr4-go/antlr` | Full parser generator | Heavyweight runtime, code generation step, not idiomatic Go. Overkill for ~3 small grammars. |
-| `dave/jennifer` | Go code generation | We generate shell scripts, not Go code. `text/template` is the right tool. |
-| `mvdan.cc/sh` | Shell script parser | Parses bash syntax, not HPC directives. We parse comments (#SBATCH), not shell commands. Useful only if we need to analyze script bodies for env var references, but `os.Expand` with custom func handles that. |
-| Any YAML library (new) | Template rendering | Already have `gopkg.in/yaml.v3` in go.mod for output. No additional YAML dependency needed. |
+| Binary size | ~5-8 MB (1.5-2 MB gzipped) | ~200-500 KB |
+| Reflection support | Full | Incomplete -- breaks participle |
+| `encoding/json` | Full | Partial (reflection issues) |
+| Goroutine support | Full | Limited scheduler |
+| Maintenance risk | None (official toolchain) | Separate project, different release cycle |
+
+**Rejected because:** participle uses reflection extensively and will not compile under TinyGo. Rewriting the constraint parsers without reflection (e.g., hand-written recursive descent) to support TinyGo would eliminate the main benefit of participle and add hundreds of lines of code just to save ~3 MB of WASM binary size. Not worth the tradeoff.
+
+### dominikbraun/graph for DAG Operations
+
+**Rejected because:** v0 API instability, last release July 2023, 95% of the library is unused surface area, and our graphs are tiny (2-20 nodes). A hand-rolled 100-line DAG with JSON-friendly serialization is superior for this use case.
+
+### Third-party array range parser
+
+No established Go library exists for HPC array job range parsing. The syntax is too domain-specific and too simple to warrant a dependency.
+
+---
+
+## Complete Dependency Table (v3.0 Additions)
+
+| Dependency | Version | Type | Purpose |
+|---|---|---|---|
+| (none) | -- | -- | No new Go module dependencies |
+
+**Build tools only:**
+
+| Tool | Purpose | Installation |
+|---|---|---|
+| `binaryen` (wasm-opt) | WASM binary size optimization | `brew install binaryen` / apt / GitHub releases |
 
 ---
 
@@ -347,72 +368,104 @@ type DirectiveInfo struct {
 
 | Existing Component | Status |
 |---|---|
-| Go 1.25+ | Compatible, no changes |
-| testify v1.11 | Compatible, continue using for tests |
-| cobra v1.10 | Compatible, add new CLI subcommands |
-| zap v1.27 | Compatible, use for parser logging |
-| golang.org/x/sync | Compatible, used for concurrent parsing |
-| goreleaser | Compatible, no changes to build |
-| Python SDK (subprocess) | Compatible, extend JSON schema for new fields |
-
-### Changes to Existing Packages
-
-| Package | Change Type | Description |
-|---|---|---|
-| `pkg/hpcparser/ir` | Extend | Add `SourceSpan`, `ConstraintExpr` types. Extend `Directive` and `JobSpec`. |
-| `pkg/hpcparser/errors` | Extend | Add `RecoveryPoint`, `ParseResult`. Extend `ParseError` with `Span`. |
-| `pkg/hpcparser/parser` | Extend | Add `Generator` interface, `ParseWithDiagnostics` method to `Parser` interface. |
-| `pkg/hpcparser/schedulers/*` | Extend | Add constraint sub-parsers, template files, coverage tables per scheduler. |
-| `sdk/hpcparser` (Python) | Extend | Update Pydantic models for new IR fields. |
+| Go 1.25+ | Compatible; `GOOS=js/wasip1` fully supported |
+| participle/v2 v2.1.4 | Compatible; works with standard Go WASM compiler |
+| testify v1.11 | Compatible; WASM tests run via `GOOS=js go test` with Node.js |
+| cobra v1.10 | NOT included in WASM build (CLI is separate from library) |
+| goreleaser | Extend to produce WASM artifacts alongside native binaries |
+| Python SDK | Unaffected; WASM is a parallel distribution channel |
 
 ### New Packages
 
 | Package | Purpose |
 |---|---|
-| `pkg/hpcparser/constraint` | Shared constraint AST types used by all scheduler constraint parsers |
-| `pkg/hpcparser/constraint/slurm` | Slurm `--constraint` grammar (participle) |
-| `pkg/hpcparser/constraint/pbs` | PBS `-l select=` grammar (participle) |
-| `pkg/hpcparser/constraint/lsf` | LSF `-R rusage[]` grammar (participle) |
-| `pkg/hpcparser/generate` | Script generation (JobSpec -> scheduler scripts) |
-| `pkg/hpcparser/envresolve` | Environment variable resolution |
-| `pkg/hpcparser/coverage` | Coverage matrix generation and reporting |
+| `pkg/hpcparser/ir` (extend) | Add `ArraySpec`, `DependencySpec`, `DependencyRule` types |
+| `pkg/hpcparser/dag` | Simple DAG implementation (~100 lines) |
+| `pkg/hpcparser/array` | Array range parser (~50 lines) |
+| `cmd/hpcparser-wasm` | Browser WASM entry point (`GOOS=js`) |
+| `cmd/hpcparser-wasi` | Edge/WASI entry point (`GOOS=wasip1`) |
 
----
+### Changes to Existing Packages
 
-## Version Compatibility Matrix
+| Package | Change |
+|---|---|
+| `pkg/hpcparser/ir/types.go` | Add `ArraySpec`, `DependencySpec` fields to `JobSpec` |
+| `pkg/hpcparser/schedulers/*/parser.go` | Parse array and dependency directives into structured types |
+| `Makefile` | Add `wasm`, `wasm-browser`, `wasm-wasi` targets |
+| `.goreleaser.yml` | Add WASM build targets |
 
-| Component | Minimum Version | Tested With | Notes |
-|---|---|---|---|
-| Go | 1.25.0 | 1.25.0 | Current go.mod requirement |
-| participle/v2 | v2.1.4 | v2.1.4 | Latest as of 2025-03-24. Requires Go 1.18+ (generics). |
-| testify | v1.11.1 | v1.11.1 | Existing, unchanged |
-| cobra | v1.10.1 | v1.10.1 | Existing, unchanged |
+### WASM Build Isolation
+
+The WASM entry points (`cmd/hpcparser-wasm/`, `cmd/hpcparser-wasi/`) import ONLY the parser library packages. They do NOT import:
+- `cobra` (CLI framework)
+- `cloud.google.com/*` (cloud SDKs)
+- `k8s.io/*` (Kubernetes)
+- Any network/database packages
+
+This is critical for binary size. The WASM build should pull in only `pkg/hpcparser/` and its sub-packages.
 
 ---
 
 ## Performance Considerations
 
-**Constraint parsing is not on the hot path.** A typical HPC script has 0-1 constraint directives. The constraint parser is invoked per-directive, not per-line. Even a 1ms parse time for a constraint expression is negligible compared to the I/O cost of reading the script file.
+**Array parsing is trivial.** Parsing `1-100:2,200-300` takes microseconds. No optimization needed.
 
-**Template-based generation is fast.** `text/template` compiles templates once (at init time via `template.Must`) and executes in microseconds. Embedding templates with `//go:embed` avoids filesystem reads.
+**DAG operations on tiny graphs are instant.** Topological sort of 20 nodes is <1 microsecond. Even 1000 nodes (unrealistic for HPC dependencies) would take <1ms.
 
-**Source location tracking has near-zero cost.** Storing `SourceSpan` structs adds ~48 bytes per directive. A script with 20 directives adds <1KB of memory overhead.
+**WASM startup is the real concern.** A 5 MB WASM binary takes 200-500ms to compile on first load in browsers. Mitigations:
+1. Use `WebAssembly.compileStreaming()` for parallel download+compile
+2. Cache compiled modules in IndexedDB
+3. Consider lazy initialization (compile on first parse call, not page load)
+
+**WASM runtime performance.** Go WASM runs at roughly 40-60% of native speed. For parsing HPC scripts (typically <100 lines), this is not a bottleneck. A parse that takes 1ms natively takes ~2ms in WASM -- imperceptible to users.
+
+---
+
+## goreleaser Integration
+
+Add WASM targets to `.goreleaser.yml`:
+
+```yaml
+builds:
+  - id: hpcparser-wasm-browser
+    main: ./cmd/hpcparser-wasm
+    binary: hpcparser
+    env:
+      - CGO_ENABLED=0
+    goos: [js]
+    goarch: [wasm]
+    ldflags: -w -s
+    hooks:
+      post:
+        - cmd: wasm-opt {{ .Path }} --enable-bulk-memory -Oz -o {{ .Path }}.opt
+
+  - id: hpcparser-wasm-wasi
+    main: ./cmd/hpcparser-wasi
+    binary: hpcparser
+    env:
+      - CGO_ENABLED=0
+    goos: [wasip1]
+    goarch: [wasm]
+    ldflags: -w -s
+```
 
 ---
 
 ## Sources
 
-- [participle/v2 on pkg.go.dev](https://pkg.go.dev/github.com/alecthomas/participle/v2) - v2.1.4, published 2025-03-24, MIT license (HIGH confidence)
-- [participle GitHub](https://github.com/alecthomas/participle) - 451 importers, active maintenance (HIGH confidence)
-- [Go token.Position pattern](https://go.dev/src/go/token/position.go) - stdlib source location design (HIGH confidence)
-- [Slurm sbatch constraint syntax](https://slurm.schedmd.com/sbatch.html) - official SchedMD docs (HIGH confidence)
-- [Slurm extra constraints](https://slurm.schedmd.com/extra_constraints.html) - official SchedMD docs (HIGH confidence)
-- [PBS Pro select syntax](https://2021.help.altair.com/2021.1.2/PBS%20Professional/PBSUserGuide2021.1.2.pdf) - Altair official (MEDIUM confidence - 2021 version)
-- [LSF rusage syntax](https://www.ibm.com/docs/en/spectrum-lsf/10.1.0?topic=o-r) - IBM official docs (HIGH confidence)
-- [Go text/template](https://pkg.go.dev/text/template) - stdlib (HIGH confidence)
-- Existing codebase analysis: `pkg/hpcparser/` (HIGH confidence - direct source)
+- [Go Wiki: WebAssembly](https://go.dev/wiki/WebAssembly) - Official Go WASM documentation (HIGH confidence)
+- [WASI support in Go](https://go.dev/blog/wasi) - Official Go blog on wasip1 port (HIGH confidence)
+- [Extensible Wasm Applications with Go](https://go.dev/blog/wasmexport) - Official Go blog on go:wasmexport (HIGH confidence)
+- [Cloudflare Workers Limits](https://developers.cloudflare.com/workers/platform/limits/) - Official Cloudflare docs, 10 MB/3 MB limits (HIGH confidence)
+- [Cloudflare Workers WASM](https://developers.cloudflare.com/workers/runtime-apis/webassembly/) - Official WASM integration docs (HIGH confidence)
+- [dominikbraun/graph](https://github.com/dominikbraun/graph) - v0.23.0, July 2023, zero deps (HIGH confidence)
+- [TinyGo reflect limitations](https://tinygo.org/docs/reference/lang-support/) - Official TinyGo docs on reflect gaps (HIGH confidence)
+- [TinyGo reflect issue #2660](https://github.com/tinygo-org/tinygo/issues/2660) - Ongoing reflect support tracking (HIGH confidence)
+- [Go WASM binary size analysis](https://dev.bitolog.com/minimizing-go-webassembly-binary-size/) - Community analysis with measurements (MEDIUM confidence)
+- [proposal: wasip3/wasm port](https://github.com/golang/go/issues/77141) - Future WASI P3 with goroutine support (MEDIUM confidence)
+- Existing codebase analysis: `pkg/hpcparser/constraint/slurm_grammar.go` uses participle reflection (HIGH confidence)
 
 ---
 
-*Stack research for: v2.0 Parsing Intelligence & Production Readiness*
-*Researched: 2026-03-10*
+*Stack research for: v3.0 Array Jobs, Dependency Graphs, and WASM Compilation*
+*Researched: 2026-03-15*
