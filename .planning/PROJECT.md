@@ -50,12 +50,19 @@ Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
 
 ### Active
 
-No active milestone. All planned work through v2.0 is shipped.
+**Current Milestone: v2.1 — Advanced Parsing & WebAssembly**
 
-**Deferred (v2.1+):**
-- [ ] Array job parsing (Slurm --array, PBS -J, SGE -t)
-- [ ] Dependency graph parsing
-- [ ] WASM compilation for browser/edge deployment
+Goal: Complete parsing coverage with array jobs and dependency graphs, then compile to WASM for browser playground and edge runtime deployment.
+
+*Advanced Parsing:*
+- [ ] Array job parsing (Slurm --array, PBS -J, SGE -t → structured ArraySpec)
+- [ ] Dependency graph parsing with DAG construction and cycle detection
+- [ ] Cross-scheduler dependency translation
+
+*WebAssembly:*
+- [ ] WASM compilation of parser core for browser and edge runtimes
+- [ ] Browser playground for interactive script parsing
+- [ ] Edge runtime support (Cloudflare Workers, Deno Deploy)
 
 **Manual tasks (v1.1 leftover — content filter blocked):**
 - [ ] LICENSE file (Apache 2.0 full text)
@@ -120,4 +127,4 @@ No active milestone. All planned work through v2.0 is shipped.
 - v2.0 Parsing Intelligence & Production Readiness (2026-03-14) — 5 phases, 24 plans
 
 ---
-*Last updated: 2026-03-14 after v2.0 milestone shipped*
+*Last updated: 2026-03-15 after v2.1 milestone started*
