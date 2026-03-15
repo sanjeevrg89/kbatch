@@ -69,6 +69,9 @@ func main() {
 	// Environment variable tools
 	rootCmd.AddCommand(envvarCmd)
 
+	// Coverage reporting
+	rootCmd.AddCommand(coverageCmd)
+
 	// Shell completion
 	rootCmd.AddCommand(completionCmd)
 
