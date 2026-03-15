@@ -85,48 +85,48 @@ Deferred to v2.2+:
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ARR-01 | Pending | Pending |
-| ARR-02 | Pending | Pending |
-| ARR-03 | Pending | Pending |
-| ARR-04 | Pending | Pending |
-| ARR-05 | Pending | Pending |
-| ARR-06 | Pending | Pending |
-| ARR-07 | Pending | Pending |
-| ARR-08 | Pending | Pending |
-| ARR-09 | Pending | Pending |
-| ARR-10 | Pending | Pending |
-| ARR-11 | Pending | Pending |
-| ARR-12 | Pending | Pending |
-| DEP-01 | Pending | Pending |
-| DEP-02 | Pending | Pending |
-| DEP-03 | Pending | Pending |
-| DEP-04 | Pending | Pending |
-| DEP-05 | Pending | Pending |
-| DEP-06 | Pending | Pending |
-| DEP-07 | Pending | Pending |
-| DEP-08 | Pending | Pending |
-| DEP-09 | Pending | Pending |
-| DEP-10 | Pending | Pending |
-| DEP-11 | Pending | Pending |
-| GEN-01 | Pending | Pending |
-| GEN-02 | Pending | Pending |
-| GEN-03 | Pending | Pending |
-| GEN-04 | Pending | Pending |
-| WASM-01 | Pending | Pending |
-| WASM-02 | Pending | Pending |
-| WASM-03 | Pending | Pending |
-| WASM-04 | Pending | Pending |
-| WASM-05 | Pending | Pending |
-| WASM-06 | Pending | Pending |
-| WASM-07 | Pending | Pending |
-| COV-01 | Pending | Pending |
-| COV-02 | Pending | Pending |
+| ARR-01 | Phase 21 | Pending |
+| ARR-02 | Phase 22 | Pending |
+| ARR-03 | Phase 22 | Pending |
+| ARR-04 | Phase 22 | Pending |
+| ARR-05 | Phase 22 | Pending |
+| ARR-06 | Phase 22 | Pending |
+| ARR-07 | Phase 22 | Pending |
+| ARR-08 | Phase 21 | Pending |
+| ARR-09 | Phase 21 | Pending |
+| ARR-10 | Phase 24 | Pending |
+| ARR-11 | Phase 21 | Pending |
+| ARR-12 | Phase 22 | Pending |
+| DEP-01 | Phase 21 | Pending |
+| DEP-02 | Phase 21 | Pending |
+| DEP-03 | Phase 23 | Pending |
+| DEP-04 | Phase 23 | Pending |
+| DEP-05 | Phase 23 | Pending |
+| DEP-06 | Phase 23 | Pending |
+| DEP-07 | Phase 23 | Pending |
+| DEP-08 | Phase 23 | Pending |
+| DEP-09 | Phase 24 | Pending |
+| DEP-10 | Phase 21 | Pending |
+| DEP-11 | Phase 21 | Pending |
+| GEN-01 | Phase 22 | Pending |
+| GEN-02 | Phase 23 | Pending |
+| GEN-03 | Phase 24 | Pending |
+| GEN-04 | Phase 24 | Pending |
+| WASM-01 | Phase 25 | Pending |
+| WASM-02 | Phase 25 | Pending |
+| WASM-03 | Phase 25 | Pending |
+| WASM-04 | Phase 25 | Pending |
+| WASM-05 | Phase 25 | Pending |
+| WASM-06 | Phase 25 | Pending |
+| WASM-07 | Phase 25 | Pending |
+| COV-01 | Phase 24 | Pending |
+| COV-02 | Phase 24 | Pending |
 
 **Coverage:**
-- v2.1 requirements: 35 total
-- Mapped to phases: 0
-- Unmapped: 35
+- v2.1 requirements: 36 total
+- Mapped to phases: 36
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-15*
-*Last updated: 2026-03-15 after initial definition*
+*Last updated: 2026-03-15 after roadmap creation -- all 36 requirements mapped to phases 21-25*
