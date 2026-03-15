@@ -1,5 +1,31 @@
 # Project Milestones: HPC Script Parser & Deployer
 
+## v2.0 Parsing Intelligence & Production Readiness (Shipped: 2026-03-14)
+
+**Delivered:** Deep parsing intelligence with structured constraint ASTs, environment variable resolution, reverse-direction script generation, comprehensive diagnostics, and programmatic coverage matrix.
+
+**Phases completed:** 16-20 (24 plans total)
+
+**Key accomplishments:**
+
+- Built structured constraint ASTs: Slurm participle grammar, PBS heterogeneous chunks, LSF -R section parser with merge semantics
+- Added environment variable detection with 34-entry cross-scheduler translation table and filename pattern translation
+- Created script generators for all 6 schedulers with round-trip correctness verification
+- Implemented parse diagnostics with source location tracking, Levenshtein suggestion engine, and rich/compact/JSON formatters
+- Built programmatic coverage matrix with 154 directives across 6 schedulers, cross-scheduler equivalence mapping, and CI verify mode
+- Extended Python SDK with Pydantic models for all new IR types (ParseResult, ConstraintExpr, DetectedVar, etc.)
+
+**Stats:**
+
+- 50 commits over 5 days (2026-03-10 to 2026-03-14)
+- 5 phases, 24 plans
+- 139 files changed, 23,652 lines added
+- Audit: 47/47 requirements satisfied, 7/7 integrations verified, 5/5 E2E flows
+
+**What's next:** v2.1+ features (array jobs, dependency graphs, WASM) or new milestone
+
+---
+
 ## v1.1 Open Source Polish (Shipped: 2026-03-09)
 
 **Delivered:** Open source release polish with world-class documentation, automated releases via goreleaser + PyPI, and community contribution infrastructure.

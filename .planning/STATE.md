@@ -2,20 +2,22 @@
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-03-14)
+See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.0 shipped — milestone complete
+**Current focus:** v2.1 — Advanced Parsing & WebAssembly
 
 ## Current Position
 
-Milestone: v2.0 (Parsing Intelligence & Production Readiness)
-Status: Shipped 2026-03-14
-Last activity: 2026-03-14 -- v2.0 milestone archived
+Phase: Not started (defining requirements)
+Plan: —
+Status: Defining requirements
+Last activity: 2026-03-15 — Milestone v2.1 started
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
+Progress: v2.1 [                                        ] 0%
 
 ## Performance Metrics
 
@@ -43,7 +45,11 @@ Progress: v2.0 [########################################] 100% (shipped)
 ### Decisions
 
 See PROJECT.md Key Decisions table for full list.
-See `.planning/milestones/v2.0-ROADMAP.md` for v2.0 phase decisions.
+
+v2.1-specific constraints:
+- All new IR types must use `omitempty` JSON tags (semver / SDK compat)
+- WASM build must not break existing Go build or Python SDK
+- Array/dependency types follow same pattern as ConstraintExpr (pointer fields, nil = absent)
 
 ### Pending Todos
 
@@ -57,6 +63,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-14
-Stopped at: v2.0 milestone archived
+Last session: 2026-03-15
+Stopped at: Defining v2.1 requirements
 Resume file: None
