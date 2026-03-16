@@ -10,14 +10,14 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 21 of 25 (IR Foundation Types)
-Plan: 01 of 03 complete
-Status: In progress
-Last activity: 2026-03-16 — Completed 21-01-PLAN.md (ArraySpec + DependencyExpr)
+Plan: 03 of 03 complete
+Status: Phase complete
+Last activity: 2026-03-16 — Completed 21-03-PLAN.md (Python SDK Array/Dependency Models)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [####                                    ] 10%
+Progress: v2.1 [########                                ] 20%
 
 ## Performance Metrics
 
@@ -58,6 +58,8 @@ v2.1-specific constraints:
 - ArrayRange.Start/End always serialized (no omitempty) for zero-index clarity
 - DependencyExpr uses string constants for human-readable JSON
 - 100K safety limit on ArraySpec.Expand() prevents OOM
+- Python SDK ArraySpec.count mirrors Go Count() arithmetic exactly
+- Python SDK DependencyExpr uses plain strings for op/type (not enums) matching Go constants
 
 ### Pending Todos
 
@@ -72,5 +74,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-16
-Stopped at: Completed 21-01-PLAN.md (ArraySpec + DependencyExpr IR types)
+Stopped at: Completed 21-03-PLAN.md (Phase 21 complete)
 Resume file: None
