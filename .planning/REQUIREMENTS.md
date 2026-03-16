@@ -85,20 +85,20 @@ Deferred to v2.2+:
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ARR-01 | Phase 21 | Pending |
+| ARR-01 | Phase 21 | Complete |
 | ARR-02 | Phase 22 | Pending |
 | ARR-03 | Phase 22 | Pending |
 | ARR-04 | Phase 22 | Pending |
 | ARR-05 | Phase 22 | Pending |
 | ARR-06 | Phase 22 | Pending |
 | ARR-07 | Phase 22 | Pending |
-| ARR-08 | Phase 21 | Pending |
-| ARR-09 | Phase 21 | Pending |
+| ARR-08 | Phase 21 | Complete |
+| ARR-09 | Phase 21 | Complete |
 | ARR-10 | Phase 24 | Pending |
-| ARR-11 | Phase 21 | Pending |
+| ARR-11 | Phase 21 | Complete |
 | ARR-12 | Phase 22 | Pending |
-| DEP-01 | Phase 21 | Pending |
-| DEP-02 | Phase 21 | Pending |
+| DEP-01 | Phase 21 | Complete |
+| DEP-02 | Phase 21 | Complete |
 | DEP-03 | Phase 23 | Pending |
 | DEP-04 | Phase 23 | Pending |
 | DEP-05 | Phase 23 | Pending |
@@ -106,8 +106,8 @@ Deferred to v2.2+:
 | DEP-07 | Phase 23 | Pending |
 | DEP-08 | Phase 23 | Pending |
 | DEP-09 | Phase 24 | Pending |
-| DEP-10 | Phase 21 | Pending |
-| DEP-11 | Phase 21 | Pending |
+| DEP-10 | Phase 21 | Complete |
+| DEP-11 | Phase 21 | Complete |
 | GEN-01 | Phase 22 | Pending |
 | GEN-02 | Phase 23 | Pending |
 | GEN-03 | Phase 24 | Pending |
@@ -129,4 +129,4 @@ Deferred to v2.2+:
 
 ---
 *Requirements defined: 2026-03-15*
-*Last updated: 2026-03-15 after roadmap creation -- all 36 requirements mapped to phases 21-25*
+*Last updated: 2026-03-16 -- Phase 21 complete (8 requirements satisfied)*

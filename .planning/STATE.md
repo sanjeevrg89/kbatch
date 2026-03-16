@@ -5,14 +5,14 @@
 See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.1 Phase 21 — IR Foundation Types
+**Current focus:** v2.1 Phase 22 — Array Job Parsing & Generation
 
 ## Current Position
 
-Phase: 21 of 25 (IR Foundation Types)
-Plan: 03 of 03 complete
-Status: Phase complete
-Last activity: 2026-03-16 — Completed 21-03-PLAN.md (Python SDK Array/Dependency Models)
+Phase: 22 of 25 (Array Job Parsing & Generation)
+Plan: — (ready to plan)
+Status: Ready to plan
+Last activity: 2026-03-16 — Phase 21 complete (3 plans, 9 commits, verified)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
