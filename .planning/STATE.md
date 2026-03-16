@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 21 of 25 (IR Foundation Types)
-Plan: 02 of 03
+Plan: 01 of 03 complete
 Status: In progress
-Last activity: 2026-03-16 — Completed 21-02-PLAN.md (DAG type)
+Last activity: 2026-03-16 — Completed 21-01-PLAN.md (ArraySpec + DependencyExpr)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -55,6 +55,9 @@ v2.1-specific constraints:
 - LSF -w boolean expression parser is highest risk (recursive descent)
 - DAG[T comparable] uses Kahn's algorithm for topological sort (deterministic, iterative)
 - Generic graph types pattern: DAG[T comparable] for type-safe graph operations
+- ArrayRange.Start/End always serialized (no omitempty) for zero-index clarity
+- DependencyExpr uses string constants for human-readable JSON
+- 100K safety limit on ArraySpec.Expand() prevents OOM
 
 ### Pending Todos
 
@@ -69,5 +72,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-16
-Stopped at: Completed 21-02-PLAN.md (DAG type)
+Stopped at: Completed 21-01-PLAN.md (ArraySpec + DependencyExpr IR types)
 Resume file: None
