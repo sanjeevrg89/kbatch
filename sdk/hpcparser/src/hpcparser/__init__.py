@@ -45,6 +45,9 @@ from .models import (
     Placement,
     ResourceRequirement,
     RusageEntry,
+    ArrayRange,
+    ArraySpec,
+    DependencyExpr,
 )
 
 # Exceptions
@@ -94,6 +97,9 @@ __all__ = [
     "Placement",
     "ResourceRequirement",
     "RusageEntry",
+    "ArrayRange",
+    "ArraySpec",
+    "DependencyExpr",
     # Exceptions
     "HPCParserError",
     "ParseError",
