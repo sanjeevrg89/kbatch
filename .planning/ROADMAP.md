@@ -50,7 +50,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full details.
   3. User can build a DAG from DependencyExpr nodes, run topological sort, and detect cycles with clear error messages
   4. User can validate an ArraySpec and receive warnings for oversized arrays, zero-index steps, and throttle-exceeds-size
   5. Python SDK exposes ArraySpec, ArrayRange, DependencyExpr, DependencyType, and DependencyOp as Pydantic models that round-trip through JSON
-**Plans**: TBD
+**Plans**: 3 (21-01: Go IR types, 21-02: DAG utilities, 21-03: Python SDK models)
 
 #### Phase 22: Array Job Parsing & Generation
 **Goal**: All 6 scheduler parsers extract array job directives into structured ArraySpec, and all 6 generators emit correct array directives from ArraySpec
@@ -116,7 +116,7 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full details.
 | 18. Environment Variable Resolution | v2.0 | 4/4 | Complete | 2026-03-12 |
 | 19. Script Generation | v2.0 | 4/4 | Complete | 2026-03-14 |
 | 20. Coverage Matrix | v2.0 | 5/5 | Complete | 2026-03-14 |
-| 21. IR Foundation Types | v2.1 | 0/TBD | Not started | - |
+| 21. IR Foundation Types | v2.1 | 3/3 | Complete | 2026-03-16 |
 | 22. Array Job Parsing & Generation | v2.1 | 0/TBD | Not started | - |
 | 23. Dependency Parsing & Generation | v2.1 | 0/TBD | Not started | - |
 | 24. Cross-Scheduler Translation & Polish | v2.1 | 0/TBD | Not started | - |
@@ -124,4 +124,4 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full details.
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-15 -- v2.1 roadmap created. 5 phases (21-25), 36 requirements mapped.*
+*Last updated: 2026-03-16 -- Phase 21 complete (3 plans, IR Foundation Types).*
