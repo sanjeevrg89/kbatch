@@ -45,6 +45,10 @@ type JobSpec struct {
 	// (e.g., "afterok:12345", "beforeany:67890").
 	Dependencies []string `json:"dependencies,omitempty" yaml:"dependencies,omitempty"`
 
+	// DependencyExpr is the parsed AST of the Dependencies strings.
+	// nil when not applicable or when dependency parsing fails.
+	DependencyExpr *DependencyExpr `json:"dependency_expr,omitempty" yaml:"dependency_expr,omitempty"`
+
 	// Constraints specifies node feature requirements
 	// (e.g., "gpu", "haswell", "infiniband").
 	Constraints string `json:"constraints,omitempty" yaml:"constraints,omitempty"`
@@ -68,6 +72,10 @@ type JobSpec struct {
 
 	// ArrayIndex specifies array job index expression (e.g., "1-100", "1-10:2").
 	ArrayIndex string `json:"array_index,omitempty" yaml:"array_index,omitempty"`
+
+	// ArraySpec is the parsed representation of the ArrayIndex string.
+	// nil when not applicable or when array spec parsing fails.
+	ArraySpec *ArraySpec `json:"array_spec,omitempty" yaml:"array_spec,omitempty"`
 
 	// ScriptBody is the shell script content after all directives.
 	ScriptBody string `json:"script_body,omitempty" yaml:"script_body,omitempty"`
