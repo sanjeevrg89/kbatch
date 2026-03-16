@@ -227,6 +227,90 @@ class ConstraintExpr(BaseModel):
         return (features, True)
 
 
+class ArrayRange(BaseModel):
+    """Single contiguous range within an array job specification.
+
+    Matches Go: ir.ArrayRange in array.go
+
+    Attributes:
+        start: Range start index (inclusive)
+        end: Range end index (inclusive)
+        step: Step size (0 = default 1)
+    """
+
+    start: int = Field(default=0, description="Range start index")
+    end: int = Field(default=0, description="Range end index")
+    step: int = Field(default=0, ge=0, description="Step size (0 = default 1)")
+
+    model_config = {"extra": "ignore"}
+
+
+class ArraySpec(BaseModel):
+    """Parsed representation of an array job specification.
+
+    Matches Go: ir.ArraySpec in array.go
+
+    Attributes:
+        ranges: Array range segments
+        throttle: Max concurrent tasks (0 = unlimited)
+        name: LSF job name from -J syntax
+        raw: Original array spec string
+    """
+
+    ranges: Optional[List[ArrayRange]] = Field(default=None, description="Array range segments")
+    throttle: int = Field(default=0, ge=0, description="Max concurrent tasks (0 = unlimited)")
+    name: str = Field(default="", description="LSF job name")
+    raw: str = Field(default="", description="Original array spec string")
+
+    model_config = {"extra": "ignore"}
+
+    @property
+    def count(self) -> int:
+        """Total number of indices without expanding. Matches Go: ArraySpec.Count()."""
+        if not self.ranges:
+            return 0
+        total = 0
+        for r in self.ranges:
+            step = r.step if r.step > 0 else 1
+            if r.end >= r.start:
+                total += (r.end - r.start) // step + 1
+        return total
+
+
+class DependencyExpr(BaseModel):
+    """AST node for a parsed job dependency expression.
+
+    Matches Go: ir.DependencyExpr in dependency.go
+
+    Leaf nodes have type set (and optionally targets). Interior nodes have
+    op and children set. The raw field is only populated on the root node.
+
+    Attributes:
+        op: Boolean operator ('and', 'or', 'not'). Empty for leaves.
+        type: Dependency type (e.g., 'afterok', 'singleton')
+        targets: Target job IDs/names
+        negate: Negate the condition
+        exit_code: Exit code condition (LSF/LoadLeveler)
+        children: Sub-expressions for interior nodes
+        raw: Original dependency string (root only)
+    """
+
+    op: str = Field(default="", description="Boolean operator ('and', 'or', 'not')")
+    type: str = Field(default="", description="Dependency type (e.g., 'afterok')")
+    targets: Optional[List[str]] = Field(default=None, description="Target job IDs/names")
+    negate: bool = Field(default=False, description="Negate the condition")
+    exit_code: int = Field(default=0, description="Exit code condition")
+    children: Optional[List["DependencyExpr"]] = Field(default=None, description="Sub-expressions")
+    raw: str = Field(default="", description="Original dependency string (root only)")
+
+    model_config = {"extra": "ignore"}
+
+    @property
+    def is_leaf(self) -> bool:
+        """True if this is a leaf node (has type, no operator)."""
+        return self.op == "" and self.type != ""
+
+
 class DetectedVar(BaseModel):
     """Detected scheduler-specific environment variable in script content.
 
@@ -315,6 +399,12 @@ class JobSpec(BaseModel):
         description="Job IDs that must complete first",
     )
 
+    # Structured dependency expression (Phase 21)
+    dependency_expr: Optional[DependencyExpr] = Field(
+        default=None,
+        description="Parsed dependency expression AST",
+    )
+
     @field_validator("dependencies", mode="before")
     @classmethod
     def _validate_dependencies(cls, v):
@@ -344,6 +434,12 @@ class JobSpec(BaseModel):
     )
 
     array_index: str = Field(default="", description="Raw array job index range (e.g., '1-100:2')")
+
+    # Structured array spec (Phase 21)
+    array_spec: Optional[ArraySpec] = Field(
+        default=None,
+        description="Parsed array job specification",
+    )
 
     # Script content
     script_body: str = Field(default="", description="Raw script content")
