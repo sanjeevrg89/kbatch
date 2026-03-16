@@ -10,14 +10,14 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 21 of 25 (IR Foundation Types)
-Plan: — (roadmap created, ready to plan)
-Status: Ready to plan
-Last activity: 2026-03-15 — v2.1 roadmap created (5 phases, 36 requirements)
+Plan: 02 of 03
+Status: In progress
+Last activity: 2026-03-16 — Completed 21-02-PLAN.md (DAG type)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [                                        ] 0%
+Progress: v2.1 [####                                    ] 10%
 
 ## Performance Metrics
 
@@ -53,6 +53,8 @@ v2.1-specific constraints:
 - Standard Go WASM (not TinyGo) — participle/v2 requires full reflect
 - Two WASM targets: GOOS=js for browser, GOOS=wasip1 for edge
 - LSF -w boolean expression parser is highest risk (recursive descent)
+- DAG[T comparable] uses Kahn's algorithm for topological sort (deterministic, iterative)
+- Generic graph types pattern: DAG[T comparable] for type-safe graph operations
 
 ### Pending Todos
 
@@ -66,6 +68,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-15
-Stopped at: v2.1 roadmap created, ready to plan Phase 21
+Last session: 2026-03-16
+Stopped at: Completed 21-02-PLAN.md (DAG type)
 Resume file: None
