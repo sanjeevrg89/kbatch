@@ -229,9 +229,19 @@ var htcondorCoverage = []coverage.DirectiveCoverage{
 		Status:    coverage.StatusUnsupported,
 		Notes:     "Environment inheritance not mapped",
 	},
+	// Array jobs (partial: count-only)
 	{
 		Directive: "queue",
-		Status:    coverage.StatusUnsupported,
-		Notes:     "Submit count directive not mapped",
+		Status:    coverage.StatusPartial,
+		MapsTo:    "JobSpec.ArraySpec",
+		Notes:     "Count-only (queue N); range, step, and throttle are lost in translation",
+	},
+
+	// Dependencies (partial: comment-only)
+	{
+		Directive: "# Dependency",
+		Status:    coverage.StatusPartial,
+		MapsTo:    "JobSpec.DependencyExpr",
+		Notes:     "No native dependency mechanism; dependencies emitted as comment only",
 	},
 }

@@ -85,9 +85,18 @@ var loadlevelerCoverage = []coverage.DirectiveCoverage{
 
 	// Dependencies
 	{
-		Directive: "dependency",
+		Directive: "# @ dependency",
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.Dependencies",
+		MapsTo:    "JobSpec.DependencyExpr",
+		Notes:     "Supports afterok and afterany; OR/NOT fall back to Raw string",
+	},
+
+	// Array jobs (unsupported)
+	{
+		Directive: "(none)",
+		Status:    coverage.StatusUnsupported,
+		MapsTo:    "JobSpec.ArraySpec",
+		Notes:     "LoadLeveler has no array job support; emitted as comment",
 	},
 
 	// Working directory
