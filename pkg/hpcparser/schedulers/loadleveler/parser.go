@@ -250,6 +250,22 @@ func (p *loadlevelerParser) parseDirectiveDetailed(result *ir.ParseResult, args,
 
 	// Handle bare "queue" directive (job step separator)
 	if args == "queue" {
+		// Track queue directive count for multi-step detection
+		qCount := 1
+		if existing, ok := spec.Extensions["queueDirectiveCount"].(int); ok {
+			qCount = existing + 1
+		}
+		spec.Extensions["queueDirectiveCount"] = qCount
+
+		if qCount > 1 {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityInfo,
+				Location: loc,
+				Field:    "ArraySpec",
+				Message:  "LoadLeveler multi-step job detected (multiple queue directives). Multi-step jobs are separate sequential steps, not array tasks. ArraySpec is not applicable.",
+			})
+		}
+
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line:      lineNum,
 			Column:    column,
