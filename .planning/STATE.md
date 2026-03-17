@@ -5,19 +5,19 @@
 See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.1 Phase 23 — Dependency Graph Parsing & Generation
+**Current focus:** v2.1 Phase 24 — Cross-Scheduler Translation & Polish
 
 ## Current Position
 
-Phase: 23 of 25 (Dependency Graph Parsing & Generation)
-Plan: 04 of 4 (Phase complete)
-Status: Phase complete
-Last activity: 2026-03-17 — Completed 23-04-PLAN.md (LSF parser/generator DependencyExpr wiring)
+Phase: 24 of 25 (Cross-Scheduler Translation & Polish)
+Plan: 00 of TBD (needs planning)
+Status: Ready to plan
+Last activity: 2026-03-17 — Phase 23 complete (4/4 plans, verified 16/16 must-haves)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [#########################               ] 62%
+Progress: v2.1 [##############################          ] 75%
 
 ## Performance Metrics
 
@@ -88,6 +88,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17T14:21:00Z
-Stopped at: Completed 23-04-PLAN.md (LSF parser/generator DependencyExpr wiring) — Phase 23 complete
+Last session: 2026-03-17
+Stopped at: Phase 23 complete, Phase 24 ready to plan
 Resume file: None
