@@ -96,7 +96,13 @@ Plans:
   3. Round-trip tests pass for array and dependency fields across all scheduler pairs (parse source, generate target, re-parse target, compare)
   4. Coverage matrix includes array and dependency directive entries for all 6 schedulers, queryable via CLI and programmatic API
   5. Diagnostic suggestions fire for common cross-scheduler mistakes (e.g., using Slurm array syntax in a PBS script)
-**Plans**: TBD
+**Plans**: 5 plans
+Plans:
+- [x] 24-01-PLAN.md -- DetailedGenerator interface + wire all 6 generators
+- [x] 24-02-PLAN.md -- Coverage table updates (MapsTo fix + Notes)
+- [x] 24-03-PLAN.md -- Cross-scheduler typo/suggestion patterns
+- [x] 24-04-PLAN.md -- 30-pair round-trip tests (array + dependency)
+- [x] 24-05-PLAN.md -- Translate() convenience function + integration tests
 
 #### Phase 25: WASM Compilation & Browser Playground
 **Goal**: The parser runs in the browser and edge runtimes via WebAssembly, with a working playground for interactive script translation
@@ -129,9 +135,9 @@ Plans:
 | 21. IR Foundation Types | v2.1 | 3/3 | Complete | 2026-03-16 |
 | 22. Array Job Parsing & Generation | v2.1 | 4/4 | Complete | 2026-03-16 |
 | 23. Dependency Parsing & Generation | v2.1 | 4/4 | Complete | 2026-03-17 |
-| 24. Cross-Scheduler Translation & Polish | v2.1 | 0/TBD | Not started | - |
+| 24. Cross-Scheduler Translation & Polish | v2.1 | 5/5 | Complete | 2026-03-17 |
 | 25. WASM Compilation & Playground | v2.1 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-17 -- Phase 23 complete (4/4 plans, verified). Phase 24 ready to plan.*
+*Last updated: 2026-03-17 -- Phase 24 complete (5/5 plans, verified). Phase 25 ready to plan.*

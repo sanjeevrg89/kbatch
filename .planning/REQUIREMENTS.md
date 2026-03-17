@@ -94,7 +94,7 @@ Deferred to v2.2+:
 | ARR-07 | Phase 22 | Pending |
 | ARR-08 | Phase 21 | Complete |
 | ARR-09 | Phase 21 | Complete |
-| ARR-10 | Phase 24 | Pending |
+| ARR-10 | Phase 24 | Complete |
 | ARR-11 | Phase 21 | Complete |
 | ARR-12 | Phase 22 | Pending |
 | DEP-01 | Phase 21 | Complete |
@@ -105,13 +105,13 @@ Deferred to v2.2+:
 | DEP-06 | Phase 23 | Pending |
 | DEP-07 | Phase 23 | Pending |
 | DEP-08 | Phase 23 | Pending |
-| DEP-09 | Phase 24 | Pending |
+| DEP-09 | Phase 24 | Complete |
 | DEP-10 | Phase 21 | Complete |
 | DEP-11 | Phase 21 | Complete |
 | GEN-01 | Phase 22 | Pending |
 | GEN-02 | Phase 23 | Pending |
-| GEN-03 | Phase 24 | Pending |
-| GEN-04 | Phase 24 | Pending |
+| GEN-03 | Phase 24 | Complete |
+| GEN-04 | Phase 24 | Complete |
 | WASM-01 | Phase 25 | Pending |
 | WASM-02 | Phase 25 | Pending |
 | WASM-03 | Phase 25 | Pending |
@@ -119,8 +119,8 @@ Deferred to v2.2+:
 | WASM-05 | Phase 25 | Pending |
 | WASM-06 | Phase 25 | Pending |
 | WASM-07 | Phase 25 | Pending |
-| COV-01 | Phase 24 | Pending |
-| COV-02 | Phase 24 | Pending |
+| COV-01 | Phase 24 | Complete |
+| COV-02 | Phase 24 | Complete |
 
 **Coverage:**
 - v2.1 requirements: 36 total
@@ -129,4 +129,4 @@ Deferred to v2.2+:
 
 ---
 *Requirements defined: 2026-03-15*
-*Last updated: 2026-03-16 -- Phase 21 complete (8 requirements satisfied)*
+*Last updated: 2026-03-17 -- Phase 24 complete (6 requirements satisfied: ARR-10, DEP-09, GEN-03, GEN-04, COV-01, COV-02)*
