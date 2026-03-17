@@ -62,7 +62,12 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full details.
   3. LoadLeveler multi-step scripts produce a diagnostic explaining they are not array jobs, with no ArraySpec populated
   4. All 6 generators produce syntactically correct array directives when given an ArraySpec (verified by re-parsing generated output)
   5. Array environment variables (SLURM_ARRAY_TASK_ID, PBS_ARRAY_INDEX, SGE_TASK_ID, etc.) appear in the cross-reference table
-**Plans**: TBD
+**Plans**: 4 plans
+Plans:
+- [ ] 22-01-PLAN.md -- ParseArraySpec + ParseLSFArraySpec shared functions (TDD)
+- [ ] 22-02-PLAN.md -- Slurm, PBS, SGE parser + generator wiring
+- [ ] 22-03-PLAN.md -- LSF, HTCondor, LoadLeveler parser + generator wiring
+- [ ] 22-04-PLAN.md -- Array env var cross-reference table entries
 
 #### Phase 23: Dependency Graph Parsing & Generation
 **Goal**: All 6 scheduler parsers extract job dependency directives into structured DependencyExpr, including LSF boolean expressions via recursive descent
@@ -117,11 +122,11 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full details.
 | 19. Script Generation | v2.0 | 4/4 | Complete | 2026-03-14 |
 | 20. Coverage Matrix | v2.0 | 5/5 | Complete | 2026-03-14 |
 | 21. IR Foundation Types | v2.1 | 3/3 | Complete | 2026-03-16 |
-| 22. Array Job Parsing & Generation | v2.1 | 0/TBD | Not started | - |
+| 22. Array Job Parsing & Generation | v2.1 | 0/4 | Not started | - |
 | 23. Dependency Parsing & Generation | v2.1 | 0/TBD | Not started | - |
 | 24. Cross-Scheduler Translation & Polish | v2.1 | 0/TBD | Not started | - |
 | 25. WASM Compilation & Playground | v2.1 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-16 -- Phase 21 complete (3 plans, IR Foundation Types).*
+*Last updated: 2026-03-16 -- Phase 22 planned (4 plans, Array Job Parsing & Generation).*
