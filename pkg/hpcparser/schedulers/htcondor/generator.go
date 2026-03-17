@@ -27,12 +27,25 @@ func (g *HTCondorGenerator) Name() string {
 // HTCondor submit files use "key = value" format (not shell script directives).
 // The "queue" command must be the last line.
 func (g *HTCondorGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	result, err := g.GenerateDetailed(spec, opts...)
+	if err != nil {
+		return "", err
+	}
+	return result.Script, nil
+}
+
+// GenerateDetailed converts a JobSpec into a GenerateResult with the generated
+// HTCondor submit file and structured diagnostics for every lossy translation.
+// HTCondor loses: multi-range/step/throttle array specs (flattened to count),
+// and any dependency expression (emitted as comment only).
+func (g *HTCondorGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.GenerateOption) (*generator.GenerateResult, error) {
 	if spec == nil {
-		return "", fmt.Errorf("htcondor generator: nil JobSpec")
+		return nil, fmt.Errorf("htcondor generator: nil JobSpec")
 	}
 
 	cfg := generator.ApplyOptions(opts...)
 	var b strings.Builder
+	var diags []ir.ParseDiagnostic
 
 	// Provenance header (as comments)
 	if cfg.IncludeProvenance {
@@ -121,6 +134,13 @@ func (g *HTCondorGenerator) Generate(spec *ir.JobSpec, opts ...generator.Generat
 		if _, hasDagDeps := spec.Extensions["dagDependencies"]; hasDagDeps {
 			b.WriteString("# (DAG dependencies defined in .dag file)\n")
 		}
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   spec.DependencyExpr.String(),
+			Message:    "HTCondor submit files have no native job dependency directive; dependency emitted as comment only",
+			Suggestion: "Use a DAGMan .dag file to express job dependencies in HTCondor",
+		})
 	}
 
 	// Script body as comment block (informational)
@@ -146,8 +166,25 @@ func (g *HTCondorGenerator) Generate(spec *ir.JobSpec, opts ...generator.Generat
 	if spec.ArraySpec != nil {
 		count := spec.ArraySpec.Count()
 		if count > 0 {
-			if len(spec.ArraySpec.Ranges) > 1 || spec.ArraySpec.Ranges[0].Start != 0 || spec.ArraySpec.Ranges[0].Step > 1 {
+			isLossy := len(spec.ArraySpec.Ranges) > 1 || spec.ArraySpec.Ranges[0].Start != 0 || spec.ArraySpec.Ranges[0].Step > 1
+			if isLossy {
 				b.WriteString(fmt.Sprintf("# WARNING: HTCondor queue uses 0-based contiguous indices. Original array spec: %s\n", spec.ArraySpec.String()))
+				diags = append(diags, ir.ParseDiagnostic{
+					Severity:   ir.SeverityWarning,
+					Field:      "ArraySpec",
+					RawValue:   spec.ArraySpec.String(),
+					Message:    fmt.Sprintf("HTCondor queue uses 0-based contiguous indices; original array spec %q approximated as %d tasks", spec.ArraySpec.String(), count),
+					Suggestion: "Use $(Process) in your executable/arguments to map HTCondor process IDs back to original indices",
+				})
+			}
+			if spec.ArraySpec.Throttle > 0 {
+				diags = append(diags, ir.ParseDiagnostic{
+					Severity:   ir.SeverityWarning,
+					Field:      "ArraySpec.Throttle",
+					RawValue:   fmt.Sprintf("%d", spec.ArraySpec.Throttle),
+					Message:    fmt.Sprintf("HTCondor does not support array throttle (was: %%%d); throttle ignored", spec.ArraySpec.Throttle),
+					Suggestion: "Use HTCondor concurrency limits or dagman_max_jobs_idle to control job throughput",
+				})
 			}
 			fmt.Fprintf(&b, "queue %d\n", count)
 		} else {
@@ -157,7 +194,11 @@ func (g *HTCondorGenerator) Generate(spec *ir.JobSpec, opts ...generator.Generat
 		b.WriteString("queue 1\n")
 	}
 
-	return b.String(), nil
+	if cfg.Strict && len(diags) > 0 {
+		return nil, fmt.Errorf("htcondor generator: strict mode: %d lossy translation(s): %s", len(diags), diags[0].Message)
+	}
+
+	return &generator.GenerateResult{Script: b.String(), Diagnostics: diags}, nil
 }
 
 // translateNotification converts standard mail types to HTCondor notification values.

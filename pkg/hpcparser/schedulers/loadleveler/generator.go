@@ -28,12 +28,25 @@ func (g *LoadLevelerGenerator) Name() string {
 // with # @ directives. The "# @ queue" directive MUST be the last directive
 // as it terminates the directive block.
 func (g *LoadLevelerGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	result, err := g.GenerateDetailed(spec, opts...)
+	if err != nil {
+		return "", err
+	}
+	return result.Script, nil
+}
+
+// GenerateDetailed converts a JobSpec into a GenerateResult with the generated
+// LoadLeveler job command file and structured diagnostics for every lossy translation.
+// LoadLeveler loses: any array spec (no array job support), OR/NOT dependencies,
+// and singleton dependency syntax.
+func (g *LoadLevelerGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.GenerateOption) (*generator.GenerateResult, error) {
 	if spec == nil {
-		return "", fmt.Errorf("loadleveler generator: nil JobSpec")
+		return nil, fmt.Errorf("loadleveler generator: nil JobSpec")
 	}
 
 	cfg := generator.ApplyOptions(opts...)
 	var b strings.Builder
+	var diags []ir.ParseDiagnostic
 
 	// Shebang
 	b.WriteString("#!/bin/bash\n")
@@ -85,6 +98,7 @@ func (g *LoadLevelerGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gene
 		writeDirective(&b, "notification", translateNotification(spec.MailType))
 	}
 	if spec.DependencyExpr != nil {
+		diags = append(diags, collectLLDepDiags(spec.DependencyExpr)...)
 		writeDirective(&b, "dependency", serializeLLDep(spec.DependencyExpr))
 	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
@@ -94,6 +108,13 @@ func (g *LoadLevelerGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gene
 	if spec.ArraySpec != nil {
 		b.WriteString("# WARNING: LoadLeveler does not support array jobs. Consider using multi-step jobs or job_type = parallel.\n")
 		b.WriteString(fmt.Sprintf("# Original array spec: %s (%d tasks)\n", spec.ArraySpec.String(), spec.ArraySpec.Count()))
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "ArraySpec",
+			RawValue:   spec.ArraySpec.String(),
+			Message:    fmt.Sprintf("LoadLeveler does not support array jobs; array spec %q (%d tasks) cannot be represented", spec.ArraySpec.String(), spec.ArraySpec.Count()),
+			Suggestion: "Use LoadLeveler multi-step jobs (step_name / job_type = serial) or submit N individual jobs",
+		})
 	}
 
 	// Queue MUST be the last directive (terminates the directive block)
@@ -131,7 +152,11 @@ func (g *LoadLevelerGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gene
 		}
 	}
 
-	return b.String(), nil
+	if cfg.Strict && len(diags) > 0 {
+		return nil, fmt.Errorf("loadleveler generator: strict mode: %d lossy translation(s): %s", len(diags), diags[0].Message)
+	}
+
+	return &generator.GenerateResult{Script: b.String(), Diagnostics: diags}, nil
 }
 
 // translateNotification converts standard mail types to LoadLeveler notification values.
@@ -157,6 +182,37 @@ func translateNotification(mailType string) string {
 // writeDirective writes a single # @ key = value directive line.
 func writeDirective(b *strings.Builder, key, value string) {
 	b.WriteString(fmt.Sprintf("# @ %s = %s\n", key, value))
+}
+
+// collectLLDepDiags walks the dependency expression tree and emits warning
+// diagnostics for OR and NOT nodes (LoadLeveler has no boolean dependency syntax).
+func collectLLDepDiags(expr *ir.DependencyExpr) []ir.ParseDiagnostic {
+	if expr == nil {
+		return nil
+	}
+	var diags []ir.ParseDiagnostic
+	switch expr.Op {
+	case ir.DependencyOr:
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   expr.String(),
+			Message:    "LoadLeveler does not support OR dependency expressions; falling back to raw string",
+			Suggestion: "Use separate LoadLeveler jobs with explicit dependency chains instead of OR logic",
+		})
+	case ir.DependencyNot:
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   expr.String(),
+			Message:    "LoadLeveler does not support NOT dependency expressions; falling back to raw string",
+			Suggestion: "Use separate LoadLeveler jobs with explicit dependency chains instead of NOT logic",
+		})
+	}
+	for _, child := range expr.Children {
+		diags = append(diags, collectLLDepDiags(child)...)
+	}
+	return diags
 }
 
 // serializeLLDep converts a DependencyExpr to a LoadLeveler dependency string.

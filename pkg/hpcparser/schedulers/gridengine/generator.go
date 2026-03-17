@@ -27,12 +27,24 @@ func (g *GridEngineGenerator) Name() string {
 // Generate converts a JobSpec into a valid Grid Engine job script string with
 // #$ directives, environment exports, and script body.
 func (g *GridEngineGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	result, err := g.GenerateDetailed(spec, opts...)
+	if err != nil {
+		return "", err
+	}
+	return result.Script, nil
+}
+
+// GenerateDetailed converts a JobSpec into a GenerateResult with the generated
+// SGE script and structured diagnostics for every lossy translation.
+// SGE loses: non-afterok dependency types (approximated as hold_jid).
+func (g *GridEngineGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.GenerateOption) (*generator.GenerateResult, error) {
 	if spec == nil {
-		return "", fmt.Errorf("gridengine generator: nil JobSpec")
+		return nil, fmt.Errorf("gridengine generator: nil JobSpec")
 	}
 
 	cfg := generator.ApplyOptions(opts...)
 	var b strings.Builder
+	var diags []ir.ParseDiagnostic
 
 	// Shebang
 	b.WriteString("#!/bin/bash\n")
@@ -99,6 +111,7 @@ func (g *GridEngineGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gener
 		}
 		if hasNonAfterOKTypes(spec.DependencyExpr) {
 			b.WriteString("# WARNING: SGE only supports hold (afterok) dependencies; other types approximated\n")
+			diags = append(diags, collectSGEDepDiags(spec.DependencyExpr)...)
 		}
 	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "-hold_jid", strings.Join(spec.Dependencies, ","))
@@ -146,7 +159,11 @@ func (g *GridEngineGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gener
 		}
 	}
 
-	return b.String(), nil
+	if cfg.Strict && len(diags) > 0 {
+		return nil, fmt.Errorf("gridengine generator: strict mode: %d lossy translation(s): %s", len(diags), diags[0].Message)
+	}
+
+	return &generator.GenerateResult{Script: b.String(), Diagnostics: diags}, nil
 }
 
 // translateMailType converts standard mail types to Grid Engine -m flags.
@@ -215,4 +232,30 @@ func hasNonAfterOKTypes(expr *ir.DependencyExpr) bool {
 		}
 	}
 	return false
+}
+
+// collectSGEDepDiags walks the dependency expression tree and emits
+// a warning diagnostic for each leaf node that is not DepAfterOK.
+func collectSGEDepDiags(expr *ir.DependencyExpr) []ir.ParseDiagnostic {
+	if expr == nil {
+		return nil
+	}
+	var diags []ir.ParseDiagnostic
+	if expr.Op == "" {
+		// Leaf node
+		if expr.Type != ir.DepAfterOK {
+			diags = append(diags, ir.ParseDiagnostic{
+				Severity:   ir.SeverityWarning,
+				Field:      "DependencyExpr",
+				RawValue:   string(expr.Type),
+				Message:    fmt.Sprintf("SGE only supports hold_jid (afterok) dependencies; %q approximated as afterok", string(expr.Type)),
+				Suggestion: "Use afterok dependencies or manage ordering with SGE job arrays and -hold_jid",
+			})
+		}
+		return diags
+	}
+	for _, child := range expr.Children {
+		diags = append(diags, collectSGEDepDiags(child)...)
+	}
+	return diags
 }

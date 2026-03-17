@@ -26,12 +26,25 @@ func (g *SlurmGenerator) Name() string {
 // Generate converts a JobSpec into a valid Slurm job script string with
 // #SBATCH directives, environment exports, and script body.
 func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	result, err := g.GenerateDetailed(spec, opts...)
+	if err != nil {
+		return "", err
+	}
+	return result.Script, nil
+}
+
+// GenerateDetailed converts a JobSpec into a GenerateResult with the generated
+// Slurm script and structured diagnostics for every lossy translation.
+// Slurm is the most expressive scheduler; OR and NOT dependency nodes are the
+// primary sources of loss.
+func (g *SlurmGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.GenerateOption) (*generator.GenerateResult, error) {
 	if spec == nil {
-		return "", fmt.Errorf("slurm generator: nil JobSpec")
+		return nil, fmt.Errorf("slurm generator: nil JobSpec")
 	}
 
 	cfg := generator.ApplyOptions(opts...)
 	var b strings.Builder
+	var diags []ir.ParseDiagnostic
 
 	// Shebang
 	b.WriteString("#!/bin/bash\n")
@@ -92,6 +105,7 @@ func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOp
 		writeDirective(&b, "mail-type", spec.MailType)
 	}
 	if spec.DependencyExpr != nil {
+		diags = append(diags, collectSlurmDepDiags(spec.DependencyExpr)...)
 		writeDirective(&b, "dependency", serializeSlurmDep(spec.DependencyExpr))
 	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
@@ -138,7 +152,42 @@ func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOp
 		}
 	}
 
-	return b.String(), nil
+	if cfg.Strict && len(diags) > 0 {
+		return nil, fmt.Errorf("slurm generator: strict mode: %d lossy translation(s): %s", len(diags), diags[0].Message)
+	}
+
+	return &generator.GenerateResult{Script: b.String(), Diagnostics: diags}, nil
+}
+
+// collectSlurmDepDiags walks the dependency expression tree and emits
+// a warning diagnostic for each OR or NOT node (Slurm has no native support).
+func collectSlurmDepDiags(expr *ir.DependencyExpr) []ir.ParseDiagnostic {
+	if expr == nil {
+		return nil
+	}
+	var diags []ir.ParseDiagnostic
+	switch expr.Op {
+	case ir.DependencyOr:
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   expr.String(),
+			Message:    "Slurm does not support OR dependency expressions; falling back to raw string",
+			Suggestion: "Use separate Slurm jobs with afterok/afterany dependencies instead of OR logic",
+		})
+	case ir.DependencyNot:
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   expr.String(),
+			Message:    "Slurm does not support NOT dependency expressions; falling back to raw string",
+			Suggestion: "Use separate Slurm jobs with explicit dependency types instead of NOT logic",
+		})
+	}
+	for _, child := range expr.Children {
+		diags = append(diags, collectSlurmDepDiags(child)...)
+	}
+	return diags
 }
 
 // serializeSlurmDep serializes a DependencyExpr to a Slurm --dependency= value string.
