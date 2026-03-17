@@ -217,6 +217,82 @@ func TestGridEngineGenerator_ArrayIndex(t *testing.T) {
 	}
 }
 
+func TestGridEngineGenerator_ArraySpec(t *testing.T) {
+	g := NewGenerator()
+
+	t.Run("arrayspec_no_throttle", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArraySpec: &ir.ArraySpec{
+				Ranges: []ir.ArrayRange{{Start: 1, End: 100}},
+			},
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#$ -t 1-100") {
+			t.Errorf("expected -t 1-100, got:\n%s", out)
+		}
+		if strings.Contains(out, "-tc") {
+			t.Error("should not emit -tc when throttle is 0")
+		}
+	})
+
+	t.Run("arrayspec_with_throttle", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArraySpec: &ir.ArraySpec{
+				Ranges:   []ir.ArrayRange{{Start: 1, End: 100}},
+				Throttle: 4,
+			},
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#$ -t 1-100") {
+			t.Errorf("expected -t 1-100, got:\n%s", out)
+		}
+		if strings.Contains(out, "#$ -t 1-100%4") {
+			t.Error("throttle should not be embedded in -t directive for SGE")
+		}
+		if !strings.Contains(out, "#$ -tc 4") {
+			t.Errorf("expected separate -tc 4 directive, got:\n%s", out)
+		}
+	})
+
+	t.Run("arrayspec_preferred_over_arrayindex", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArrayIndex: "old-value",
+			ArraySpec: &ir.ArraySpec{
+				Ranges: []ir.ArrayRange{{Start: 0, End: 15, Step: 2}},
+			},
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#$ -t 0-15:2") {
+			t.Errorf("expected ArraySpec-based directive, got:\n%s", out)
+		}
+		if strings.Contains(out, "old-value") {
+			t.Error("should not use ArrayIndex when ArraySpec is present")
+		}
+	})
+
+	t.Run("falls_back_to_arrayindex", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArrayIndex: "1-50",
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#$ -t 1-50") {
+			t.Errorf("expected fallback to ArrayIndex, got:\n%s", out)
+		}
+	})
+}
+
 func TestGridEngineGenerator_Provenance(t *testing.T) {
 	g := NewGenerator()
 	spec := &ir.JobSpec{
