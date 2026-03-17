@@ -383,6 +383,26 @@ func (p *slurmParser) applyMappingDetailed(result *ir.ParseResult, mapping Direc
 	case "Dependencies":
 		spec.Dependencies = append(spec.Dependencies, value)
 		result.RecordSuccess("Dependencies", loc)
+		if depExpr, err := parseSlurmDependency(value); err == nil {
+			if spec.DependencyExpr != nil {
+				// AND-accumulate multiple dependency lines
+				spec.DependencyExpr = &ir.DependencyExpr{
+					Op:       ir.DependencyAnd,
+					Children: []*ir.DependencyExpr{spec.DependencyExpr, depExpr},
+				}
+			} else {
+				spec.DependencyExpr = depExpr
+			}
+			result.RecordSuccess("DependencyExpr", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "DependencyExpr",
+				RawValue: value,
+				Message:  fmt.Sprintf("dependency expression parse failed: %v", err),
+			})
+		}
 	case "Constraints":
 		spec.Constraints = value
 		result.RecordSuccess("Constraints", loc)
@@ -668,6 +688,69 @@ func (p *slurmParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error)
 	}
 
 	return validationErrors, nil
+}
+
+// slurmDepTypeAliases maps Slurm-native type tokens to canonical DependencyType values.
+// Slurm uses "after" where the canonical type is DepAfterStart ("afterstart").
+var slurmDepTypeAliases = map[string]ir.DependencyType{
+	"after": ir.DepAfterStart,
+}
+
+// parseSlurmDependency parses a Slurm --dependency= value into a DependencyExpr AST.
+// The format is comma-separated clauses, each of the form "type:target1:target2...".
+// Singleton has no targets. Multiple clauses produce an AND node.
+func parseSlurmDependency(raw string) (*ir.DependencyExpr, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, fmt.Errorf("empty dependency string")
+	}
+
+	clauses := strings.Split(raw, ",")
+	leaves := make([]*ir.DependencyExpr, 0, len(clauses))
+
+	for _, clause := range clauses {
+		clause = strings.TrimSpace(clause)
+		if clause == "" {
+			continue
+		}
+		parts := strings.SplitN(clause, ":", 2)
+		typStr := parts[0]
+		depType := ir.DependencyType(typStr)
+
+		if !ir.IsValidDependencyType(depType) {
+			// Try Slurm-specific aliases (e.g., "after" -> DepAfterStart)
+			if aliased, ok := slurmDepTypeAliases[typStr]; ok {
+				depType = aliased
+			} else {
+				return nil, fmt.Errorf("unknown dependency type %q", typStr)
+			}
+		}
+
+		var targets []string
+		if depType != ir.DepSingleton && len(parts) == 2 && parts[1] != "" {
+			targets = strings.Split(parts[1], ":")
+		}
+
+		leaves = append(leaves, &ir.DependencyExpr{
+			Type:    depType,
+			Targets: targets,
+		})
+	}
+
+	if len(leaves) == 0 {
+		return nil, fmt.Errorf("no valid clauses in dependency string %q", raw)
+	}
+
+	if len(leaves) == 1 {
+		leaves[0].Raw = raw
+		return leaves[0], nil
+	}
+
+	return &ir.DependencyExpr{
+		Op:       ir.DependencyAnd,
+		Children: leaves,
+		Raw:      raw,
+	}, nil
 }
 
 // DetectWorkloadType analyzes the script body to determine the workload type.

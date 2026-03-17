@@ -95,7 +95,9 @@ func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 	}
 
 	// Dependencies
-	if len(spec.Dependencies) > 0 {
+	if spec.DependencyExpr != nil {
+		writeDirective(&b, "-W", "depend="+serializePBSDep(spec.DependencyExpr))
+	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "-W", "depend="+strings.Join(spec.Dependencies, ","))
 	}
 
@@ -152,6 +154,39 @@ func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 	}
 
 	return b.String(), nil
+}
+
+// serializePBSDep serializes a DependencyExpr to a PBS -W depend= value string.
+// Leaf nodes produce "type:target1:target2" using PBS native type names.
+// AND nodes produce comma-separated children. OR/NOT nodes fall back to Raw if available.
+func serializePBSDep(expr *ir.DependencyExpr) string {
+	if expr == nil {
+		return ""
+	}
+	// Leaf node
+	if expr.Op == "" {
+		native := ir.PBSDependencyType(expr.Type)
+		if native == "" {
+			native = string(expr.Type)
+		}
+		if len(expr.Targets) == 0 {
+			return native
+		}
+		return native + ":" + strings.Join(expr.Targets, ":")
+	}
+	// AND node: comma-join children
+	if expr.Op == ir.DependencyAnd {
+		parts := make([]string, 0, len(expr.Children))
+		for _, child := range expr.Children {
+			parts = append(parts, serializePBSDep(child))
+		}
+		return strings.Join(parts, ",")
+	}
+	// OR/NOT: PBS doesn't support these natively; fall back to Raw
+	if expr.Raw != "" {
+		return expr.Raw
+	}
+	return expr.String()
 }
 
 // buildSelectLine constructs the PBS select= resource specification.

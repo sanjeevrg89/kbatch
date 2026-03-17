@@ -91,7 +91,9 @@ func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOp
 	if spec.MailType != "" {
 		writeDirective(&b, "mail-type", spec.MailType)
 	}
-	if len(spec.Dependencies) > 0 {
+	if spec.DependencyExpr != nil {
+		writeDirective(&b, "dependency", serializeSlurmDep(spec.DependencyExpr))
+	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
 	}
 	if spec.ArraySpec != nil {
@@ -137,6 +139,39 @@ func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOp
 	}
 
 	return b.String(), nil
+}
+
+// serializeSlurmDep serializes a DependencyExpr to a Slurm --dependency= value string.
+// Leaf nodes produce "type:target1:target2" (singleton produces just "singleton").
+// AND nodes produce comma-separated children. OR/NOT nodes fall back to Raw if available.
+func serializeSlurmDep(expr *ir.DependencyExpr) string {
+	if expr == nil {
+		return ""
+	}
+	// Leaf node
+	if expr.Op == "" {
+		native := ir.SlurmDependencyType(expr.Type)
+		if native == "" {
+			native = string(expr.Type)
+		}
+		if len(expr.Targets) == 0 {
+			return native
+		}
+		return native + ":" + strings.Join(expr.Targets, ":")
+	}
+	// AND node: comma-join children
+	if expr.Op == ir.DependencyAnd {
+		parts := make([]string, 0, len(expr.Children))
+		for _, child := range expr.Children {
+			parts = append(parts, serializeSlurmDep(child))
+		}
+		return strings.Join(parts, ",")
+	}
+	// OR/NOT: Slurm doesn't support these natively; fall back to Raw
+	if expr.Raw != "" {
+		return expr.Raw
+	}
+	return expr.String()
 }
 
 // writeDirective writes a single #SBATCH directive line using long-form flags.
