@@ -109,7 +109,9 @@ func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 	}
 
 	// Dependencies
-	if len(spec.Dependencies) > 0 {
+	if spec.DependencyExpr != nil {
+		writeDirective(&b, "-w", serializeLSFDep(spec.DependencyExpr))
+	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "-w", strings.Join(spec.Dependencies, " && "))
 	}
 
@@ -189,6 +191,82 @@ func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 	}
 
 	return b.String(), nil
+}
+
+// serializeLSFDep serializes a DependencyExpr to an LSF -w expression string.
+// AND nodes join children with " && " and wrap OR children in parens.
+// OR nodes join children with " || ".
+// NOT nodes produce "!(" + child + ")".
+// Leaf nodes produce condname(target) or exit(target, exitcode).
+func serializeLSFDep(expr *ir.DependencyExpr) string {
+	if expr == nil {
+		return ""
+	}
+	switch expr.Op {
+	case ir.DependencyAnd:
+		parts := make([]string, 0, len(expr.Children))
+		for _, child := range expr.Children {
+			s := serializeLSFDep(child)
+			// Wrap OR children in parens to preserve precedence.
+			if child.Op == ir.DependencyOr {
+				s = "(" + s + ")"
+			}
+			parts = append(parts, s)
+		}
+		return strings.Join(parts, " && ")
+	case ir.DependencyOr:
+		parts := make([]string, 0, len(expr.Children))
+		for _, child := range expr.Children {
+			parts = append(parts, serializeLSFDep(child))
+		}
+		return strings.Join(parts, " || ")
+	case ir.DependencyNot:
+		if len(expr.Children) > 0 {
+			return "!(" + serializeLSFDep(expr.Children[0]) + ")"
+		}
+		return ""
+	default:
+		// Leaf node
+		return lsfConditionFromLeaf(expr)
+	}
+}
+
+// lsfConditionFromLeaf serializes a leaf DependencyExpr node to an LSF
+// condition string: condname(jobRef) or exit(jobRef, exitCode).
+func lsfConditionFromLeaf(expr *ir.DependencyExpr) string {
+	cond := ir.LSFDependencyCondition(expr.Type)
+	if cond == "" {
+		// Unknown type: fall back to Raw if set.
+		if expr.Raw != "" {
+			return expr.Raw
+		}
+		return string(expr.Type)
+	}
+
+	target := ""
+	if len(expr.Targets) > 0 {
+		target = expr.Targets[0]
+	}
+
+	// For exit conditions with a relational spec, use Raw.
+	if (expr.Type == ir.DepAfterFail) && expr.Raw != "" && expr.ExitCode == 0 {
+		// Raw holds the full expression (set by ParseLSFDependency on root).
+		// At leaf level, Raw is the relational spec (e.g. "!= 0").
+		// We only use Raw here if it looks like a relational spec (no parens/spaces etc).
+		// But since ParseLSFDependency sets Root.Raw = original, and leaf.Raw = relop spec,
+		// we check ExitCode to distinguish.
+	}
+
+	// For exit with non-zero exit code: exit(job, N)
+	if cond == "exit" && expr.ExitCode != 0 {
+		return fmt.Sprintf("exit(%s, %d)", target, expr.ExitCode)
+	}
+
+	// Standard: condname(target)
+	if target == "" {
+		return cond + "()"
+	}
+	return fmt.Sprintf("%s(%s)", cond, target)
 }
 
 // writeDirective writes a single #BSUB directive line.

@@ -423,6 +423,26 @@ func (p *lsfParser) applyMappingDetailed(result *ir.ParseResult, mapping Directi
 	case "Dependencies":
 		spec.Dependencies = append(spec.Dependencies, value)
 		result.RecordSuccess("Dependencies", loc)
+		if depExpr, err := ParseLSFDependency(value); err == nil {
+			if spec.DependencyExpr != nil {
+				// AND-accumulate multiple -w lines
+				spec.DependencyExpr = &ir.DependencyExpr{
+					Op:       ir.DependencyAnd,
+					Children: []*ir.DependencyExpr{spec.DependencyExpr, depExpr},
+				}
+			} else {
+				spec.DependencyExpr = depExpr
+			}
+			result.RecordSuccess("DependencyExpr", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "DependencyExpr",
+				RawValue: value,
+				Message:  fmt.Sprintf("dependency expression parse failed: %v", err),
+			})
+		}
 	case "WorkingDirectory":
 		spec.WorkingDirectory = value
 		result.RecordSuccess("WorkingDirectory", loc)
