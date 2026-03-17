@@ -264,8 +264,29 @@ func (p *pbsParser) parseDirectiveDetailed(result *ir.ParseResult, args, raw str
 	if strings.HasPrefix(args, "-W ") {
 		wArgs := strings.TrimSpace(args[2:])
 		if strings.HasPrefix(wArgs, "depend=") {
-			spec.Dependencies = append(spec.Dependencies, strings.TrimPrefix(wArgs, "depend="))
+			depVal := strings.TrimPrefix(wArgs, "depend=")
+			spec.Dependencies = append(spec.Dependencies, depVal)
 			result.RecordSuccess("Dependencies", loc)
+			if depExpr, err := parsePBSDependency(depVal); err == nil {
+				if spec.DependencyExpr != nil {
+					// AND-accumulate multiple dependency lines
+					spec.DependencyExpr = &ir.DependencyExpr{
+						Op:       ir.DependencyAnd,
+						Children: []*ir.DependencyExpr{spec.DependencyExpr, depExpr},
+					}
+				} else {
+					spec.DependencyExpr = depExpr
+				}
+				result.RecordSuccess("DependencyExpr", loc)
+			} else {
+				result.AddDiagnostic(ir.ParseDiagnostic{
+					Severity: ir.SeverityWarning,
+					Location: loc,
+					Field:    "DependencyExpr",
+					RawValue: depVal,
+					Message:  fmt.Sprintf("dependency expression parse failed: %v", err),
+				})
+			}
 		}
 		spec.Directives = append(spec.Directives, ir.Directive{
 			Line:     lineNum,
@@ -600,6 +621,73 @@ func (p *pbsParser) setDefaults(spec *ir.JobSpec) {
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
 	}
+}
+
+// pbsDepTypeAliases maps PBS-specific type names to canonical DependencyType values.
+// PBS uses "beforenotok" where Slurm uses "beforefail", and "after" for DepAfterStart.
+var pbsDepTypeAliases = map[string]ir.DependencyType{
+	"beforenotok": ir.DepBeforeFail,
+	"after":       ir.DepAfterStart,
+}
+
+// parsePBSDependency parses a PBS -W depend= value into a DependencyExpr AST.
+// The format is comma-separated clauses, each of the form "type:target1:target2...".
+// PBS targets may include ".server" qualifiers, which are preserved verbatim.
+// Multiple clauses produce an AND node.
+func parsePBSDependency(raw string) (*ir.DependencyExpr, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, fmt.Errorf("empty dependency string")
+	}
+
+	clauses := strings.Split(raw, ",")
+	leaves := make([]*ir.DependencyExpr, 0, len(clauses))
+
+	for _, clause := range clauses {
+		clause = strings.TrimSpace(clause)
+		if clause == "" {
+			continue
+		}
+		parts := strings.SplitN(clause, ":", 2)
+		typStr := parts[0]
+		depType := ir.DependencyType(typStr)
+
+		if !ir.IsValidDependencyType(depType) {
+			// Try PBS-specific aliases
+			if aliased, ok := pbsDepTypeAliases[typStr]; ok {
+				depType = aliased
+			} else {
+				return nil, fmt.Errorf("unknown dependency type %q", typStr)
+			}
+		}
+
+		var targets []string
+		if len(parts) == 2 && parts[1] != "" {
+			// PBS targets are colon-separated but may contain "." (server qualifiers)
+			// Keep full target strings as-is, never split on "."
+			targets = strings.Split(parts[1], ":")
+		}
+
+		leaves = append(leaves, &ir.DependencyExpr{
+			Type:    depType,
+			Targets: targets,
+		})
+	}
+
+	if len(leaves) == 0 {
+		return nil, fmt.Errorf("no valid clauses in dependency string %q", raw)
+	}
+
+	if len(leaves) == 1 {
+		leaves[0].Raw = raw
+		return leaves[0], nil
+	}
+
+	return &ir.DependencyExpr{
+		Op:       ir.DependencyAnd,
+		Children: leaves,
+		Raw:      raw,
+	}, nil
 }
 
 // Detect analyzes the input to determine if this parser can handle it.
