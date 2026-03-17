@@ -133,7 +133,20 @@ func (g *HTCondorGenerator) Generate(spec *ir.JobSpec, opts ...generator.Generat
 	}
 
 	// Queue command MUST be last line
-	b.WriteString("\nqueue 1\n")
+	b.WriteString("\n")
+	if spec.ArraySpec != nil {
+		count := spec.ArraySpec.Count()
+		if count > 0 {
+			if len(spec.ArraySpec.Ranges) > 1 || spec.ArraySpec.Ranges[0].Start != 0 || spec.ArraySpec.Ranges[0].Step > 1 {
+				b.WriteString(fmt.Sprintf("# WARNING: HTCondor queue uses 0-based contiguous indices. Original array spec: %s\n", spec.ArraySpec.String()))
+			}
+			fmt.Fprintf(&b, "queue %d\n", count)
+		} else {
+			b.WriteString("queue 1\n")
+		}
+	} else {
+		b.WriteString("queue 1\n")
+	}
 
 	return b.String(), nil
 }

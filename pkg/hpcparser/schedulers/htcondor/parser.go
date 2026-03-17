@@ -452,6 +452,14 @@ func (p *htcondorParser) parseQueueCommandDetailed(result *ir.ParseResult, args 
 	// Queue N (just a number)
 	if n, err := strconv.Atoi(args); err == nil {
 		spec.Extensions["queue"] = n
+		if n > 1 {
+			spec.ArraySpec = &ir.ArraySpec{
+				Ranges: []ir.ArrayRange{{Start: 0, End: n - 1}},
+				Raw:    fmt.Sprintf("queue %d", n),
+			}
+			spec.ArrayIndex = fmt.Sprintf("0-%d", n-1)
+			result.RecordSuccess("ArraySpec", loc)
+		}
 		return
 	}
 
@@ -467,12 +475,24 @@ func (p *htcondorParser) parseQueueCommandDetailed(result *ir.ParseResult, args 
 			spec.Extensions["queueItems"] = items
 			spec.Extensions["queue"] = len(items)
 		}
+		result.AddDiagnostic(ir.ParseDiagnostic{
+			Severity: ir.SeverityInfo,
+			Location: loc,
+			Field:    "ArraySpec",
+			Message:  "advanced queue form stored in Extensions; static ArraySpec not applicable",
+		})
 		return
 	}
 
 	// Queue matching files
 	if strings.HasPrefix(args, "matching") {
 		spec.Extensions["queueMatching"] = strings.TrimPrefix(args, "matching")
+		result.AddDiagnostic(ir.ParseDiagnostic{
+			Severity: ir.SeverityInfo,
+			Location: loc,
+			Field:    "ArraySpec",
+			Message:  "advanced queue form stored in Extensions; static ArraySpec not applicable",
+		})
 		return
 	}
 

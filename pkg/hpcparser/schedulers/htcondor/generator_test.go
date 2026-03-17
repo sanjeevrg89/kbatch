@@ -265,3 +265,131 @@ func TestHTCondorGenerator_ScriptBodyAsComment(t *testing.T) {
 		t.Errorf("expected commented script body, got:\n%s", out)
 	}
 }
+
+func TestHTCondorGenerator_ArraySpec_QueueN(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "array-job",
+		ArraySpec: &ir.ArraySpec{
+			Ranges: []ir.ArrayRange{{Start: 0, End: 9}},
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	// Should produce "queue 10"
+	trimmed := strings.TrimRight(out, "\n")
+	lines := strings.Split(trimmed, "\n")
+	lastLine := lines[len(lines)-1]
+	if lastLine != "queue 10" {
+		t.Errorf("last line should be 'queue 10', got %q\nFull output:\n%s", lastLine, out)
+	}
+
+	// 0-based contiguous range should NOT have a warning
+	if strings.Contains(out, "WARNING") {
+		t.Errorf("0-based contiguous range should not produce warning, got:\n%s", out)
+	}
+}
+
+func TestHTCondorGenerator_ArraySpec_NonZeroStart(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "array-job-offset",
+		ArraySpec: &ir.ArraySpec{
+			Ranges: []ir.ArrayRange{{Start: 5, End: 14}},
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	// Should produce "queue 10" (count of indices)
+	if !strings.Contains(out, "queue 10") {
+		t.Errorf("expected 'queue 10', got:\n%s", out)
+	}
+
+	// Non-zero start should produce warning
+	if !strings.Contains(out, "WARNING") {
+		t.Errorf("non-zero start range should produce warning, got:\n%s", out)
+	}
+	if !strings.Contains(out, "5-14") {
+		t.Errorf("warning should contain original spec '5-14', got:\n%s", out)
+	}
+}
+
+func TestHTCondorGenerator_ArraySpec_MultiRange(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "array-multi",
+		ArraySpec: &ir.ArraySpec{
+			Ranges: []ir.ArrayRange{
+				{Start: 0, End: 4},
+				{Start: 10, End: 14},
+			},
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	// Multi-range: total count = 5 + 5 = 10
+	if !strings.Contains(out, "queue 10") {
+		t.Errorf("expected 'queue 10', got:\n%s", out)
+	}
+
+	// Multi-range should produce warning
+	if !strings.Contains(out, "WARNING") {
+		t.Errorf("multi-range should produce warning, got:\n%s", out)
+	}
+}
+
+func TestHTCondorGenerator_ArraySpec_NoArray(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "single-job",
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	trimmed := strings.TrimRight(out, "\n")
+	lines := strings.Split(trimmed, "\n")
+	lastLine := lines[len(lines)-1]
+	if lastLine != "queue 1" {
+		t.Errorf("last line should be 'queue 1', got %q\nFull output:\n%s", lastLine, out)
+	}
+}
+
+func TestHTCondorGenerator_ArraySpec_StepProducesWarning(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "array-step",
+		ArraySpec: &ir.ArraySpec{
+			Ranges: []ir.ArrayRange{{Start: 0, End: 20, Step: 2}},
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	// Count = (20-0)/2 + 1 = 11
+	if !strings.Contains(out, "queue 11") {
+		t.Errorf("expected 'queue 11', got:\n%s", out)
+	}
+
+	// Step > 1 should produce warning
+	if !strings.Contains(out, "WARNING") {
+		t.Errorf("step > 1 should produce warning, got:\n%s", out)
+	}
+}
