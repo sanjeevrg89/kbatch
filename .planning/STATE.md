@@ -5,19 +5,19 @@
 See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.1 Phase 24 — Cross-Scheduler Translation & Polish
+**Current focus:** v2.1 Phase 25 — WASM Compilation & Browser Playground
 
 ## Current Position
 
-Phase: 24 of 25 (Cross-Scheduler Translation & Polish)
-Plan: 01, 02, 03, 04 of TBD (all complete)
-Status: Executing Wave 2
-Last activity: 2026-03-17 — Completed 24-04-PLAN.md (30-pair ArraySpec and DependencyExpr round-trip tests)
+Phase: 25 of 25 (WASM Compilation & Browser Playground)
+Plan: 00 of TBD (needs planning)
+Status: Ready to plan
+Last activity: 2026-03-17 — Phase 24 complete (5/5 plans, verified 5/5 must-haves)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [##############################          ] 75%
+Progress: v2.1 [####################################    ] 90%
 
 ## Performance Metrics
 
@@ -100,6 +100,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17T16:58:17Z
-Stopped at: Completed 24-04-PLAN.md (30-pair ArraySpec and DependencyExpr round-trip tests)
+Last session: 2026-03-17
+Stopped at: Phase 24 complete, Phase 25 ready to plan
 Resume file: None
