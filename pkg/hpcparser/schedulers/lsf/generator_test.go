@@ -487,6 +487,82 @@ func TestLSFGenerator_EmptyFieldsOmitted(t *testing.T) {
 	}
 }
 
+func TestLSFGenerator_ArraySpecWithName(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "myname",
+		ArraySpec: &ir.ArraySpec{
+			Ranges:   []ir.ArrayRange{{Start: 1, End: 100}},
+			Throttle: 10,
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+	if !strings.Contains(out, "#BSUB -J myname[1-100%10]") {
+		t.Errorf("expected '#BSUB -J myname[1-100%%10]', got:\n%s", out)
+	}
+	// Ensure only one -J directive
+	count := strings.Count(out, "#BSUB -J ")
+	if count != 1 {
+		t.Errorf("expected exactly 1 -J directive, got %d\nOutput:\n%s", count, out)
+	}
+}
+
+func TestLSFGenerator_ArraySpecWithoutName(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		ArraySpec: &ir.ArraySpec{
+			Ranges: []ir.ArrayRange{{Start: 1, End: 100}},
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+	if !strings.Contains(out, "#BSUB -J [1-100]") {
+		t.Errorf("expected '#BSUB -J [1-100]', got:\n%s", out)
+	}
+}
+
+func TestLSFGenerator_JobNameOnly(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "myname",
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+	if !strings.Contains(out, "#BSUB -J myname") {
+		t.Errorf("expected '#BSUB -J myname', got:\n%s", out)
+	}
+	// Ensure no brackets
+	if strings.Contains(out, "#BSUB -J myname[") {
+		t.Errorf("expected no brackets for plain job name, got:\n%s", out)
+	}
+}
+
+func TestLSFGenerator_ArrayIndexFallback(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName:    "myjob",
+		ArrayIndex: "1-50",
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+	if !strings.Contains(out, "#BSUB -J myjob[1-50]") {
+		t.Errorf("expected '#BSUB -J myjob[1-50]', got:\n%s", out)
+	}
+}
+
 func TestLSFGenerator_RusageWithDurationAndDecay(t *testing.T) {
 	g := NewGenerator()
 	spec := &ir.JobSpec{
