@@ -29,5 +29,6 @@ var gridengineDirectives = []DirectiveMapping{
 	{GEFlag: "-m", JobSpecField: "MailType", Parser: "string"},
 	{GEFlag: "-hold_jid", JobSpecField: "Dependencies", Parser: "dependencies"},
 	{GEFlag: "-t", JobSpecField: "ArrayIndex", Parser: "string"},
+	{GEFlag: "-tc", JobSpecField: "Extensions.ArrayThrottle", Parser: "int"},
 	{GEFlag: "-cwd", JobSpecField: "WorkingDirectory", Parser: "cwd"},
 }
