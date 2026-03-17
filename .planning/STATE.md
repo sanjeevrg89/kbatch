@@ -10,14 +10,14 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 23 of 25 (Dependency Graph Parsing & Generation)
-Plan: 02 of 4 (In progress)
-Status: In progress
-Last activity: 2026-03-17 — Completed 23-02-PLAN.md (IsValidDependencyType + Slurm/PBS dependency wiring)
+Plan: 04 of 4 (Phase complete)
+Status: Phase complete
+Last activity: 2026-03-17 — Completed 23-04-PLAN.md (LSF parser/generator DependencyExpr wiring)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [#####################                   ] 52%
+Progress: v2.1 [#########################               ] 62%
 
 ## Performance Metrics
 
@@ -69,6 +69,8 @@ v2.1-specific constraints:
 - Slurm native "after" token aliases to DepAfterStart via slurmDepTypeAliases map (same in PBS)
 - PBS "beforenotok" aliases to DepBeforeFail; no singleton support in PBS
 - OR/NOT DependencyExpr nodes fall back to Raw string in Slurm/PBS serializers
+- LSF serializer wraps OR children inside AND in parens to preserve precedence on round-trip
+- LSF exit(job, N) only emitted when ExitCode != 0; bare exit(job) otherwise
 
 ### Pending Todos
 
@@ -82,6 +84,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17T14:15:33Z
-Stopped at: Completed 23-02-PLAN.md (IsValidDependencyType + Slurm/PBS dependency wiring)
+Last session: 2026-03-17T14:21:00Z
+Stopped at: Completed 23-04-PLAN.md (LSF parser/generator DependencyExpr wiring) — Phase 23 complete
 Resume file: None
