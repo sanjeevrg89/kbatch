@@ -10,14 +10,14 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 22 of 25 (Array Job Parsing & Generation)
-Plan: — (ready to plan)
-Status: Ready to plan
-Last activity: 2026-03-16 — Phase 21 complete (3 plans, 9 commits, verified)
+Plan: 01 of 04 (Array Spec Parsing)
+Status: In progress
+Last activity: 2026-03-16 — Completed 22-01-PLAN.md
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [########                                ] 20%
+Progress: v2.1 [##########                              ] 25%
 
 ## Performance Metrics
 
@@ -60,6 +60,8 @@ v2.1-specific constraints:
 - 100K safety limit on ArraySpec.Expand() prevents OOM
 - Python SDK ArraySpec.count mirrors Go Count() arithmetic exactly
 - Python SDK DependencyExpr uses plain strings for op/type (not enums) matching Go constants
+- No regex for array spec parsing -- simple string splitting is clearer and faster
+- Range validation deferred to ArraySpec.Validate(), not ParseArraySpec
 
 ### Pending Todos
 
@@ -74,5 +76,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-16
-Stopped at: Completed 21-03-PLAN.md (Phase 21 complete)
+Stopped at: Completed 22-01-PLAN.md
 Resume file: None
