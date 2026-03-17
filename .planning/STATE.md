@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 24 of 25 (Cross-Scheduler Translation & Polish)
-Plan: 02 + 03 of TBD (both complete)
+Plan: 01, 02, 03 of TBD (all complete)
 Status: Executing Wave 1
-Last activity: 2026-03-17 — Completed 24-02-PLAN.md (coverage tables ArraySpec/DependencyExpr update)
+Last activity: 2026-03-17 — Completed 24-01-PLAN.md (DetailedGenerator interface + all 6 generators wired)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -75,6 +75,9 @@ v2.1-specific constraints:
 - LoadLeveler serializeLLDep falls back to expr.Raw for OR/NOT nodes (LL has no boolean dep syntax)
 - HTCondor DependencyExpr flattens to unique parent names only; full graph in Extensions["dagDependencies"]
 - HTCondor generator emits '# Dependency:' comment not ClassAd key (no native submit-file dep directive)
+- Generate() delegates to GenerateDetailed() as thin wrapper — avoids duplicating generation logic (24-01)
+- DetailedGenerator.GenerateDetailed emits SeverityWarning diagnostics; strict mode converts to error at return (24-01)
+- LSF emits zero diagnostics by design — it natively supports AND/OR/NOT boolean dep expressions and all array features (24-01)
 - CommonTypos cross-scheduler patterns anchor on scheduler prefix (#SBATCH, #PBS, etc.) to fire only in wrong-scheduler context
 - KnownDirectives extended: gridengine -tc/-hold_jid/-hold_jid_ad, lsf -w, loadleveler dependency
 - Coverage MapsTo must use current IR type names (ArraySpec, DependencyExpr) — stale names cause EquivalenceMatrix concept splitting
@@ -93,6 +96,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17T16:49:17Z
-Stopped at: Completed 24-02-PLAN.md (coverage tables update)
+Last session: 2026-03-17T16:50:09Z
+Stopped at: Completed 24-01-PLAN.md (DetailedGenerator interface and all 6 generators)
 Resume file: None
