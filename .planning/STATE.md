@@ -5,19 +5,19 @@
 See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.1 Phase 22 — Array Job Parsing & Generation
+**Current focus:** v2.1 Phase 23 — Dependency Graph Parsing & Generation
 
 ## Current Position
 
-Phase: 22 of 25 (Array Job Parsing & Generation)
-Plan: 01 of 04 (Array Spec Parsing)
-Status: In progress
-Last activity: 2026-03-16 — Completed 22-01-PLAN.md
+Phase: 23 of 25 (Dependency Graph Parsing & Generation)
+Plan: 00 of TBD (needs planning)
+Status: Ready to plan
+Last activity: 2026-03-16 — Completed Phase 22 (all 4 plans)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [##########                              ] 25%
+Progress: v2.1 [####################                    ] 50%
 
 ## Performance Metrics
 
@@ -76,5 +76,5 @@ None.
 ## Session Continuity
 
 Last session: 2026-03-16
-Stopped at: Completed 22-01-PLAN.md
+Stopped at: Phase 22 complete, Phase 23 ready to plan
 Resume file: None
