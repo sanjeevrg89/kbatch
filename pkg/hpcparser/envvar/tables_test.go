@@ -6,8 +6,8 @@ func TestTableNonNilAndSize(t *testing.T) {
 	if GlobalTable == nil {
 		t.Fatal("GlobalTable is nil")
 	}
-	if GlobalTable.Len() < 25 {
-		t.Errorf("GlobalTable has %d entries, want at least 25", GlobalTable.Len())
+	if GlobalTable.Len() < 29 {
+		t.Errorf("GlobalTable has %d entries, want at least 29", GlobalTable.Len())
 	}
 	t.Logf("GlobalTable has %d entries", GlobalTable.Len())
 }
@@ -113,6 +113,88 @@ func TestTableUnknownVariableNotFound(t *testing.T) {
 	_, ok := GlobalTable.Lookup(Slurm, "NOT_A_REAL_VARIABLE")
 	if ok {
 		t.Error("expected unknown variable to return false")
+	}
+}
+
+func TestArrayEnvVarEntriesExist(t *testing.T) {
+	canonicals := []string{
+		"array_job_id",
+		"array_task_id",
+		"array_task_first",
+		"array_task_last",
+		"array_task_step",
+		"array_task_count",
+	}
+	for _, name := range canonicals {
+		t.Run(name, func(t *testing.T) {
+			_, ok := GlobalTable.LookupCanonical(name)
+			if !ok {
+				t.Fatalf("LookupCanonical(%q) not found", name)
+			}
+		})
+	}
+}
+
+func TestArrayEnvVarSchedulerLookup(t *testing.T) {
+	tests := []struct {
+		sid       SchedulerID
+		varName   string
+		wantCanon string
+	}{
+		{Slurm, "SLURM_ARRAY_JOB_ID", "array_job_id"},
+		{PBS, "PBS_ARRAY_ID", "array_job_id"},
+		{Slurm, "SLURM_ARRAY_TASK_ID", "array_task_id"},
+		{PBS, "PBS_ARRAY_INDEX", "array_task_id"},
+		{LSF, "LSB_JOBINDEX", "array_task_id"},
+		{GridEngine, "SGE_TASK_ID", "array_task_id"},
+		{HTCondor, "_CONDOR_PROCID", "array_task_id"},
+		{Slurm, "SLURM_ARRAY_TASK_MIN", "array_task_first"},
+		{GridEngine, "SGE_TASK_FIRST", "array_task_first"},
+		{Slurm, "SLURM_ARRAY_TASK_MAX", "array_task_last"},
+		{GridEngine, "SGE_TASK_LAST", "array_task_last"},
+		{Slurm, "SLURM_ARRAY_TASK_STEP", "array_task_step"},
+		{GridEngine, "SGE_TASK_STEPSIZE", "array_task_step"},
+		{Slurm, "SLURM_ARRAY_TASK_COUNT", "array_task_count"},
+	}
+
+	for _, tt := range tests {
+		t.Run(string(tt.sid)+"/"+tt.varName, func(t *testing.T) {
+			entry, ok := GlobalTable.Lookup(tt.sid, tt.varName)
+			if !ok {
+				t.Fatalf("Lookup(%s, %s) not found", tt.sid, tt.varName)
+			}
+			if entry.Canonical != tt.wantCanon {
+				t.Errorf("got canonical %q, want %q", entry.Canonical, tt.wantCanon)
+			}
+		})
+	}
+}
+
+func TestArrayEnvVarCompleteness(t *testing.T) {
+	canonicals := []string{
+		"array_job_id",
+		"array_task_id",
+		"array_task_first",
+		"array_task_last",
+		"array_task_step",
+		"array_task_count",
+	}
+	for _, name := range canonicals {
+		t.Run(name, func(t *testing.T) {
+			entry, ok := GlobalTable.LookupCanonical(name)
+			if !ok {
+				t.Fatalf("LookupCanonical(%q) not found", name)
+			}
+			count := 0
+			for _, v := range entry.Names {
+				if v != "" {
+					count++
+				}
+			}
+			if count < 1 {
+				t.Errorf("entry %q has %d scheduler mappings, want at least 1", name, count)
+			}
+		})
 	}
 }
 
