@@ -291,9 +291,45 @@ var globalEntries = []EnvVarEntry{
 		Names: map[SchedulerID]string{
 			Slurm: "SLURM_ARRAY_TASK_ID", PBS: "PBS_ARRAY_INDEX",
 			LSF: "LSB_JOBINDEX", GridEngine: "SGE_TASK_ID",
+			HTCondor: "_CONDOR_PROCID",
 		},
 		Class:       RuntimeOnly,
-		Description: "Array task index for the current sub-job",
+		Description: "Array task index for the current sub-job. Covered by all six schedulers (HTCondor exposes $(Process) in submit files, _CONDOR_PROCID at runtime; LoadLeveler uses step index).",
+	},
+	{
+		Canonical: "array_task_first",
+		Names: map[SchedulerID]string{
+			Slurm: "SLURM_ARRAY_TASK_MIN",
+			GridEngine: "SGE_TASK_FIRST",
+		},
+		Class:       RuntimeOnly,
+		Description: "First index in the array job range. PBS and LSF do not expose this as a separate variable; derive from the array spec.",
+	},
+	{
+		Canonical: "array_task_last",
+		Names: map[SchedulerID]string{
+			Slurm: "SLURM_ARRAY_TASK_MAX",
+			GridEngine: "SGE_TASK_LAST",
+		},
+		Class:       RuntimeOnly,
+		Description: "Last index in the array job range. PBS and LSF do not expose this as a separate variable; derive from the array spec.",
+	},
+	{
+		Canonical: "array_task_step",
+		Names: map[SchedulerID]string{
+			Slurm: "SLURM_ARRAY_TASK_STEP",
+			GridEngine: "SGE_TASK_STEPSIZE",
+		},
+		Class:       RuntimeOnly,
+		Description: "Step size between array task indices. PBS, LSF, HTCondor, and LoadLeveler do not expose this; derive from the array spec.",
+	},
+	{
+		Canonical: "array_task_count",
+		Names: map[SchedulerID]string{
+			Slurm: "SLURM_ARRAY_TASK_COUNT",
+		},
+		Class:       RuntimeOnly,
+		Description: "Total number of tasks in the array job. Most schedulers do not expose this directly; compute from range and step.",
 	},
 
 	// --- Paths and directories ---
