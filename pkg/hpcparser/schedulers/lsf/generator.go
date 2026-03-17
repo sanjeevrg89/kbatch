@@ -48,8 +48,26 @@ func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 		b.WriteString(generator.FormatProvenance(source, "lsf", cfg.SourceFile))
 	}
 
-	// Directives in canonical order
-	if spec.JobName != "" {
+	// Directives in canonical order: Job name and array spec combined in -J
+	if spec.ArraySpec != nil {
+		name := spec.JobName
+		if spec.ArraySpec.Name != "" && name == "" {
+			name = spec.ArraySpec.Name
+		}
+		arrayStr := spec.ArraySpec.String()
+		if name != "" {
+			writeDirective(&b, "-J", name+"["+arrayStr+"]")
+		} else {
+			writeDirective(&b, "-J", "["+arrayStr+"]")
+		}
+	} else if spec.ArrayIndex != "" {
+		name := spec.JobName
+		if name != "" {
+			writeDirective(&b, "-J", name+"["+spec.ArrayIndex+"]")
+		} else {
+			writeDirective(&b, "-J", "["+spec.ArrayIndex+"]")
+		}
+	} else if spec.JobName != "" {
 		writeDirective(&b, "-J", spec.JobName)
 	}
 	if spec.Queue != "" {
@@ -136,11 +154,6 @@ func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 	// Working directory
 	if spec.WorkingDirectory != "" {
 		writeDirective(&b, "-cwd", spec.WorkingDirectory)
-	}
-
-	// Array index
-	if spec.ArrayIndex != "" {
-		writeDirective(&b, "-J", spec.JobName+"["+spec.ArrayIndex+"]")
 	}
 
 	// Environment exports

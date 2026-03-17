@@ -341,8 +341,28 @@ func (p *lsfParser) applyMappingDetailed(result *ir.ParseResult, mapping Directi
 
 	switch mapping.JobSpecField {
 	case "JobName":
-		spec.JobName = value
-		result.RecordSuccess("JobName", loc)
+		if strings.Contains(value, "[") {
+			name, arrSpec, err := ir.ParseLSFArraySpec(value)
+			if err == nil {
+				spec.JobName = name
+				spec.ArraySpec = arrSpec
+				spec.ArrayIndex = arrSpec.String()
+				result.RecordSuccess("JobName", loc)
+				result.RecordSuccess("ArraySpec", loc)
+			} else {
+				spec.JobName = value
+				result.RecordSuccess("JobName", loc)
+				result.AddDiagnostic(ir.ParseDiagnostic{
+					Severity: ir.SeverityWarning,
+					Location: loc,
+					Field:    "ArraySpec",
+					Message:  fmt.Sprintf("LSF -J value %q looks like array spec but failed to parse: %v", value, err),
+				})
+			}
+		} else {
+			spec.JobName = value
+			result.RecordSuccess("JobName", loc)
+		}
 	case "Queue":
 		spec.Queue = value
 		result.RecordSuccess("Queue", loc)
