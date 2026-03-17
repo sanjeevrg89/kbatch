@@ -10,14 +10,14 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 23 of 25 (Dependency Graph Parsing & Generation)
-Plan: 00 of TBD (needs planning)
-Status: Ready to plan
-Last activity: 2026-03-16 — Completed Phase 22 (all 4 plans)
+Plan: 01 of 4 (In progress)
+Status: In progress
+Last activity: 2026-03-17 — Completed 23-01-PLAN.md (LSF -w recursive descent parser)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [####################                    ] 50%
+Progress: v2.1 [#####################                   ] 52%
 
 ## Performance Metrics
 
@@ -52,7 +52,7 @@ v2.1-specific constraints:
 - Array/dependency types follow same pattern as ConstraintExpr (pointer fields, nil = absent)
 - Standard Go WASM (not TinyGo) — participle/v2 requires full reflect
 - Two WASM targets: GOOS=js for browser, GOOS=wasip1 for edge
-- LSF -w boolean expression parser is highest risk (recursive descent)
+- LSF -w boolean expression parser COMPLETE (recursive descent, fec33cc)
 - DAG[T comparable] uses Kahn's algorithm for topological sort (deterministic, iterative)
 - Generic graph types pattern: DAG[T comparable] for type-safe graph operations
 - ArrayRange.Start/End always serialized (no omitempty) for zero-index clarity
@@ -62,6 +62,10 @@ v2.1-specific constraints:
 - Python SDK DependencyExpr uses plain strings for op/type (not enums) matching Go constants
 - No regex for array spec parsing -- simple string splitting is clearer and faster
 - Range validation deferred to ArraySpec.Validate(), not ParseArraySpec
+- LSF bracket absorption: job[1-10] tokenized as single ident (not separate bracket tokens)
+- LSF same-op flattening: consecutive AND/OR chains collapse to single node with N children
+- LSF hard error on unknown condition names; caller emits SeverityWarning with nil DependencyExpr
+- LSF relational exit specs stored in Raw field; integer exit codes stored in ExitCode field
 
 ### Pending Todos
 
@@ -75,6 +79,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-16
-Stopped at: Phase 22 complete, Phase 23 ready to plan
+Last session: 2026-03-17
+Stopped at: Completed 23-01-PLAN.md (LSF -w recursive descent parser)
 Resume file: None
