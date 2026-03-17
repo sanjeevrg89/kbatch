@@ -2,6 +2,7 @@ package generator_test
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -80,6 +81,149 @@ func assertJobSpecEquivalent(t *testing.T, label string, want, got *ir.JobSpec) 
 			}
 		}
 	}
+
+	// ArraySpec comparison (excludes Name and Raw — scheduler-specific metadata)
+	assertArraySpecEquivalent(t, label, want.ArraySpec, got.ArraySpec)
+
+	// DependencyExpr comparison (excludes Raw — only for round-trip preservation)
+	assertDepExprEquivalent(t, label+".DependencyExpr", want.DependencyExpr, got.DependencyExpr)
+}
+
+// assertArraySpecEquivalent compares two ArraySpec values for semantic equivalence.
+// It compares Ranges (sorted by Start) and Throttle. It intentionally excludes
+// Name (LSF-specific bracket syntax) and Raw (original string for round-trip).
+func assertArraySpecEquivalent(t *testing.T, label string, want, got *ir.ArraySpec) {
+	t.Helper()
+
+	if want == nil && got == nil {
+		return
+	}
+	if want == nil && got != nil {
+		t.Errorf("%s: ArraySpec: want nil, got non-nil (%s)", label, got.String())
+		return
+	}
+	if want != nil && got == nil {
+		t.Errorf("%s: ArraySpec: want non-nil (%s), got nil", label, want.String())
+		return
+	}
+
+	// Sort ranges by Start for deterministic comparison.
+	wantRanges := sortedRanges(want.Ranges)
+	gotRanges := sortedRanges(got.Ranges)
+
+	if len(wantRanges) != len(gotRanges) {
+		t.Errorf("%s: ArraySpec.Ranges length mismatch: want %d, got %d",
+			label, len(wantRanges), len(gotRanges))
+	} else {
+		for i, wr := range wantRanges {
+			gr := gotRanges[i]
+			if wr.Start != gr.Start {
+				t.Errorf("%s: ArraySpec.Ranges[%d].Start mismatch: want %d, got %d", label, i, wr.Start, gr.Start)
+			}
+			if wr.End != gr.End {
+				t.Errorf("%s: ArraySpec.Ranges[%d].End mismatch: want %d, got %d", label, i, wr.End, gr.End)
+			}
+			// Normalize Step: 0 and 1 are both "step 1"
+			wStep := wr.Step
+			if wStep <= 0 {
+				wStep = 1
+			}
+			gStep := gr.Step
+			if gStep <= 0 {
+				gStep = 1
+			}
+			if wStep != gStep {
+				t.Errorf("%s: ArraySpec.Ranges[%d].Step mismatch: want %d, got %d", label, i, wStep, gStep)
+			}
+		}
+	}
+
+	if want.Throttle != got.Throttle {
+		t.Errorf("%s: ArraySpec.Throttle mismatch: want %d, got %d", label, want.Throttle, got.Throttle)
+	}
+}
+
+// sortedRanges returns a copy of the range slice sorted by Start.
+func sortedRanges(ranges []ir.ArrayRange) []ir.ArrayRange {
+	if len(ranges) == 0 {
+		return ranges
+	}
+	out := make([]ir.ArrayRange, len(ranges))
+	copy(out, ranges)
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].Start < out[j].Start
+	})
+	return out
+}
+
+// assertDepExprEquivalent recursively compares two DependencyExpr trees for
+// semantic equivalence. It compares Op, Type, and Targets (sorted). It
+// intentionally excludes Raw (only set on root for round-trip) and ExitCode
+// (only compared when both are non-zero).
+func assertDepExprEquivalent(t *testing.T, label string, want, got *ir.DependencyExpr) {
+	t.Helper()
+
+	if want == nil && got == nil {
+		return
+	}
+	if want == nil && got != nil {
+		t.Errorf("%s: want nil, got non-nil (%s)", label, got.String())
+		return
+	}
+	if want != nil && got == nil {
+		t.Errorf("%s: want non-nil (%s), got nil", label, want.String())
+		return
+	}
+
+	// Compare Op
+	if want.Op != got.Op {
+		t.Errorf("%s: Op mismatch: want %q, got %q", label, want.Op, got.Op)
+	}
+
+	// Leaf node comparisons
+	if want.Op == "" {
+		if want.Type != got.Type {
+			t.Errorf("%s: Type mismatch: want %q, got %q", label, want.Type, got.Type)
+		}
+		wantTargets := sortedStrings(want.Targets)
+		gotTargets := sortedStrings(got.Targets)
+		if len(wantTargets) != len(gotTargets) {
+			t.Errorf("%s: Targets length mismatch: want %d, got %d",
+				label, len(wantTargets), len(gotTargets))
+		} else {
+			for i, wt := range wantTargets {
+				if wt != gotTargets[i] {
+					t.Errorf("%s: Targets[%d] mismatch: want %q, got %q", label, i, wt, gotTargets[i])
+				}
+			}
+		}
+		// ExitCode: only compare when both non-zero
+		if want.ExitCode != 0 && got.ExitCode != 0 && want.ExitCode != got.ExitCode {
+			t.Errorf("%s: ExitCode mismatch: want %d, got %d", label, want.ExitCode, got.ExitCode)
+		}
+		return
+	}
+
+	// Interior node: compare children recursively
+	if len(want.Children) != len(got.Children) {
+		t.Errorf("%s: Children length mismatch: want %d, got %d",
+			label, len(want.Children), len(got.Children))
+		return
+	}
+	for i := range want.Children {
+		assertDepExprEquivalent(t, fmt.Sprintf("%s.Children[%d]", label, i), want.Children[i], got.Children[i])
+	}
+}
+
+// sortedStrings returns a sorted copy of a string slice.
+func sortedStrings(ss []string) []string {
+	if len(ss) == 0 {
+		return ss
+	}
+	out := make([]string, len(ss))
+	copy(out, ss)
+	sort.Strings(out)
+	return out
 }
 
 // normalizeMemoryMB normalizes memory strings to megabytes for comparison.
