@@ -512,6 +512,80 @@ func TestPBSGenerator_Shebang(t *testing.T) {
 	}
 }
 
+func TestPBSGenerator_ArraySpec(t *testing.T) {
+	g := NewGenerator()
+
+	t.Run("arrayspec_no_throttle", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArraySpec: &ir.ArraySpec{
+				Ranges: []ir.ArrayRange{{Start: 0, End: 15, Step: 2}},
+			},
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#PBS -J 0-15:2") {
+			t.Errorf("expected -J 0-15:2, got:\n%s", out)
+		}
+	})
+
+	t.Run("arrayspec_with_throttle_emits_warning", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArraySpec: &ir.ArraySpec{
+				Ranges:   []ir.ArrayRange{{Start: 0, End: 15, Step: 2}},
+				Throttle: 4,
+			},
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "# WARNING: PBS -J does not support throttle (was: %4)") {
+			t.Errorf("expected throttle warning comment, got:\n%s", out)
+		}
+		if !strings.Contains(out, "#PBS -J 0-15:2") {
+			t.Errorf("expected -J without throttle, got:\n%s", out)
+		}
+		// Must NOT contain %4 in the directive itself
+		if strings.Contains(out, "#PBS -J 0-15:2%4") {
+			t.Errorf("PBS -J must not include throttle, got:\n%s", out)
+		}
+	})
+
+	t.Run("arrayspec_preferred_over_arrayindex", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArrayIndex: "old-value",
+			ArraySpec: &ir.ArraySpec{
+				Ranges: []ir.ArrayRange{{Start: 1, End: 100, Step: 2}},
+			},
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#PBS -J 1-100:2") {
+			t.Errorf("expected ArraySpec-based directive, got:\n%s", out)
+		}
+		if strings.Contains(out, "old-value") {
+			t.Error("should not use ArrayIndex when ArraySpec is present")
+		}
+	})
+
+	t.Run("falls_back_to_arrayindex", func(t *testing.T) {
+		spec := &ir.JobSpec{
+			ArrayIndex: "1-50",
+		}
+		out, err := g.Generate(spec, generator.WithoutProvenance())
+		if err != nil {
+			t.Fatalf("Generate error: %v", err)
+		}
+		if !strings.Contains(out, "#PBS -J 1-50") {
+			t.Errorf("expected fallback to ArrayIndex, got:\n%s", out)
+		}
+	})
+}
+
 func TestPBSGenerator_ChunkWithMpiProcs(t *testing.T) {
 	g := NewGenerator()
 	spec := &ir.JobSpec{

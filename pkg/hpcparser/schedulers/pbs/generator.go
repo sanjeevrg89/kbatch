@@ -99,8 +99,18 @@ func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 		writeDirective(&b, "-W", "depend="+strings.Join(spec.Dependencies, ","))
 	}
 
-	// Array index
-	if spec.ArrayIndex != "" {
+	// Array index (prefer ArraySpec over ArrayIndex)
+	if spec.ArraySpec != nil {
+		if spec.ArraySpec.Throttle > 0 {
+			// PBS -J does not support throttle; emit warning and strip throttle
+			b.WriteString(fmt.Sprintf("# WARNING: PBS -J does not support throttle (was: %%%d). Use qsub -J ... with manual throttling.\n", spec.ArraySpec.Throttle))
+			rangeOnly := *spec.ArraySpec
+			rangeOnly.Throttle = 0
+			writeDirective(&b, "-J", rangeOnly.String())
+		} else {
+			writeDirective(&b, "-J", spec.ArraySpec.String())
+		}
+	} else if spec.ArrayIndex != "" {
 		writeDirective(&b, "-J", spec.ArrayIndex)
 	}
 
