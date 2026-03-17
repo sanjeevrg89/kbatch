@@ -26,12 +26,24 @@ func (g *LSFGenerator) Name() string {
 // Generate converts a JobSpec into a valid LSF job script string with
 // #BSUB directives, environment exports, and script body.
 func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	result, err := g.GenerateDetailed(spec, opts...)
+	if err != nil {
+		return "", err
+	}
+	return result.Script, nil
+}
+
+// GenerateDetailed converts a JobSpec into a GenerateResult with the generated
+// LSF script and structured diagnostics for every lossy translation.
+// LSF is the most expressive scheduler for dependencies; minimal loss expected.
+func (g *LSFGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.GenerateOption) (*generator.GenerateResult, error) {
 	if spec == nil {
-		return "", fmt.Errorf("lsf generator: nil JobSpec")
+		return nil, fmt.Errorf("lsf generator: nil JobSpec")
 	}
 
 	cfg := generator.ApplyOptions(opts...)
 	var b strings.Builder
+	var diags []ir.ParseDiagnostic
 
 	// Shebang
 	b.WriteString("#!/bin/bash\n")
@@ -190,7 +202,11 @@ func (g *LSFGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 		}
 	}
 
-	return b.String(), nil
+	if cfg.Strict && len(diags) > 0 {
+		return nil, fmt.Errorf("lsf generator: strict mode: %d lossy translation(s): %s", len(diags), diags[0].Message)
+	}
+
+	return &generator.GenerateResult{Script: b.String(), Diagnostics: diags}, nil
 }
 
 // serializeLSFDep serializes a DependencyExpr to an LSF -w expression string.

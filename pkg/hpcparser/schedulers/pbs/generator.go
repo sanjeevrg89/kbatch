@@ -26,12 +26,24 @@ func (g *PBSGenerator) Name() string {
 // Generate converts a JobSpec into a valid PBS job script string with
 // #PBS directives, environment exports, and script body.
 func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption) (string, error) {
+	result, err := g.GenerateDetailed(spec, opts...)
+	if err != nil {
+		return "", err
+	}
+	return result.Script, nil
+}
+
+// GenerateDetailed converts a JobSpec into a GenerateResult with the generated
+// PBS script and structured diagnostics for every lossy translation.
+// PBS loses: array throttle, OR/NOT dependencies, singleton dependency.
+func (g *PBSGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.GenerateOption) (*generator.GenerateResult, error) {
 	if spec == nil {
-		return "", fmt.Errorf("pbs generator: nil JobSpec")
+		return nil, fmt.Errorf("pbs generator: nil JobSpec")
 	}
 
 	cfg := generator.ApplyOptions(opts...)
 	var b strings.Builder
+	var diags []ir.ParseDiagnostic
 
 	// Shebang
 	b.WriteString("#!/bin/bash\n")
@@ -96,6 +108,7 @@ func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 
 	// Dependencies
 	if spec.DependencyExpr != nil {
+		diags = append(diags, collectPBSDepDiags(spec.DependencyExpr)...)
 		writeDirective(&b, "-W", "depend="+serializePBSDep(spec.DependencyExpr))
 	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "-W", "depend="+strings.Join(spec.Dependencies, ","))
@@ -106,6 +119,13 @@ func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 		if spec.ArraySpec.Throttle > 0 {
 			// PBS -J does not support throttle; emit warning and strip throttle
 			b.WriteString(fmt.Sprintf("# WARNING: PBS -J does not support throttle (was: %%%d). Use qsub -J ... with manual throttling.\n", spec.ArraySpec.Throttle))
+			diags = append(diags, ir.ParseDiagnostic{
+				Severity:   ir.SeverityWarning,
+				Field:      "ArraySpec.Throttle",
+				RawValue:   fmt.Sprintf("%d", spec.ArraySpec.Throttle),
+				Message:    fmt.Sprintf("PBS -J does not support array throttle (was: %%%d); throttle stripped", spec.ArraySpec.Throttle),
+				Suggestion: "Use qsub -J with a scheduler-level slot limit or manage concurrency externally",
+			})
 			rangeOnly := *spec.ArraySpec
 			rangeOnly.Throttle = 0
 			writeDirective(&b, "-J", rangeOnly.String())
@@ -153,7 +173,42 @@ func (g *PBSGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOpti
 		}
 	}
 
-	return b.String(), nil
+	if cfg.Strict && len(diags) > 0 {
+		return nil, fmt.Errorf("pbs generator: strict mode: %d lossy translation(s): %s", len(diags), diags[0].Message)
+	}
+
+	return &generator.GenerateResult{Script: b.String(), Diagnostics: diags}, nil
+}
+
+// collectPBSDepDiags walks the dependency expression tree and emits
+// warning diagnostics for OR and NOT nodes (PBS has no native support).
+func collectPBSDepDiags(expr *ir.DependencyExpr) []ir.ParseDiagnostic {
+	if expr == nil {
+		return nil
+	}
+	var diags []ir.ParseDiagnostic
+	switch expr.Op {
+	case ir.DependencyOr:
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   expr.String(),
+			Message:    "PBS does not support OR dependency expressions; falling back to raw string",
+			Suggestion: "Use separate PBS jobs with afterok/afterany dependencies instead of OR logic",
+		})
+	case ir.DependencyNot:
+		diags = append(diags, ir.ParseDiagnostic{
+			Severity:   ir.SeverityWarning,
+			Field:      "DependencyExpr",
+			RawValue:   expr.String(),
+			Message:    "PBS does not support NOT dependency expressions; falling back to raw string",
+			Suggestion: "Use separate PBS jobs with explicit dependency types instead of NOT logic",
+		})
+	}
+	for _, child := range expr.Children {
+		diags = append(diags, collectPBSDepDiags(child)...)
+	}
+	return diags
 }
 
 // serializePBSDep serializes a DependencyExpr to a PBS -W depend= value string.
