@@ -94,7 +94,9 @@ func (g *SlurmGenerator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOp
 	if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
 	}
-	if spec.ArrayIndex != "" {
+	if spec.ArraySpec != nil {
+		writeDirective(&b, "array", spec.ArraySpec.String())
+	} else if spec.ArrayIndex != "" {
 		writeDirective(&b, "array", spec.ArrayIndex)
 	}
 	if spec.Constraints != "" {

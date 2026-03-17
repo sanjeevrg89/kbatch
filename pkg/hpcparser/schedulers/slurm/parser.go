@@ -401,6 +401,18 @@ func (p *slurmParser) applyMappingDetailed(result *ir.ParseResult, mapping Direc
 	case "ArrayIndex":
 		spec.ArrayIndex = value
 		result.RecordSuccess("ArrayIndex", loc)
+		if parsed, err := ir.ParseArraySpec(value); err == nil {
+			spec.ArraySpec = parsed
+			result.RecordSuccess("ArraySpec", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "ArraySpec",
+				RawValue: value,
+				Message:  fmt.Sprintf("could not parse array spec %q: %v", value, err),
+			})
+		}
 	case "Extensions.Exclusive":
 		spec.Extensions["exclusive"] = true
 		result.RecordSuccess("Extensions.Exclusive", loc)
