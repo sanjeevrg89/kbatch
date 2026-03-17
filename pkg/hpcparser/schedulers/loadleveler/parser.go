@@ -384,6 +384,25 @@ func (p *loadlevelerParser) applyMappingDetailed(result *ir.ParseResult, mapping
 	case "Dependencies":
 		spec.Dependencies = append(spec.Dependencies, value)
 		result.RecordSuccess("Dependencies", loc)
+		if depExpr, err := parseLLDependency(value); err == nil {
+			if spec.DependencyExpr != nil {
+				spec.DependencyExpr = &ir.DependencyExpr{
+					Op:       ir.DependencyAnd,
+					Children: []*ir.DependencyExpr{spec.DependencyExpr, depExpr},
+				}
+			} else {
+				spec.DependencyExpr = depExpr
+			}
+			result.RecordSuccess("DependencyExpr", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "DependencyExpr",
+				RawValue: value,
+				Message:  fmt.Sprintf("dependency expression parse failed: %v", err),
+			})
+		}
 	case "WorkingDirectory":
 		spec.WorkingDirectory = value
 		result.RecordSuccess("WorkingDirectory", loc)
@@ -476,6 +495,58 @@ func parseTimeLimitDetailed(s string) (time.Duration, bool) {
 func parseTimeLimit(s string) time.Duration {
 	dur, _ := parseTimeLimitDetailed(s)
 	return dur
+}
+
+// parseLLDependency parses a LoadLeveler dependency value into a DependencyExpr.
+// Format: "jobid:exitcode" or "jobid", comma-separated for multiple clauses.
+// Exit code 0 -> DepAfterOK; nonzero N -> DepAfterFail with ExitCode N; absent -> DepAfterAny.
+func parseLLDependency(raw string) (*ir.DependencyExpr, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, fmt.Errorf("empty dependency expression")
+	}
+	clauses := strings.Split(raw, ",")
+	leaves := make([]*ir.DependencyExpr, 0, len(clauses))
+	for _, clause := range clauses {
+		clause = strings.TrimSpace(clause)
+		if clause == "" {
+			continue
+		}
+		parts := strings.SplitN(clause, ":", 2)
+		jobID := strings.TrimSpace(parts[0])
+		if jobID == "" {
+			continue
+		}
+		leaf := &ir.DependencyExpr{Targets: []string{jobID}}
+		if len(parts) == 2 {
+			exitStr := strings.TrimSpace(parts[1])
+			exitCode, err := strconv.Atoi(exitStr)
+			if err != nil {
+				return nil, fmt.Errorf("invalid exit code %q in dependency clause %q", exitStr, clause)
+			}
+			if exitCode == 0 {
+				leaf.Type = ir.DepAfterOK
+			} else {
+				leaf.Type = ir.DepAfterFail
+				leaf.ExitCode = exitCode
+			}
+		} else {
+			leaf.Type = ir.DepAfterAny
+		}
+		leaves = append(leaves, leaf)
+	}
+	if len(leaves) == 0 {
+		return nil, fmt.Errorf("no valid dependency clauses in %q", raw)
+	}
+	if len(leaves) == 1 {
+		leaves[0].Raw = raw
+		return leaves[0], nil
+	}
+	return &ir.DependencyExpr{
+		Op:       ir.DependencyAnd,
+		Children: leaves,
+		Raw:      raw,
+	}, nil
 }
 
 // setDefaultsDetailed sets permissive defaults and records them in the ParseResult.

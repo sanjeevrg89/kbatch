@@ -91,7 +91,16 @@ func (g *GridEngineGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gener
 	if spec.MailType != "" {
 		writeDirective(&b, "-m", translateMailType(spec.MailType))
 	}
-	if len(spec.Dependencies) > 0 {
+	if spec.DependencyExpr != nil {
+		// SGE only supports hold_jid (afterok semantics) -- collect all targets
+		targets := collectDependencyTargets(spec.DependencyExpr)
+		if len(targets) > 0 {
+			writeDirective(&b, "-hold_jid", strings.Join(targets, ","))
+		}
+		if hasNonAfterOKTypes(spec.DependencyExpr) {
+			b.WriteString("# WARNING: SGE only supports hold (afterok) dependencies; other types approximated\n")
+		}
+	} else if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "-hold_jid", strings.Join(spec.Dependencies, ","))
 	}
 	if spec.ArraySpec != nil {
@@ -172,4 +181,38 @@ func translateMailType(mailType string) string {
 // writeDirective writes a single #$ directive line.
 func writeDirective(b *strings.Builder, flag, value string) {
 	b.WriteString(fmt.Sprintf("#$ %s %s\n", flag, value))
+}
+
+// collectDependencyTargets recursively collects all target strings from a
+// DependencyExpr tree. Duplicates are preserved (dedup left to caller).
+func collectDependencyTargets(expr *ir.DependencyExpr) []string {
+	if expr == nil {
+		return nil
+	}
+	if expr.Op == "" {
+		// Leaf node
+		return append([]string(nil), expr.Targets...)
+	}
+	var all []string
+	for _, child := range expr.Children {
+		all = append(all, collectDependencyTargets(child)...)
+	}
+	return all
+}
+
+// hasNonAfterOKTypes reports whether any leaf in the DependencyExpr tree
+// has a type other than DepAfterOK (which SGE cannot natively express).
+func hasNonAfterOKTypes(expr *ir.DependencyExpr) bool {
+	if expr == nil {
+		return false
+	}
+	if expr.Op == "" {
+		return expr.Type != ir.DepAfterOK
+	}
+	for _, child := range expr.Children {
+		if hasNonAfterOKTypes(child) {
+			return true
+		}
+	}
+	return false
 }
