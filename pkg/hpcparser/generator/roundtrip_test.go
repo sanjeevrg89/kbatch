@@ -477,3 +477,310 @@ func TestRoundTripMemoryFormats(t *testing.T) {
 		})
 	}
 }
+
+// ---------------------------------------------------------------------------
+// 30-pair round-trip tests for ArraySpec
+// ---------------------------------------------------------------------------
+
+// arrayRoundTripPair describes one source→target pair for array round-trip testing.
+type arrayRoundTripPair struct {
+	source       string
+	target       string
+	lossExpected bool
+	// lossFields lists the diagnostic Field values expected on a lossy translation.
+	lossFields []string
+}
+
+// allArrayPairs enumerates all 30 cross-scheduler pairs for array translation.
+// LoadLeveler is skip-as-source (no native array support).
+// HTCondor-as-source is handled separately (count-only, no range semantics).
+var allArrayPairs = func() []arrayRoundTripPair {
+	// Sources with full range+step+throttle support: slurm, lsf, gridengine
+	// Sources with range+step but no throttle: pbs
+	// Sources with count-only: htcondor
+	// Sources skipped: loadleveler
+
+	// Lossless targets: schedulers that can represent range+step+throttle
+	// Lossy targets: htcondor (count only), loadleveler (no array)
+
+	pairs := []arrayRoundTripPair{
+		// Slurm as source (array=1-10:2%4 → range [1-10:2], throttle=4)
+		{source: "slurm", target: "slurm", lossExpected: false},
+		{source: "slurm", target: "pbs", lossExpected: true, lossFields: []string{"ArraySpec.Throttle"}},
+		{source: "slurm", target: "lsf", lossExpected: false},
+		{source: "slurm", target: "gridengine", lossExpected: false},
+		{source: "slurm", target: "htcondor", lossExpected: true, lossFields: []string{"ArraySpec"}},
+		{source: "slurm", target: "loadleveler", lossExpected: true, lossFields: []string{"ArraySpec"}},
+
+		// PBS as source (array=-J 1-10:2 → range [1-10:2], throttle=0)
+		{source: "pbs", target: "slurm", lossExpected: false},
+		{source: "pbs", target: "pbs", lossExpected: false},
+		{source: "pbs", target: "lsf", lossExpected: false},
+		{source: "pbs", target: "gridengine", lossExpected: false},
+		{source: "pbs", target: "htcondor", lossExpected: true, lossFields: []string{"ArraySpec"}},
+		{source: "pbs", target: "loadleveler", lossExpected: true, lossFields: []string{"ArraySpec"}},
+
+		// LSF as source (array=[1-10]%4 → range [1-10], throttle=4)
+		{source: "lsf", target: "slurm", lossExpected: false},
+		{source: "lsf", target: "pbs", lossExpected: true, lossFields: []string{"ArraySpec.Throttle"}},
+		{source: "lsf", target: "lsf", lossExpected: false},
+		{source: "lsf", target: "gridengine", lossExpected: false},
+		{source: "lsf", target: "htcondor", lossExpected: true, lossFields: []string{"ArraySpec"}},
+		{source: "lsf", target: "loadleveler", lossExpected: true, lossFields: []string{"ArraySpec"}},
+
+		// SGE as source (#$ -t 1-10:2 / #$ -tc 4 → range [1-10:2], throttle=4)
+		{source: "gridengine", target: "slurm", lossExpected: false},
+		{source: "gridengine", target: "pbs", lossExpected: true, lossFields: []string{"ArraySpec.Throttle"}},
+		{source: "gridengine", target: "lsf", lossExpected: false},
+		{source: "gridengine", target: "gridengine", lossExpected: false},
+		{source: "gridengine", target: "htcondor", lossExpected: true, lossFields: []string{"ArraySpec"}},
+		{source: "gridengine", target: "loadleveler", lossExpected: true, lossFields: []string{"ArraySpec"}},
+
+		// HTCondor as source (queue 10 → {0-9}, no step, no throttle)
+		// All pairs are lossless w.r.t. count (the only dimension HTCondor tracks).
+		// Lossy targets still lose the count when re-parsed as count (no range native).
+		{source: "htcondor", target: "slurm", lossExpected: false},
+		{source: "htcondor", target: "pbs", lossExpected: false},
+		{source: "htcondor", target: "lsf", lossExpected: false},
+		{source: "htcondor", target: "gridengine", lossExpected: false},
+		{source: "htcondor", target: "htcondor", lossExpected: false},
+		{source: "htcondor", target: "loadleveler", lossExpected: true, lossFields: []string{"ArraySpec"}},
+	}
+	return pairs
+}()
+
+// sourceArrayScript returns a minimal job script for the given scheduler
+// containing an array specification suitable for round-trip testing.
+func sourceArrayScript(scheduler string) string {
+	switch scheduler {
+	case "slurm":
+		return "#!/bin/bash\n#SBATCH --job-name=arrtest\n#SBATCH --array=1-10:2%4\necho hello\n"
+	case "pbs":
+		return "#!/bin/bash\n#PBS -N arrtest\n#PBS -J 1-10:2\necho hello\n"
+	case "lsf":
+		// LSF bracket syntax: -J name[1-10]%4
+		return "#!/bin/bash\n#BSUB -J arrtest[1-10]%4\necho hello\n"
+	case "gridengine":
+		return "#!/bin/bash\n#$ -N arrtest\n#$ -t 1-10:2\n#$ -tc 4\necho hello\n"
+	case "htcondor":
+		return "universe = vanilla\nexecutable = job.sh\nqueue 10\n"
+	default:
+		return ""
+	}
+}
+
+// TestRoundTripArrayAll30Pairs verifies array spec translation across all
+// 30 source→target scheduler pairs (6 sources × 5 targets, LoadLeveler
+// skipped as source). Lossy pairs assert diagnostic emission; lossless pairs
+// assert full semantic equivalence of ArraySpec fields.
+func TestRoundTripArrayAll30Pairs(t *testing.T) {
+	parserReg := schedulers.NewDefaultRegistry()
+	genReg := schedulers.NewDefaultGeneratorRegistry()
+
+	for _, tc := range allArrayPairs {
+		name := tc.source + "_to_" + tc.target
+		t.Run(name, func(t *testing.T) {
+			src := sourceArrayScript(tc.source)
+			if src == "" {
+				t.Skipf("no source fixture for scheduler %q", tc.source)
+			}
+
+			// Step 1: parse source
+			origSpec, err := parserReg.Parse(tc.source, strings.NewReader(src))
+			if err != nil {
+				t.Fatalf("parse %s failed: %v", tc.source, err)
+			}
+			origSpec.SourceScheduler = tc.source
+
+			// Step 2: generate target (detailed to capture diagnostics)
+			result, err := genReg.GenerateDetailed(tc.target, origSpec)
+			if err != nil {
+				t.Fatalf("generate %s failed: %v", tc.target, err)
+			}
+
+			// Step 3: parse generated script back
+			rtSpec, err := parserReg.Parse(tc.target, strings.NewReader(result.Script))
+			if err != nil {
+				t.Fatalf("parse generated %s failed: %v\nScript:\n%s", tc.target, err, result.Script)
+			}
+
+			if tc.lossExpected {
+				// Assert expected diagnostic fields are present
+				for _, wantField := range tc.lossFields {
+					if !hasDiagForField(result.Diagnostics, wantField) {
+						t.Errorf("expected diagnostic with Field=%q, got diagnostics: %v",
+							wantField, diagFields(result.Diagnostics))
+					}
+				}
+			} else {
+				// Lossless: assert semantic equivalence
+				if tc.source == "htcondor" {
+					// HTCondor tracks count only; compare Count() not range details
+					wantCount := origSpec.ArraySpec.Count()
+					var gotCount int
+					if rtSpec.ArraySpec != nil {
+						gotCount = rtSpec.ArraySpec.Count()
+					}
+					if wantCount != gotCount {
+						t.Errorf("htcondor array count mismatch: want %d, got %d", wantCount, gotCount)
+					}
+				} else {
+					assertArraySpecEquivalent(t, name, origSpec.ArraySpec, rtSpec.ArraySpec)
+				}
+			}
+		})
+	}
+}
+
+// ---------------------------------------------------------------------------
+// 30-pair round-trip tests for DependencyExpr
+// ---------------------------------------------------------------------------
+
+// depRoundTripPair describes one source→target pair for dependency round-trip testing.
+type depRoundTripPair struct {
+	source       string
+	target       string
+	lossExpected bool
+	lossFields   []string
+}
+
+// allDepPairs enumerates all 30 cross-scheduler pairs for dependency translation.
+// HTCondor-as-source is skipped (HTCondor has no native dependency directive to parse).
+var allDepPairs = func() []depRoundTripPair {
+	pairs := []depRoundTripPair{
+		// Slurm as source (--dependency=afterok:12345)
+		{source: "slurm", target: "slurm", lossExpected: false},
+		{source: "slurm", target: "pbs", lossExpected: false},
+		{source: "slurm", target: "lsf", lossExpected: false},
+		{source: "slurm", target: "gridengine", lossExpected: false},
+		{source: "slurm", target: "htcondor", lossExpected: true, lossFields: []string{"DependencyExpr"}},
+		{source: "slurm", target: "loadleveler", lossExpected: false},
+
+		// PBS as source (-W depend=afterok:12345)
+		{source: "pbs", target: "slurm", lossExpected: false},
+		{source: "pbs", target: "pbs", lossExpected: false},
+		{source: "pbs", target: "lsf", lossExpected: false},
+		{source: "pbs", target: "gridengine", lossExpected: false},
+		{source: "pbs", target: "htcondor", lossExpected: true, lossFields: []string{"DependencyExpr"}},
+		{source: "pbs", target: "loadleveler", lossExpected: false},
+
+		// LSF as source (-w "done(job1)") → DepAfterOK leaf
+		{source: "lsf", target: "slurm", lossExpected: false},
+		{source: "lsf", target: "pbs", lossExpected: false},
+		{source: "lsf", target: "lsf", lossExpected: false},
+		{source: "lsf", target: "gridengine", lossExpected: false},
+		{source: "lsf", target: "htcondor", lossExpected: true, lossFields: []string{"DependencyExpr"}},
+		{source: "lsf", target: "loadleveler", lossExpected: false},
+
+		// SGE as source (#$ -hold_jid job1) → DepAfterOK leaf
+		{source: "gridengine", target: "slurm", lossExpected: false},
+		{source: "gridengine", target: "pbs", lossExpected: false},
+		{source: "gridengine", target: "lsf", lossExpected: false},
+		{source: "gridengine", target: "gridengine", lossExpected: false},
+		{source: "gridengine", target: "htcondor", lossExpected: true, lossFields: []string{"DependencyExpr"}},
+		{source: "gridengine", target: "loadleveler", lossExpected: false},
+
+		// LoadLeveler as source (# @ dependency = job1:0) → DepAfterOK leaf
+		{source: "loadleveler", target: "slurm", lossExpected: false},
+		{source: "loadleveler", target: "pbs", lossExpected: false},
+		{source: "loadleveler", target: "lsf", lossExpected: false},
+		{source: "loadleveler", target: "gridengine", lossExpected: false},
+		{source: "loadleveler", target: "htcondor", lossExpected: true, lossFields: []string{"DependencyExpr"}},
+		{source: "loadleveler", target: "loadleveler", lossExpected: false},
+	}
+	return pairs
+}()
+
+// sourceDepScript returns a minimal job script for the given scheduler
+// containing a simple afterok dependency on "job1" / "12345".
+func sourceDepScript(scheduler string) string {
+	switch scheduler {
+	case "slurm":
+		return "#!/bin/bash\n#SBATCH --job-name=deptest\n#SBATCH --dependency=afterok:12345\necho hello\n"
+	case "pbs":
+		return "#!/bin/bash\n#PBS -N deptest\n#PBS -W depend=afterok:12345\necho hello\n"
+	case "lsf":
+		return "#!/bin/bash\n#BSUB -J deptest\n#BSUB -w \"done(job1)\"\necho hello\n"
+	case "gridengine":
+		return "#!/bin/bash\n#$ -N deptest\n#$ -hold_jid job1\necho hello\n"
+	case "loadleveler":
+		return "#!/bin/bash\n# @ job_name = deptest\n# @ dependency = job1:0\n# @ queue\necho hello\n"
+	default:
+		return ""
+	}
+}
+
+// TestRoundTripDependencyAll30Pairs verifies dependency expression translation
+// across all 30 source→target scheduler pairs (6 sources × 5 targets,
+// HTCondor skipped as source). Lossy pairs assert diagnostic emission; lossless
+// pairs assert semantic equivalence of DependencyExpr fields.
+func TestRoundTripDependencyAll30Pairs(t *testing.T) {
+	parserReg := schedulers.NewDefaultRegistry()
+	genReg := schedulers.NewDefaultGeneratorRegistry()
+
+	for _, tc := range allDepPairs {
+		name := tc.source + "_to_" + tc.target
+		t.Run(name, func(t *testing.T) {
+			src := sourceDepScript(tc.source)
+			if src == "" {
+				t.Skipf("no source fixture for scheduler %q", tc.source)
+			}
+
+			// Step 1: parse source
+			origSpec, err := parserReg.Parse(tc.source, strings.NewReader(src))
+			if err != nil {
+				t.Fatalf("parse %s failed: %v", tc.source, err)
+			}
+			origSpec.SourceScheduler = tc.source
+
+			// Step 2: generate target (detailed to capture diagnostics)
+			result, err := genReg.GenerateDetailed(tc.target, origSpec)
+			if err != nil {
+				t.Fatalf("generate %s failed: %v", tc.target, err)
+			}
+
+			// Step 3: parse generated script back
+			rtSpec, err := parserReg.Parse(tc.target, strings.NewReader(result.Script))
+			if err != nil {
+				t.Fatalf("parse generated %s failed: %v\nScript:\n%s", tc.target, err, result.Script)
+			}
+
+			if tc.lossExpected {
+				// Assert expected diagnostic fields are present (Severity + Field)
+				for _, wantField := range tc.lossFields {
+					if !hasDiagForField(result.Diagnostics, wantField) {
+						t.Errorf("expected diagnostic with Field=%q, got diagnostics: %v",
+							wantField, diagFields(result.Diagnostics))
+					}
+				}
+			} else {
+				// Lossless: assert semantic equivalence of DependencyExpr
+				assertDepExprEquivalent(t, name+".DependencyExpr", origSpec.DependencyExpr, rtSpec.DependencyExpr)
+			}
+		})
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Diagnostic assertion helpers
+// ---------------------------------------------------------------------------
+
+// hasDiagForField reports whether any diagnostic in diags has a Field matching
+// wantField and a non-zero Severity (i.e. Warning or Error).
+func hasDiagForField(diags []ir.ParseDiagnostic, wantField string) bool {
+	for _, d := range diags {
+		if d.Field == wantField && d.Severity <= ir.SeverityWarning {
+			return true
+		}
+	}
+	return false
+}
+
+// diagFields returns the Field strings from all diagnostics for error output.
+func diagFields(diags []ir.ParseDiagnostic) []string {
+	fields := make([]string, 0, len(diags))
+	for _, d := range diags {
+		fields = append(fields, fmt.Sprintf("%s(%s)", d.Field, d.Severity))
+	}
+	return fields
+}
