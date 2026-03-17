@@ -114,6 +114,15 @@ func (g *HTCondorGenerator) Generate(spec *ir.JobSpec, opts ...generator.Generat
 		writeClassAd(&b, "+MaxWallTimeMins", fmt.Sprintf("%d", seconds/60))
 	}
 
+	// Dependency: HTCondor submit files have no native single-job dependency directive.
+	// Emit an informational comment for round-trip awareness.
+	if spec.DependencyExpr != nil {
+		b.WriteString(fmt.Sprintf("# Dependency: %s\n", spec.DependencyExpr.String()))
+		if _, hasDagDeps := spec.Extensions["dagDependencies"]; hasDagDeps {
+			b.WriteString("# (DAG dependencies defined in .dag file)\n")
+		}
+	}
+
 	// Script body as comment block (informational)
 	if spec.ScriptBody != "" {
 		body := spec.ScriptBody

@@ -2,6 +2,7 @@ package htcondor
 
 import (
 	"bufio"
+	"fmt"
 	"io"
 	"strings"
 
@@ -189,6 +190,40 @@ func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
 	spec.Extensions["dagJobs"] = jobs
 	spec.Extensions["dagDependencies"] = dependencies
 	spec.Extensions["dagJobCount"] = len(jobs)
+
+	// Convert DAG edges to DependencyExpr: collect unique parent names as DepAfterOK leaves.
+	// From each child's viewpoint, all parent jobs must complete before it starts.
+	if len(dependencies) > 0 {
+		seen := map[string]bool{}
+		var leaves []*ir.DependencyExpr
+		for _, dep := range dependencies {
+			if len(dep) >= 2 {
+				parent := dep[0]
+				if !seen[parent] {
+					seen[parent] = true
+					leaves = append(leaves, &ir.DependencyExpr{
+						Type:    ir.DepAfterOK,
+						Targets: []string{parent},
+					})
+				}
+			}
+		}
+		switch len(leaves) {
+		case 1:
+			spec.DependencyExpr = leaves[0]
+		default:
+			spec.DependencyExpr = &ir.DependencyExpr{
+				Op:       ir.DependencyAnd,
+				Children: leaves,
+			}
+		}
+		if len(jobs) > 1 {
+			spec.Directives = append(spec.Directives, ir.Directive{
+				Key:   "DependencyExpr",
+				Value: fmt.Sprintf("DAG has %d jobs; DependencyExpr captures parent dependencies as flat AND tree. Full graph in Extensions[\"dagDependencies\"]", len(jobs)),
+			})
+		}
+	}
 
 	// Set job name from DAG structure
 	if len(jobs) > 0 {
