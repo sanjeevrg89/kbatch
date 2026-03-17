@@ -79,7 +79,12 @@ Plans:
   3. Parsing LSF `-w "done(job1) && (exit(job2) || ended(job3))"` produces a nested DependencyExpr tree with correct boolean structure
   4. SGE `-hold_jid`, HTCondor DAGMan PARENT/CHILD edges, and LoadLeveler `#@ dependency` each produce correct DependencyExpr nodes
   5. All 6 generators emit syntactically correct dependency directives from a DependencyExpr
-**Plans**: TBD
+**Plans**: 4 plans
+Plans:
+- [ ] 23-01-PLAN.md -- LSF recursive descent dependency parser (TDD)
+- [ ] 23-02-PLAN.md -- IsValidDependencyType + deptype_map + Slurm/PBS wiring
+- [ ] 23-03-PLAN.md -- SGE + LoadLeveler + HTCondor dependency wiring
+- [ ] 23-04-PLAN.md -- LSF parser wiring + generator serialization
 
 #### Phase 24: Cross-Scheduler Translation & Polish
 **Goal**: Array and dependency fields survive cross-scheduler translation with lossy-translation diagnostics, and the coverage matrix reflects the new directive support
@@ -123,10 +128,10 @@ Plans:
 | 20. Coverage Matrix | v2.0 | 5/5 | Complete | 2026-03-14 |
 | 21. IR Foundation Types | v2.1 | 3/3 | Complete | 2026-03-16 |
 | 22. Array Job Parsing & Generation | v2.1 | 4/4 | Complete | 2026-03-16 |
-| 23. Dependency Parsing & Generation | v2.1 | 0/TBD | Not started | - |
+| 23. Dependency Parsing & Generation | v2.1 | 0/4 | Not started | - |
 | 24. Cross-Scheduler Translation & Polish | v2.1 | 0/TBD | Not started | - |
 | 25. WASM Compilation & Playground | v2.1 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-16 -- Phase 22 complete (4/4 plans), Phase 23 ready to plan.*
+*Last updated: 2026-03-17 -- Phase 23 planned (4 plans in 2 waves), ready for execution.*
