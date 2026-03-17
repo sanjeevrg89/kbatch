@@ -72,10 +72,11 @@ var KnownDirectives = map[string][]string{
 		"-N", "-l", "-q", "-A", "-o", "-e", "-M", "-m", "-W", "-j", "-J", "-S",
 	},
 	"lsf": {
-		"-J", "-n", "-q", "-o", "-e", "-M", "-W", "-R", "-m", "-P", "-G", "-app",
+		"-J", "-n", "-q", "-o", "-e", "-M", "-W", "-R", "-m", "-P", "-G", "-app", "-w",
 	},
 	"gridengine": {
 		"-N", "-l", "-q", "-o", "-e", "-M", "-m", "-pe", "-cwd", "-V", "-S", "-t",
+		"-tc", "-hold_jid", "-hold_jid_ad",
 	},
 	"htcondor": {
 		"executable", "arguments", "universe", "request_cpus", "request_memory",
@@ -84,6 +85,7 @@ var KnownDirectives = map[string][]string{
 	"loadleveler": {
 		"job_name", "job_type", "class", "node", "tasks_per_node",
 		"wall_clock_limit", "output", "error", "queue", "account_no",
+		"dependency",
 	},
 }
 
@@ -165,6 +167,48 @@ var CommonTypos = []TypoPattern{
 		Pattern: `--gres\s+gpu`,
 		Fix:     "--gres=gpu:N",
 		Message: "use = for gres (e.g., --gres=gpu:2)",
+	},
+	// Cross-scheduler array syntax confusion.
+	{
+		Pattern: `#SBATCH\s+.*-J\s+\d`,
+		Fix:     "#SBATCH --array=RANGE",
+		Message: "-J is PBS/LSF array syntax; use --array for Slurm",
+	},
+	{
+		Pattern: `#PBS\s+.*--array`,
+		Fix:     "#PBS -J RANGE",
+		Message: "--array is Slurm syntax; use -J for PBS",
+	},
+	{
+		Pattern: `#SBATCH\s+.*-t\s+\d+-\d+`,
+		Fix:     "#SBATCH --array=START-END",
+		Message: "-t RANGE is SGE array syntax; use --array for Slurm",
+	},
+	// Cross-scheduler dependency syntax confusion.
+	{
+		Pattern: `#SBATCH\s+.*-hold_jid`,
+		Fix:     "#SBATCH --dependency=afterok:JOBID",
+		Message: "-hold_jid is SGE syntax; use --dependency for Slurm",
+	},
+	{
+		Pattern: `#PBS\s+.*--dependency`,
+		Fix:     "#PBS -W depend=afterok:JOBID",
+		Message: "--dependency is Slurm syntax; use -W depend for PBS",
+	},
+	{
+		Pattern: `#SBATCH\s+.*-[Ww]\s+depend`,
+		Fix:     "#SBATCH --dependency=TYPE:JOBID",
+		Message: "-W depend is PBS syntax; use --dependency for Slurm",
+	},
+	{
+		Pattern: `#\$\s+.*--dependency`,
+		Fix:     "#$ -hold_jid JOBID",
+		Message: "--dependency is Slurm syntax; use -hold_jid for SGE",
+	},
+	{
+		Pattern: `#BSUB\s+.*--dependency`,
+		Fix:     `#BSUB -w "done(JOBID)"`,
+		Message: "--dependency is Slurm syntax; use -w for LSF",
 	},
 }
 
