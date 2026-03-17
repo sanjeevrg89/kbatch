@@ -417,8 +417,31 @@ func (p *gridengineParser) applyMappingDetailed(result *ir.ParseResult, mapping 
 		spec.MailType = translateGEMailType(value)
 		result.RecordSuccess("MailType", loc)
 	case "Dependencies":
-		spec.Dependencies = append(spec.Dependencies, strings.Split(value, ",")...)
+		targets := strings.Split(value, ",")
+		for i, t := range targets {
+			targets[i] = strings.TrimSpace(t)
+		}
+		spec.Dependencies = append(spec.Dependencies, targets...)
 		result.RecordSuccess("Dependencies", loc)
+		if depExpr, err := parseSGEDependency(value); err == nil {
+			if spec.DependencyExpr != nil {
+				spec.DependencyExpr = &ir.DependencyExpr{
+					Op:       ir.DependencyAnd,
+					Children: []*ir.DependencyExpr{spec.DependencyExpr, depExpr},
+				}
+			} else {
+				spec.DependencyExpr = depExpr
+			}
+			result.RecordSuccess("DependencyExpr", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "DependencyExpr",
+				RawValue: value,
+				Message:  fmt.Sprintf("dependency expression parse failed: %v", err),
+			})
+		}
 	case "ArrayIndex":
 		spec.ArrayIndex = value
 		result.RecordSuccess("ArrayIndex", loc)
@@ -514,6 +537,32 @@ func (p *gridengineParser) setDefaultsDetailed(result *ir.ParseResult) {
 		spec.Resources.CpuCount = 1
 		result.RecordDefault("Resources.CpuCount")
 	}
+}
+
+// parseSGEDependency parses a Grid Engine -hold_jid value into a DependencyExpr.
+// SGE only has hold_jid which maps to DepAfterOK semantics. Targets are
+// comma-separated job names or IDs; wildcard "*" is a valid literal target.
+func parseSGEDependency(raw string) (*ir.DependencyExpr, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return nil, fmt.Errorf("empty dependency expression")
+	}
+	parts := strings.Split(raw, ",")
+	targets := make([]string, 0, len(parts))
+	for _, p := range parts {
+		t := strings.TrimSpace(p)
+		if t != "" {
+			targets = append(targets, t)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, fmt.Errorf("no valid targets in dependency expression %q", raw)
+	}
+	return &ir.DependencyExpr{
+		Type:    ir.DepAfterOK,
+		Targets: targets,
+		Raw:     raw,
+	}, nil
 }
 
 // setDefaults sets permissive defaults for missing values.

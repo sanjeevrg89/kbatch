@@ -3,6 +3,7 @@ package loadleveler
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
@@ -83,6 +84,11 @@ func (g *LoadLevelerGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gene
 	if spec.MailType != "" {
 		writeDirective(&b, "notification", translateNotification(spec.MailType))
 	}
+	if spec.DependencyExpr != nil {
+		writeDirective(&b, "dependency", serializeLLDep(spec.DependencyExpr))
+	} else if len(spec.Dependencies) > 0 {
+		writeDirective(&b, "dependency", strings.Join(spec.Dependencies, ","))
+	}
 
 	// ArraySpec warning (LoadLeveler does not support array jobs)
 	if spec.ArraySpec != nil {
@@ -151,4 +157,45 @@ func translateNotification(mailType string) string {
 // writeDirective writes a single # @ key = value directive line.
 func writeDirective(b *strings.Builder, key, value string) {
 	b.WriteString(fmt.Sprintf("# @ %s = %s\n", key, value))
+}
+
+// serializeLLDep converts a DependencyExpr to a LoadLeveler dependency string.
+// Leaf: "jobid:0" for DepAfterOK, "jobid:N" for DepAfterFail (N=ExitCode), "jobid" for DepAfterAny.
+// AND nodes: comma-join children.
+// OR/NOT: fall back to Raw field or string representation (LL has no boolean deps).
+func serializeLLDep(expr *ir.DependencyExpr) string {
+	if expr == nil {
+		return ""
+	}
+	if expr.Op == "" {
+		// Leaf node
+		target := ""
+		if len(expr.Targets) > 0 {
+			target = expr.Targets[0]
+		}
+		switch expr.Type {
+		case ir.DepAfterOK:
+			return target + ":0"
+		case ir.DepAfterFail:
+			if expr.ExitCode > 0 {
+				return target + ":" + strconv.Itoa(expr.ExitCode)
+			}
+			return target + ":1"
+		default:
+			// DepAfterAny and others: no exit code suffix
+			return target
+		}
+	}
+	if expr.Op == ir.DependencyAnd {
+		parts := make([]string, 0, len(expr.Children))
+		for _, child := range expr.Children {
+			parts = append(parts, serializeLLDep(child))
+		}
+		return strings.Join(parts, ",")
+	}
+	// OR/NOT: fall back to raw string (LoadLeveler has no boolean deps)
+	if expr.Raw != "" {
+		return expr.Raw
+	}
+	return expr.String()
 }
