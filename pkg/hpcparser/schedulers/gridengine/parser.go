@@ -214,6 +214,15 @@ func (p *gridengineParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption
 
 	spec.ScriptBody = strings.TrimSpace(strings.Join(scriptLines, "\n"))
 
+	// Merge -tc throttle into ArraySpec if both are present.
+	if spec.ArraySpec != nil {
+		if tc, ok := spec.Extensions["array_throttle"]; ok {
+			if tcVal, ok := tc.(int); ok && tcVal > 0 {
+				spec.ArraySpec.Throttle = tcVal
+			}
+		}
+	}
+
 	if !p.strict {
 		p.setDefaultsDetailed(result)
 	}
@@ -413,6 +422,26 @@ func (p *gridengineParser) applyMappingDetailed(result *ir.ParseResult, mapping 
 	case "ArrayIndex":
 		spec.ArrayIndex = value
 		result.RecordSuccess("ArrayIndex", loc)
+		if parsed, err := ir.ParseArraySpec(value); err == nil {
+			spec.ArraySpec = parsed
+			result.RecordSuccess("ArraySpec", loc)
+		} else {
+			result.AddDiagnostic(ir.ParseDiagnostic{
+				Severity: ir.SeverityWarning,
+				Location: loc,
+				Field:    "ArraySpec",
+				RawValue: value,
+				Message:  fmt.Sprintf("could not parse array spec %q: %v", value, err),
+			})
+		}
+	case "Extensions.ArrayThrottle":
+		if v, err := strconv.Atoi(value); err == nil {
+			spec.Extensions["array_throttle"] = v
+			result.RecordSuccess("Extensions.ArrayThrottle", loc)
+		} else {
+			result.RecordError(loc, "Extensions.ArrayThrottle", value,
+				fmt.Sprintf("invalid integer for array throttle: %q", value))
+		}
 	}
 }
 

@@ -3,6 +3,7 @@ package gridengine
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
@@ -93,7 +94,14 @@ func (g *GridEngineGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gener
 	if len(spec.Dependencies) > 0 {
 		writeDirective(&b, "-hold_jid", strings.Join(spec.Dependencies, ","))
 	}
-	if spec.ArrayIndex != "" {
+	if spec.ArraySpec != nil {
+		rangeOnly := *spec.ArraySpec
+		rangeOnly.Throttle = 0
+		writeDirective(&b, "-t", rangeOnly.String())
+		if spec.ArraySpec.Throttle > 0 {
+			writeDirective(&b, "-tc", strconv.Itoa(spec.ArraySpec.Throttle))
+		}
+	} else if spec.ArrayIndex != "" {
 		writeDirective(&b, "-t", spec.ArrayIndex)
 	}
 
