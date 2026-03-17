@@ -84,6 +84,12 @@ func (g *LoadLevelerGenerator) Generate(spec *ir.JobSpec, opts ...generator.Gene
 		writeDirective(&b, "notification", translateNotification(spec.MailType))
 	}
 
+	// ArraySpec warning (LoadLeveler does not support array jobs)
+	if spec.ArraySpec != nil {
+		b.WriteString("# WARNING: LoadLeveler does not support array jobs. Consider using multi-step jobs or job_type = parallel.\n")
+		b.WriteString(fmt.Sprintf("# Original array spec: %s (%d tasks)\n", spec.ArraySpec.String(), spec.ArraySpec.Count()))
+	}
+
 	// Queue MUST be the last directive (terminates the directive block)
 	b.WriteString("# @ queue\n")
 

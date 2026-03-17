@@ -256,6 +256,59 @@ func TestLoadLevelerGenerator_ScriptBody(t *testing.T) {
 	}
 }
 
+func TestLoadLevelerGenerator_ArraySpec_Warning(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "array-job",
+		ArraySpec: &ir.ArraySpec{
+			Ranges: []ir.ArrayRange{{Start: 0, End: 9}},
+		},
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	// Should have warning about no array job support
+	if !strings.Contains(out, "WARNING: LoadLeveler does not support array jobs") {
+		t.Errorf("expected array job warning, got:\n%s", out)
+	}
+	if !strings.Contains(out, "0-9") {
+		t.Errorf("expected original spec '0-9' in warning, got:\n%s", out)
+	}
+	if !strings.Contains(out, "10 tasks") {
+		t.Errorf("expected task count in warning, got:\n%s", out)
+	}
+
+	// Should still have # @ queue
+	if !strings.Contains(out, "# @ queue") {
+		t.Errorf("expected '# @ queue' directive, got:\n%s", out)
+	}
+}
+
+func TestLoadLevelerGenerator_ArraySpec_NoArray(t *testing.T) {
+	g := NewGenerator()
+	spec := &ir.JobSpec{
+		JobName: "single-job",
+	}
+
+	out, err := g.Generate(spec, generator.WithoutProvenance())
+	if err != nil {
+		t.Fatalf("Generate error: %v", err)
+	}
+
+	// No warning when no ArraySpec
+	if strings.Contains(out, "WARNING") {
+		t.Errorf("expected no warning without ArraySpec, got:\n%s", out)
+	}
+
+	// Should still have # @ queue
+	if !strings.Contains(out, "# @ queue") {
+		t.Errorf("expected '# @ queue' directive, got:\n%s", out)
+	}
+}
+
 func TestLoadLevelerGenerator_FullJob(t *testing.T) {
 	g := NewGenerator()
 	spec := &ir.JobSpec{

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -140,6 +141,67 @@ func TestLoadLevelerDirectiveParsing(t *testing.T) {
 			tt.check(t, p)
 		})
 	}
+}
+
+func TestLoadLevelerMultiStepDiagnostic(t *testing.T) {
+	// Multi-step job: two queue directives should produce a diagnostic
+	script := `#!/bin/bash
+# @ job_name = step1
+# @ queue
+# @ job_name = step2
+# @ queue
+
+echo done
+`
+	p := NewParser()
+	result, err := p.ParseDetailed(strings.NewReader(script))
+	require.NoError(t, err)
+
+	// Should have queueDirectiveCount = 2
+	qCount, ok := result.Spec.Extensions["queueDirectiveCount"].(int)
+	require.True(t, ok, "expected queueDirectiveCount in Extensions")
+	assert.Equal(t, 2, qCount)
+
+	// Should have a diagnostic about multi-step
+	foundDiag := false
+	for _, d := range result.Diagnostics {
+		if d.Field == "ArraySpec" && strings.Contains(d.Message, "multi-step") {
+			foundDiag = true
+			assert.Equal(t, ir.SeverityInfo, d.Severity)
+			break
+		}
+	}
+	assert.True(t, foundDiag, "expected ArraySpec multi-step diagnostic, got diagnostics: %+v", result.Diagnostics)
+
+	// ArraySpec should NOT be set
+	assert.Nil(t, result.Spec.ArraySpec)
+}
+
+func TestLoadLevelerSingleQueueNoDiagnostic(t *testing.T) {
+	// Single queue directive should NOT produce an ArraySpec diagnostic
+	script := `#!/bin/bash
+# @ job_name = myjob
+# @ queue
+
+echo hello
+`
+	p := NewParser()
+	result, err := p.ParseDetailed(strings.NewReader(script))
+	require.NoError(t, err)
+
+	// Should have queueDirectiveCount = 1
+	qCount, ok := result.Spec.Extensions["queueDirectiveCount"].(int)
+	require.True(t, ok, "expected queueDirectiveCount in Extensions")
+	assert.Equal(t, 1, qCount)
+
+	// No ArraySpec diagnostic for single queue
+	for _, d := range result.Diagnostics {
+		if d.Field == "ArraySpec" && strings.Contains(d.Message, "multi-step") {
+			t.Errorf("unexpected ArraySpec multi-step diagnostic for single queue job")
+		}
+	}
+
+	assert.Nil(t, result.Spec.ArraySpec)
 }
 
 func TestLoadLevelerCombinedScript(t *testing.T) {
