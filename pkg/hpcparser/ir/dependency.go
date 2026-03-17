@@ -76,6 +76,17 @@ type DependencyExpr struct {
 	Raw string `json:"raw,omitempty" yaml:"raw,omitempty"`
 }
 
+// IsValidDependencyType returns true if t is one of the 9 defined dependency types.
+func IsValidDependencyType(t DependencyType) bool {
+	switch t {
+	case DepAfterOK, DepAfterFail, DepAfterAny, DepAfterStart, DepAfterCorr,
+		DepSingleton, DepBefore, DepBeforeOK, DepBeforeFail:
+		return true
+	default:
+		return false
+	}
+}
+
 // IsLeaf returns true when this node is a leaf (has a dependency type but no
 // boolean operator).
 func (d *DependencyExpr) IsLeaf() bool {
