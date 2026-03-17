@@ -67,6 +67,27 @@ func (r *GeneratorRegistry) Generate(scheduler string, spec *ir.JobSpec, opts ..
 	return g.Generate(spec, opts...)
 }
 
+// GenerateDetailed looks up the generator for the given scheduler name and
+// calls GenerateDetailed if the generator implements DetailedGenerator.
+// If the generator only implements Generator, the result wraps the plain
+// Generate output with an empty Diagnostics slice.
+// Returns a NoGeneratorError if no generator is registered for the scheduler.
+func (r *GeneratorRegistry) GenerateDetailed(scheduler string, spec *ir.JobSpec, opts ...GenerateOption) (*GenerateResult, error) {
+	g, ok := r.Get(scheduler)
+	if !ok {
+		return nil, &NoGeneratorError{Scheduler: scheduler}
+	}
+	if dg, ok := g.(DetailedGenerator); ok {
+		return dg.GenerateDetailed(spec, opts...)
+	}
+	// Fallback: wrap plain Generate result with no diagnostics.
+	script, err := g.Generate(spec, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &GenerateResult{Script: script}, nil
+}
+
 // NoGeneratorError is returned when no generator is registered for a given
 // scheduler name. It contains the scheduler name that was requested so callers
 // can provide helpful error messages.
