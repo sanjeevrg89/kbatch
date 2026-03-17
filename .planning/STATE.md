@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 24 of 25 (Cross-Scheduler Translation & Polish)
-Plan: 01, 02, 03 of TBD (all complete)
-Status: Executing Wave 1
-Last activity: 2026-03-17 — Completed 24-01-PLAN.md (DetailedGenerator interface + all 6 generators wired)
+Plan: 01, 02, 03, 04 of TBD (all complete)
+Status: Executing Wave 2
+Last activity: 2026-03-17 — Completed 24-04-PLAN.md (30-pair ArraySpec and DependencyExpr round-trip tests)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -76,6 +76,10 @@ v2.1-specific constraints:
 - HTCondor DependencyExpr flattens to unique parent names only; full graph in Extensions["dagDependencies"]
 - HTCondor generator emits '# Dependency:' comment not ClassAd key (no native submit-file dep directive)
 - Generate() delegates to GenerateDetailed() as thin wrapper — avoids duplicating generation logic (24-01)
+- assertArraySpecEquivalent excludes Name (LSF-specific) and Raw; normalises Step 0==1 for comparison (24-04)
+- assertDepExprEquivalent excludes Raw; ExitCode only checked when both non-zero (24-04)
+- Lossy translation tests assert diagnostic Field+Severity only — not message text — for maintainability (24-04)
+- HTCondor-as-source array tests use Count() comparison only — queue N → 0-based range with no step semantics (24-04)
 - DetailedGenerator.GenerateDetailed emits SeverityWarning diagnostics; strict mode converts to error at return (24-01)
 - LSF emits zero diagnostics by design — it natively supports AND/OR/NOT boolean dep expressions and all array features (24-01)
 - CommonTypos cross-scheduler patterns anchor on scheduler prefix (#SBATCH, #PBS, etc.) to fire only in wrong-scheduler context
@@ -96,6 +100,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17T16:50:09Z
-Stopped at: Completed 24-01-PLAN.md (DetailedGenerator interface and all 6 generators)
+Last session: 2026-03-17T16:58:17Z
+Stopped at: Completed 24-04-PLAN.md (30-pair ArraySpec and DependencyExpr round-trip tests)
 Resume file: None
