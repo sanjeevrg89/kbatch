@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 23 of 25 (Dependency Graph Parsing & Generation)
-Plan: 01 of 4 (In progress)
+Plan: 02 of 4 (In progress)
 Status: In progress
-Last activity: 2026-03-17 — Completed 23-01-PLAN.md (LSF -w recursive descent parser)
+Last activity: 2026-03-17 — Completed 23-02-PLAN.md (IsValidDependencyType + Slurm/PBS dependency wiring)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -66,6 +66,9 @@ v2.1-specific constraints:
 - LSF same-op flattening: consecutive AND/OR chains collapse to single node with N children
 - LSF hard error on unknown condition names; caller emits SeverityWarning with nil DependencyExpr
 - LSF relational exit specs stored in Raw field; integer exit codes stored in ExitCode field
+- Slurm native "after" token aliases to DepAfterStart via slurmDepTypeAliases map (same in PBS)
+- PBS "beforenotok" aliases to DepBeforeFail; no singleton support in PBS
+- OR/NOT DependencyExpr nodes fall back to Raw string in Slurm/PBS serializers
 
 ### Pending Todos
 
@@ -79,6 +82,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17
-Stopped at: Completed 23-01-PLAN.md (LSF -w recursive descent parser)
+Last session: 2026-03-17T14:15:33Z
+Stopped at: Completed 23-02-PLAN.md (IsValidDependencyType + Slurm/PBS dependency wiring)
 Resume file: None
