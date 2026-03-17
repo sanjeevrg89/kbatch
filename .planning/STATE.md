@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 24 of 25 (Cross-Scheduler Translation & Polish)
-Plan: 03 of TBD (executing)
-Status: In progress
-Last activity: 2026-03-17 — Completed 24-03-PLAN.md (cross-scheduler array/dep typo patterns)
+Plan: 02 + 03 of TBD (both complete)
+Status: Executing Wave 1
+Last activity: 2026-03-17 — Completed 24-02-PLAN.md (coverage tables ArraySpec/DependencyExpr update)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -77,6 +77,9 @@ v2.1-specific constraints:
 - HTCondor generator emits '# Dependency:' comment not ClassAd key (no native submit-file dep directive)
 - CommonTypos cross-scheduler patterns anchor on scheduler prefix (#SBATCH, #PBS, etc.) to fire only in wrong-scheduler context
 - KnownDirectives extended: gridengine -tc/-hold_jid/-hold_jid_ad, lsf -w, loadleveler dependency
+- Coverage MapsTo must use current IR type names (ArraySpec, DependencyExpr) — stale names cause EquivalenceMatrix concept splitting
+- StatusUnsupported features still get a MapsTo entry so they appear as explicit gaps in the EquivalenceMatrix
+- External test package (coverage_test) used for tests that import schedulers to avoid circular import with coverage pkg
 
 ### Pending Todos
 
@@ -90,6 +93,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17T16:46:31Z
-Stopped at: Completed 24-03-PLAN.md
+Last session: 2026-03-17T16:49:17Z
+Stopped at: Completed 24-02-PLAN.md (coverage tables update)
 Resume file: None
