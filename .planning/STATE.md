@@ -71,6 +71,10 @@ v2.1-specific constraints:
 - OR/NOT DependencyExpr nodes fall back to Raw string in Slurm/PBS serializers
 - LSF serializer wraps OR children inside AND in parens to preserve precedence on round-trip
 - LSF exit(job, N) only emitted when ExitCode != 0; bare exit(job) otherwise
+- SGE stores all -hold_jid targets in a single DepAfterOK leaf (not N leaves) matching one-directive semantics
+- LoadLeveler serializeLLDep falls back to expr.Raw for OR/NOT nodes (LL has no boolean dep syntax)
+- HTCondor DependencyExpr flattens to unique parent names only; full graph in Extensions["dagDependencies"]
+- HTCondor generator emits '# Dependency:' comment not ClassAd key (no native submit-file dep directive)
 
 ### Pending Todos
 
