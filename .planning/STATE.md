@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-03-15)
 ## Current Position
 
 Phase: 24 of 25 (Cross-Scheduler Translation & Polish)
-Plan: 00 of TBD (needs planning)
-Status: Ready to plan
-Last activity: 2026-03-17 — Phase 23 complete (4/4 plans, verified 16/16 must-haves)
+Plan: 03 of TBD (executing)
+Status: In progress
+Last activity: 2026-03-17 — Completed 24-03-PLAN.md (cross-scheduler array/dep typo patterns)
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
@@ -75,6 +75,8 @@ v2.1-specific constraints:
 - LoadLeveler serializeLLDep falls back to expr.Raw for OR/NOT nodes (LL has no boolean dep syntax)
 - HTCondor DependencyExpr flattens to unique parent names only; full graph in Extensions["dagDependencies"]
 - HTCondor generator emits '# Dependency:' comment not ClassAd key (no native submit-file dep directive)
+- CommonTypos cross-scheduler patterns anchor on scheduler prefix (#SBATCH, #PBS, etc.) to fire only in wrong-scheduler context
+- KnownDirectives extended: gridengine -tc/-hold_jid/-hold_jid_ad, lsf -w, loadleveler dependency
 
 ### Pending Todos
 
@@ -88,6 +90,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17
-Stopped at: Phase 23 complete, Phase 24 ready to plan
+Last session: 2026-03-17T16:46:31Z
+Stopped at: Completed 24-03-PLAN.md
 Resume file: None
