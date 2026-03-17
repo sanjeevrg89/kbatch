@@ -83,15 +83,17 @@ var gridengineCoverage = []coverage.DirectiveCoverage{
 	// Dependencies
 	{
 		Directive: "-hold_jid",
-		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.Dependencies",
+		Status:    coverage.StatusPartial,
+		MapsTo:    "JobSpec.DependencyExpr",
+		Notes:     "Only afterok supported via -hold_jid; other dep types approximated",
 	},
 
 	// Array jobs
 	{
 		Directive: "-t",
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.ArrayIndex",
+		MapsTo:    "JobSpec.ArraySpec",
+		Notes:     "Supports range and step; throttle via separate -tc directive",
 	},
 
 	// Working directory

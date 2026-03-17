@@ -18,11 +18,17 @@ func NewCoverageReporter() coverage.CoverageReporter {
 }
 
 var lsfCoverage = []coverage.DirectiveCoverage{
-	// Job identification
+	// Job identification and array jobs
 	{
 		Directive: "-J",
 		Status:    coverage.StatusSupported,
 		MapsTo:    "JobSpec.JobName",
+	},
+	{
+		Directive: "-J",
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.ArraySpec",
+		Notes:     "Supports range via bracket notation name[start-end]%throttle",
 	},
 
 	// Queue and account
@@ -94,7 +100,8 @@ var lsfCoverage = []coverage.DirectiveCoverage{
 	{
 		Directive: "-w",
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.Dependencies",
+		MapsTo:    "JobSpec.DependencyExpr",
+		Notes:     "Full boolean expressions with AND/OR/NOT, all condition types",
 	},
 
 	// GPU

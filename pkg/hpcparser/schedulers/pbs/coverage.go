@@ -92,14 +92,16 @@ var pbsCoverage = []coverage.DirectiveCoverage{
 	{
 		Directive: "-W depend=",
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.Dependencies",
+		MapsTo:    "JobSpec.DependencyExpr",
+		Notes:     "Supports afterok, afternotok, afterany; no singleton, no OR/NOT",
 	},
 
 	// Array jobs
 	{
 		Directive: "-J",
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.ArrayIndex",
+		MapsTo:    "JobSpec.ArraySpec",
+		Notes:     "Supports range and step; throttle not supported (dropped with warning)",
 	},
 
 	// Priority

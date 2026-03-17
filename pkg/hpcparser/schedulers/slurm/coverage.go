@@ -114,7 +114,8 @@ var slurmCoverage = []coverage.DirectiveCoverage{
 		Directive: "--dependency",
 		Aliases:   []string{"-d"},
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.Dependencies",
+		MapsTo:    "JobSpec.DependencyExpr",
+		Notes:     "Supports afterok, afternotok, afterany, aftercorr, singleton; no OR/NOT",
 	},
 
 	// Constraints
@@ -146,7 +147,8 @@ var slurmCoverage = []coverage.DirectiveCoverage{
 	{
 		Directive: "--array",
 		Status:    coverage.StatusSupported,
-		MapsTo:    "JobSpec.ArrayIndex",
+		MapsTo:    "JobSpec.ArraySpec",
+		Notes:     "Supports range, step, throttle (%N), and comma-separated indices",
 	},
 
 	// Unsupported directives
