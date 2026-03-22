@@ -57,7 +57,7 @@ type DAGJob struct {
 // The DAG structure is stored in Extensions for downstream processing.
 func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
 	spec := &ir.JobSpec{
-		SourceScheduler: "htcondor",
+		SourceScheduler: "htcondor-dagman",
 		Environment:     make(map[string]string),
 		Extensions:      make(map[string]interface{}),
 		Directives:      []ir.Directive{},
@@ -66,7 +66,11 @@ func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
 	spec.Extensions["dagman"] = true
 
 	jobs := make(map[string]*DAGJob)
-	var dependencies [][]string // each is [parent, child]
+	// dependencies stores one entry per PARENT/CHILD line, each mapping
+	// "parents" → []string and "children" → []string.
+	var dependencies []map[string][]string
+	// rawEdges stores individual [parent, child] pairs for DependencyExpr construction.
+	var rawEdges [][]string
 
 	scanner := bufio.NewScanner(r)
 	lineNum := 0
@@ -124,9 +128,17 @@ func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
 				parents := strings.Fields(parentPart)
 				children := strings.Fields(childPart)
 
+				// One structured entry per PARENT/CHILD line.
+				entry := map[string][]string{
+					"parents":  parents,
+					"children": children,
+				}
+				dependencies = append(dependencies, entry)
+
+				// Also track individual edges for DependencyExpr.
 				for _, p := range parents {
 					for _, c := range children {
-						dependencies = append(dependencies, []string{p, c})
+						rawEdges = append(rawEdges, []string{p, c})
 					}
 				}
 
@@ -186,17 +198,27 @@ func ParseDAG(r io.Reader) (*ir.JobSpec, error) {
 		}
 	}
 
-	// Store DAG structure in Extensions
+	// Build a simplified jobs map (jobName → submitFile) for consumers.
+	jobsSimple := make(map[string]string, len(jobs))
+	for name, job := range jobs {
+		jobsSimple[name] = job.SubmitFile
+	}
+
+	// Store DAG structure in Extensions.
+	// "jobs" is the simplified name→submitFile map expected by callers.
+	// "dagJobs" retains the full DAGJob detail.
+	spec.Extensions["jobs"] = jobsSimple
 	spec.Extensions["dagJobs"] = jobs
+	spec.Extensions["dependencies"] = dependencies
 	spec.Extensions["dagDependencies"] = dependencies
 	spec.Extensions["dagJobCount"] = len(jobs)
 
 	// Convert DAG edges to DependencyExpr: collect unique parent names as DepAfterOK leaves.
 	// From each child's viewpoint, all parent jobs must complete before it starts.
-	if len(dependencies) > 0 {
+	if len(rawEdges) > 0 {
 		seen := map[string]bool{}
 		var leaves []*ir.DependencyExpr
-		for _, dep := range dependencies {
+		for _, dep := range rawEdges {
 			if len(dep) >= 2 {
 				parent := dep[0]
 				if !seen[parent] {
