@@ -230,6 +230,10 @@ func (p *slurmParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*i
 		p.setDefaultsDetailed(result)
 	}
 
+	// Detect workload type from script body and store in extensions.
+	workload := DetectWorkloadType(spec.ScriptBody)
+	spec.Extensions["workloadType"] = workload.String()
+
 	// Detect scheduler-specific environment variables in the full script content.
 	spec.DetectedVars = envvar.Detect(content, envvar.Slurm)
 
