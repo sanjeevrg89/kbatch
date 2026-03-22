@@ -5,7 +5,7 @@
 - v1.0 MVP - Phases 1-9 (shipped 2026-03-07)
 - v1.1 Open Source Polish - Phases 10-15 (shipped 2026-03-09)
 - v2.0 Parsing Intelligence & Production Readiness - Phases 16-20 (shipped 2026-03-14)
-- v2.1 Advanced Parsing & WebAssembly - Phases 21-25 (in progress)
+- v2.1 Advanced Parsing & Cross-Scheduler Translation - Phases 21-24 (shipped 2026-03-17)
 
 ## Phases
 
@@ -36,9 +36,9 @@ See `.planning/milestones/v2.0-ROADMAP.md` for full details.
 
 </details>
 
-### v2.1 Advanced Parsing & WebAssembly (In Progress)
+### v2.1 Advanced Parsing & Cross-Scheduler Translation (SHIPPED 2026-03-17)
 
-**Milestone Goal:** Complete parsing coverage with array jobs and dependency graphs across all 6 schedulers, then compile the parser to WebAssembly for browser playground and edge runtime deployment.
+**Milestone Goal:** Complete parsing coverage with array jobs and dependency graphs across all 6 schedulers, with cross-scheduler translation and lossy-translation diagnostics.
 
 #### Phase 21: IR Foundation Types
 **Goal**: ArraySpec and DependencyExpr IR types exist with helper methods, Python SDK models, and DAG utilities -- ready for all 6 scheduler parsers to populate
@@ -104,18 +104,6 @@ Plans:
 - [x] 24-04-PLAN.md -- 30-pair round-trip tests (array + dependency)
 - [x] 24-05-PLAN.md -- Translate() convenience function + integration tests
 
-#### Phase 25: WASM Compilation & Browser Playground
-**Goal**: The parser runs in the browser and edge runtimes via WebAssembly, with a working playground for interactive script translation
-**Depends on**: Phase 24 (full parsing capability available for WASM)
-**Requirements**: WASM-01, WASM-02, WASM-03, WASM-04, WASM-05, WASM-06, WASM-07
-**Success Criteria** (what must be TRUE):
-  1. Running `GOOS=js GOARCH=wasm go build ./cmd/hpcparser-wasm/` produces a working WASM binary under 8MB uncompressed
-  2. JavaScript code can call Parse(), Generate(), and Detect() on the WASM module and receive correct JSON results
-  3. A WASI build (`GOOS=wasip1 GOARCH=wasm`) runs successfully in wasmtime or a Deno/Cloudflare Workers environment
-  4. Opening the browser playground HTML file allows pasting an HPC script, auto-detecting the scheduler, selecting a target scheduler, and viewing the translated output
-  5. The WASM binary excludes CLI, cloud, and k8s packages (verified by build tags keeping binary size minimal)
-**Plans**: TBD
-
 ## Progress
 
 | Phase | Milestone | Plans Complete | Status | Completed |
@@ -136,8 +124,7 @@ Plans:
 | 22. Array Job Parsing & Generation | v2.1 | 4/4 | Complete | 2026-03-16 |
 | 23. Dependency Parsing & Generation | v2.1 | 4/4 | Complete | 2026-03-17 |
 | 24. Cross-Scheduler Translation & Polish | v2.1 | 5/5 | Complete | 2026-03-17 |
-| 25. WASM Compilation & Playground | v2.1 | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-03-08*
-*Last updated: 2026-03-17 -- Phase 24 complete (5/5 plans, verified). Phase 25 ready to plan.*
+*Last updated: 2026-03-19 -- v2.1 shipped. Phase 25 (WASM) dropped.*

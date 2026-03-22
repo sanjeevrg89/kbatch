@@ -5,19 +5,17 @@
 See: .planning/PROJECT.md (updated 2026-03-15)
 
 **Core value:** Parse any HPC job script, deploy anywhere on any cloud, with zero friction.
-**Current focus:** v2.1 Phase 25 — WASM Compilation & Browser Playground
+**Current focus:** v2.1 shipped. Ready for next milestone.
 
 ## Current Position
 
-Phase: 25 of 25 (WASM Compilation & Browser Playground)
-Plan: 00 of TBD (needs planning)
-Status: Ready to plan
-Last activity: 2026-03-17 — Phase 24 complete (5/5 plans, verified 5/5 must-haves)
+Milestone: v2.1 Advanced Parsing & Cross-Scheduler Translation — SHIPPED
+Last activity: 2026-03-19 — Phase 25 (WASM) dropped, v2.1 shipped with Phases 21-24
 
 Progress: v1.0 [########################################] 100% (shipped)
 Progress: v1.1 [########################################] 100% (shipped)
 Progress: v2.0 [########################################] 100% (shipped)
-Progress: v2.1 [####################################    ] 90%
+Progress: v2.1 [########################################] 100% (shipped)
 
 ## Performance Metrics
 
@@ -48,10 +46,7 @@ See PROJECT.md Key Decisions table for full list.
 
 v2.1-specific constraints:
 - All new IR types must use `omitempty` JSON tags (semver / SDK compat)
-- WASM build must not break existing Go build or Python SDK
 - Array/dependency types follow same pattern as ConstraintExpr (pointer fields, nil = absent)
-- Standard Go WASM (not TinyGo) — participle/v2 requires full reflect
-- Two WASM targets: GOOS=js for browser, GOOS=wasip1 for edge
 - LSF -w boolean expression parser COMPLETE (recursive descent, fec33cc)
 - DAG[T comparable] uses Kahn's algorithm for topological sort (deterministic, iterative)
 - Generic graph types pattern: DAG[T comparable] for type-safe graph operations
@@ -100,6 +95,6 @@ None.
 
 ## Session Continuity
 
-Last session: 2026-03-17
-Stopped at: Phase 24 complete, Phase 25 ready to plan
+Last session: 2026-03-19
+Stopped at: v2.1 shipped (Phase 25 WASM dropped)
 Resume file: None

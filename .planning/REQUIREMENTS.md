@@ -42,15 +42,9 @@
 - [ ] **GEN-03**: Round-trip tests extended for array and dependency fields
 - [ ] **GEN-04**: Diagnostic suggestions for lossy translations (PBS no throttle, Slurm no OR-deps, singleton no equivalent)
 
-### WASM Compilation
+### ~~WASM Compilation~~ (Deferred to v2.2+)
 
-- [ ] **WASM-01**: Parser compiles to WASM via `GOOS=js GOARCH=wasm` with syscall/js bindings
-- [ ] **WASM-02**: WASM entry point (`cmd/hpcparser-wasm/`) isolated from CLI/cloud/k8s packages for minimal binary size
-- [ ] **WASM-03**: JS API exposes Parse(), Generate(), Detect() functions callable from browser JavaScript
-- [ ] **WASM-04**: WASI build (`GOOS=wasip1 GOARCH=wasm`) for edge runtimes (Cloudflare Workers, Deno Deploy)
-- [ ] **WASM-05**: Browser playground: minimal HTML/JS/CSS page with paste-parse-translate workflow
-- [ ] **WASM-06**: Playground supports scheduler auto-detection and target scheduler selection
-- [ ] **WASM-07**: WASM binary size optimized (wasm-opt, build tags to exclude unused packages)
+WASM-01 through WASM-07 moved to Future Requirements.
 
 ### Coverage & Diagnostics Updates
 
@@ -60,6 +54,16 @@
 ## Future Requirements
 
 Deferred to v2.2+:
+
+### WASM Compilation
+
+- **WASM-01**: Parser compiles to WASM via `GOOS=js GOARCH=wasm` with syscall/js bindings
+- **WASM-02**: WASM entry point isolated from CLI/cloud/k8s packages for minimal binary size
+- **WASM-03**: JS API exposes Parse(), Generate(), Detect() functions callable from browser JavaScript
+- **WASM-04**: WASI build (`GOOS=wasip1 GOARCH=wasm`) for edge runtimes
+- **WASM-05**: Browser playground: minimal HTML/JS/CSS page with paste-parse-translate workflow
+- **WASM-06**: Playground supports scheduler auto-detection and target scheduler selection
+- **WASM-07**: WASM binary size optimized
 
 ### Advanced Features
 
@@ -112,21 +116,21 @@ Deferred to v2.2+:
 | GEN-02 | Phase 23 | Pending |
 | GEN-03 | Phase 24 | Complete |
 | GEN-04 | Phase 24 | Complete |
-| WASM-01 | Phase 25 | Pending |
-| WASM-02 | Phase 25 | Pending |
-| WASM-03 | Phase 25 | Pending |
-| WASM-04 | Phase 25 | Pending |
-| WASM-05 | Phase 25 | Pending |
-| WASM-06 | Phase 25 | Pending |
-| WASM-07 | Phase 25 | Pending |
+| WASM-01 | Deferred | Deferred to v2.2+ |
+| WASM-02 | Deferred | Deferred to v2.2+ |
+| WASM-03 | Deferred | Deferred to v2.2+ |
+| WASM-04 | Deferred | Deferred to v2.2+ |
+| WASM-05 | Deferred | Deferred to v2.2+ |
+| WASM-06 | Deferred | Deferred to v2.2+ |
+| WASM-07 | Deferred | Deferred to v2.2+ |
 | COV-01 | Phase 24 | Complete |
 | COV-02 | Phase 24 | Complete |
 
 **Coverage:**
-- v2.1 requirements: 36 total
-- Mapped to phases: 36
+- v2.1 requirements: 29 (excluding 7 WASM deferred)
+- Mapped to phases: 29
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-03-15*
-*Last updated: 2026-03-17 -- Phase 24 complete (6 requirements satisfied: ARR-10, DEP-09, GEN-03, GEN-04, COV-01, COV-02)*
+*Last updated: 2026-03-19 -- v2.1 shipped. WASM-01 through WASM-07 deferred to v2.2+.*
