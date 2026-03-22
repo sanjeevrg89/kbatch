@@ -1,11 +1,8 @@
 package skypilot
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
-
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 )
 
 // SkyResources represents the resources section of a SkyPilot task YAML.
@@ -24,7 +21,7 @@ type SkyResources struct {
 	// Cpus specifies the minimum vCPU count (e.g., "4+").
 	Cpus string `yaml:"cpus,omitempty"`
 
-	// Memory specifies the minimum memory (e.g., "16+").
+	// Memory specifies the minimum memory in GB (e.g., "16GB").
 	Memory string `yaml:"memory,omitempty"`
 
 	// DiskSize specifies the disk size in GB.
@@ -33,52 +30,26 @@ type SkyResources struct {
 	// UseSpot enables spot/preemptible instances for cost savings.
 	UseSpot bool `yaml:"use_spot,omitempty"`
 
+	// JobRecovery specifies the recovery strategy for spot instances
+	// (e.g., "FAILOVER").
+	JobRecovery string `yaml:"job_recovery,omitempty"`
+
 	// InstanceType specifies an exact instance type (overrides cpus/memory).
 	InstanceType string `yaml:"instance_type,omitempty"`
 }
 
-// MapResources converts an ir.Resources to SkyPilot resource specifications.
-// It translates CPU count, memory, GPU requirements, and other compute
-// resources to the format expected by SkyPilot YAML.
-func MapResources(res ir.Resources) SkyResources {
-	sky := SkyResources{}
-
-	// Map CPUs
-	if res.CpuCount > 0 {
-		sky.Cpus = fmt.Sprintf("%d+", res.CpuCount)
-	}
-
-	// Map memory
-	if res.Memory != "" {
-		sky.Memory = normalizeMemory(res.Memory)
-	}
-
-	// Map GPUs
-	if res.GpuCount > 0 {
-		if res.GpuType != "" {
-			sky.Accelerators = fmt.Sprintf("%s:%d", res.GpuType, res.GpuCount)
-		} else {
-			sky.Accelerators = fmt.Sprintf("GPU:%d", res.GpuCount)
-		}
-	}
-
-	return sky
-}
-
-// normalizeMemory converts HPC memory strings to SkyPilot format.
-// HPC uses formats like "4G", "4096M", "4096MB" while SkyPilot uses "4+".
+// normalizeMemory converts HPC memory strings to SkyPilot GB format (e.g., "16GB").
 func normalizeMemory(mem string) string {
 	mem = strings.TrimSpace(mem)
-	mem = strings.ToUpper(mem)
+	upper := strings.ToUpper(mem)
 
-	// Extract numeric value
 	var numStr string
 	var unit string
-	for i, c := range mem {
+	for i, c := range upper {
 		if c >= '0' && c <= '9' || c == '.' {
-			numStr = mem[:i+1]
+			numStr = upper[:i+1]
 		} else {
-			unit = mem[i:]
+			unit = upper[i:]
 			break
 		}
 	}
@@ -103,5 +74,9 @@ func normalizeMemory(mem string) string {
 		val /= (1024 * 1024)
 	}
 
-	return fmt.Sprintf("%.0f+", val)
+	// Format as integer GB when possible, otherwise one decimal place
+	if val == float64(int(val)) {
+		return strconv.Itoa(int(val)) + "GB"
+	}
+	return strconv.FormatFloat(val, 'f', 1, 64) + "GB"
 }
