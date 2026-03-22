@@ -85,6 +85,7 @@ const (
 	UniverseLocal
 	UniverseGrid
 	UniverseParallel
+	UniverseMPI
 	UniverseVM
 	UniverseDocker
 	UniverseContainer
@@ -107,6 +108,8 @@ func ParseUniverse(s string) Universe {
 		return UniverseGrid
 	case "parallel":
 		return UniverseParallel
+	case "mpi":
+		return UniverseMPI
 	case "vm":
 		return UniverseVM
 	case "docker":
@@ -124,6 +127,7 @@ type WorkloadType int
 const (
 	WorkloadTypeGeneric WorkloadType = iota
 	WorkloadTypeJava
+	WorkloadTypeMPI
 	WorkloadTypeParallel
 	WorkloadTypeVM
 	WorkloadTypeContainer
@@ -136,6 +140,8 @@ func (w WorkloadType) String() string {
 	switch w {
 	case WorkloadTypeJava:
 		return "Java"
+	case WorkloadTypeMPI:
+		return "MPI"
 	case WorkloadTypeParallel:
 		return "Parallel"
 	case WorkloadTypeVM:
@@ -152,12 +158,13 @@ func (w WorkloadType) String() string {
 }
 
 // mapUniverseToWorkload maps HTCondor universe to a workload type.
+// Both "mpi" and "parallel" universes represent MPI-style distributed workloads.
 func mapUniverseToWorkload(u Universe) WorkloadType {
 	switch u {
 	case UniverseJava:
 		return WorkloadTypeJava
-	case UniverseParallel:
-		return WorkloadTypeParallel
+	case UniverseMPI, UniverseParallel:
+		return WorkloadTypeMPI
 	case UniverseVM:
 		return WorkloadTypeVM
 	case UniverseDocker:
