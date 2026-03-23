@@ -1,6 +1,18 @@
 package ir
 
-import "time"
+import (
+	"fmt"
+	"time"
+)
+
+// MaxScriptSize is the maximum allowed input size for any scheduler parser.
+// Inputs exceeding this limit are rejected to prevent denial-of-service via
+// memory exhaustion. The value is 10 MB, which is generous for any realistic
+// HPC job script.
+const MaxScriptSize = 10 * 1024 * 1024 // 10 MB
+
+// ErrScriptTooLarge is returned when the input exceeds MaxScriptSize.
+var ErrScriptTooLarge = fmt.Errorf("script exceeds maximum size of %dMB", MaxScriptSize/(1024*1024))
 
 // JobSpec is the scheduler-agnostic intermediate representation of an HPC job.
 // All parsers produce a JobSpec, and all converters consume one, making it the

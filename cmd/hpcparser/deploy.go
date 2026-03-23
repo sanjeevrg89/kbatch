@@ -57,10 +57,15 @@ func init() {
 	deployCmd.Flags().Float64Var(&deployMaxCost, "max-cost", 0, "Maximum hourly cost in USD (0 = no limit)")
 }
 
-// requireSky creates a new skypilot.Runner, returning a user-friendly error
-// with install instructions if the sky CLI is not found.
+// requireSky creates a new skypilot.Runner, exiting with a user-friendly error
+// and install instructions if the sky CLI is not found.
 func requireSky() *skypilot.Runner {
-	return skypilot.NewRunner()
+	r, err := skypilot.NewRunner()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	return r
 }
 
 // sanitizeClusterName converts a job name to a valid SkyPilot cluster name.
@@ -118,7 +123,16 @@ func captureDryrunCostReasoning(yamlPath string) string {
 }
 
 func deployRun(cmd *cobra.Command, args []string) error {
+	ctx := cmd.Context()
+
 	scriptPath := args[0]
+
+	// Check for early cancellation before doing any work
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
 
 	// Parse the HPC script using shared parseJobScript (skyconfig.go)
 	content, err := os.ReadFile(scriptPath)
@@ -129,23 +143,12 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	jobspec := parseJobScript(content, "")
 
 	// Convert to SkyTask
-	task, warnings, err := skypilot.ConvertJobSpec(jobspec)
-	if err != nil {
-		return fmt.Errorf("conversion error: %w", err)
+	opts := skypilot.ConvertOptions{
+		Infra:   deployInfra,
+		Spot:    deploySpot,
+		MaxCost: deployMaxCost,
 	}
-
-	// Apply deploy-specific options to the task
-	if deploySpot {
-		task.Resources.UseSpot = true
-	}
-	if deployInfra != "" {
-		// Parse infra as cloud/region
-		parts := strings.SplitN(deployInfra, "/", 2)
-		task.Resources.Cloud = parts[0]
-		if len(parts) > 1 {
-			task.Resources.Region = parts[1]
-		}
-	}
+	task, warnings := skypilot.Convert(jobspec, scriptPath, opts)
 
 	// Determine cluster name
 	clusterName := deployCluster
@@ -204,11 +207,15 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	// Dry run: show YAML and exit
 	if deployDryRun {
 		fmt.Fprintln(os.Stderr, "--- Dry run: YAML that would be launched ---")
-		doc, err := skypilot.BuildYAMLDocument(task, warnings)
+		doc, err := skypilot.BuildYAMLDocument(task, scriptPath)
 		if err != nil {
 			return fmt.Errorf("YAML generation error: %w", err)
 		}
-		fmt.Fprintln(os.Stdout, doc)
+		out, merr := yaml.Marshal(doc)
+		if merr != nil {
+			return fmt.Errorf("YAML marshal error: %w", merr)
+		}
+		fmt.Fprint(os.Stdout, string(out))
 		return nil
 	}
 
@@ -226,9 +233,15 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	}
 
 	// Generate YAML document
-	doc, err := skypilot.BuildYAMLDocument(task, warnings)
+	doc, err := skypilot.BuildYAMLDocument(task, scriptPath)
 	if err != nil {
 		return fmt.Errorf("YAML generation error: %w", err)
+	}
+
+	// Marshal yaml.Node to bytes
+	yamlBytes, merr := yaml.Marshal(doc)
+	if merr != nil {
+		return fmt.Errorf("YAML marshal error: %w", merr)
 	}
 
 	// Write to temp file
@@ -238,7 +251,7 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	}
 	defer os.Remove(tmpFile.Name())
 
-	if _, err := tmpFile.WriteString(doc); err != nil {
+	if _, err := tmpFile.Write(yamlBytes); err != nil {
 		tmpFile.Close()
 		return fmt.Errorf("write error: %w", err)
 	}
@@ -257,10 +270,13 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	if deploySpot {
 		launchCmd = "sky jobs launch"
 	}
-	fmt.Fprintf(os.Stderr, "Launching via %s %s ...\n\n", launchCmd, tmpFile.Name())
-	_, err = runner.Launch(tmpFile.Name(), clusterName)
-	return err
-}
+	// Check for cancellation before launching
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	default:
+	}
 
-// Ensure yaml import is used (for future YAML encoding if needed).
-var _ = yaml.Encoder{}
+	fmt.Fprintf(os.Stderr, "Launching via %s %s ...\n\n", launchCmd, tmpFile.Name())
+	return runner.LaunchContext(ctx, tmpFile.Name(), clusterName, deployDryRun, deployInfra, deploySpot)
+}

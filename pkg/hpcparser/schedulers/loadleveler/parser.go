@@ -138,13 +138,17 @@ func (p *loadlevelerParser) ParseDetailed(r io.Reader, opts ...parser.ParseOptio
 	p.logger.Debug("starting parse detailed", "scheduler", "loadleveler", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	// Read all content upfront so we can pass it to envvar.Detect later.
-	contentBytes, err := io.ReadAll(r)
+	// Use LimitReader to prevent denial-of-service via memory exhaustion.
+	contentBytes, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input",
 			Err:     err,
 		}
+	}
+	if len(contentBytes) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 	content := string(contentBytes)
 
@@ -577,13 +581,16 @@ func (p *loadlevelerParser) setDefaults(spec *ir.JobSpec) {
 func (p *loadlevelerParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 	var validationErrors []hpcerrors.ValidationError
 
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for validation",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")

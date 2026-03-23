@@ -1,9 +1,11 @@
 package slurm
 
 import (
+	"log/slog"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -405,6 +407,226 @@ echo hello
 		assert.Equal(t, "gpu", expr.Feature)
 		assert.Empty(t, string(expr.Op))
 	})
+}
+
+// ---------------------------------------------------------------------------
+// Detect tests
+// ---------------------------------------------------------------------------
+
+func TestSlurmDetect(t *testing.T) {
+	t.Run("correct scheduler returns high confidence", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=detect-test
+#SBATCH --nodes=2
+#SBATCH --partition=gpu
+
+echo hello
+`
+		p := NewParser()
+		name, confidence, reasons, err := p.Detect(strings.NewReader(script))
+		require.NoError(t, err)
+		assert.Equal(t, "slurm", name)
+		assert.GreaterOrEqual(t, confidence, 0.5)
+		assert.NotEmpty(t, reasons)
+	})
+
+	t.Run("wrong scheduler returns zero confidence", func(t *testing.T) {
+		script := `#!/bin/bash
+#PBS -N pbs-job
+#PBS -q batch
+#PBS -l walltime=1:00:00
+
+echo hello
+`
+		p := NewParser()
+		name, confidence, reasons, err := p.Detect(strings.NewReader(script))
+		require.NoError(t, err)
+		assert.Equal(t, "slurm", name)
+		assert.Equal(t, 0.0, confidence)
+		assert.Contains(t, reasons[0], "no #SBATCH directives found")
+	})
+
+	t.Run("empty input returns zero confidence", func(t *testing.T) {
+		p := NewParser()
+		name, confidence, reasons, err := p.Detect(strings.NewReader(""))
+		require.NoError(t, err)
+		assert.Equal(t, "slurm", name)
+		assert.Equal(t, 0.0, confidence)
+		assert.NotEmpty(t, reasons)
+	})
+}
+
+// ---------------------------------------------------------------------------
+// Validate tests
+// ---------------------------------------------------------------------------
+
+func TestSlurmValidate(t *testing.T) {
+	t.Run("valid script has no validation errors", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=valid-test
+#SBATCH --nodes=2
+#SBATCH --time=1:00:00
+
+echo hello
+`
+		p := NewParser()
+		errs, err := p.Validate(strings.NewReader(script))
+		require.NoError(t, err)
+		assert.Empty(t, errs)
+	})
+
+	t.Run("missing all directives reports error", func(t *testing.T) {
+		script := `#!/bin/bash
+
+echo hello
+`
+		p := NewParser()
+		errs, err := p.Validate(strings.NewReader(script))
+		require.NoError(t, err)
+		require.NotEmpty(t, errs)
+		assert.Contains(t, errs[0].Message, "no #SBATCH directives found")
+	})
+
+	t.Run("strict mode flags unknown directive", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=strict-test
+#SBATCH --bogus-flag=xyz
+
+echo hello
+`
+		p := NewParser(WithStrict())
+		errs, err := p.Validate(strings.NewReader(script))
+		require.NoError(t, err)
+		found := false
+		for _, ve := range errs {
+			if strings.Contains(ve.Message, "unknown SBATCH directive") {
+				found = true
+			}
+		}
+		assert.True(t, found, "strict mode should flag unknown directives")
+	})
+}
+
+// ---------------------------------------------------------------------------
+// Option constructor tests
+// ---------------------------------------------------------------------------
+
+func TestSlurmOptions(t *testing.T) {
+	t.Run("WithStrict enables strict mode", func(t *testing.T) {
+		p := NewParser(WithStrict())
+		assert.True(t, p.strict)
+	})
+
+	t.Run("WithLogger sets logger", func(t *testing.T) {
+		l := slog.Default()
+		p := NewParser(WithLogger(l))
+		assert.Equal(t, l, p.logger)
+	})
+
+	t.Run("default parser is not strict", func(t *testing.T) {
+		p := NewParser()
+		assert.False(t, p.strict)
+	})
+}
+
+// ---------------------------------------------------------------------------
+// Name test
+// ---------------------------------------------------------------------------
+
+func TestSlurmName(t *testing.T) {
+	p := NewParser()
+	assert.Equal(t, "slurm", p.Name())
+}
+
+// ---------------------------------------------------------------------------
+// Error path tests
+// ---------------------------------------------------------------------------
+
+func TestSlurmErrorPaths(t *testing.T) {
+	t.Run("malformed time value produces error diagnostic", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=bad-time
+#SBATCH --time=not-a-time
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		assert.True(t, result.HasErrors(), "should have error for invalid time")
+		found := false
+		for _, e := range result.Errors() {
+			if e.Field == "Resources.Walltime" {
+				found = true
+				assert.Contains(t, e.Message, "invalid time format")
+			}
+		}
+		assert.True(t, found, "should have Walltime error diagnostic")
+	})
+
+	t.Run("invalid node count produces error diagnostic", func(t *testing.T) {
+		script := `#!/bin/bash
+#SBATCH --job-name=bad-nodes
+#SBATCH --nodes=three
+
+echo hello
+`
+		p := NewParser()
+		result, err := p.ParseDetailed(strings.NewReader(script))
+		require.NoError(t, err)
+		assert.True(t, result.HasErrors())
+		found := false
+		for _, e := range result.Errors() {
+			if e.Field == "Resources.NodeCount" {
+				found = true
+				assert.Contains(t, e.Message, "invalid integer")
+			}
+		}
+		assert.True(t, found, "should have NodeCount error diagnostic")
+	})
+}
+
+// ---------------------------------------------------------------------------
+// setDefaults (legacy compat) test
+// ---------------------------------------------------------------------------
+
+func TestSlurmSetDefaultsLegacy(t *testing.T) {
+	p := NewParser()
+	spec := &ir.JobSpec{
+		Directives: []ir.Directive{},
+	}
+	p.setDefaults(spec)
+	assert.Equal(t, 1, spec.Resources.NodeCount, "NodeCount should default to 1")
+	assert.Equal(t, 1, spec.Resources.CpuCount, "CpuCount should default to 1")
+}
+
+// ---------------------------------------------------------------------------
+// parseTimeLimit edge cases
+// ---------------------------------------------------------------------------
+
+func TestSlurmParseTimeLimitFormats(t *testing.T) {
+	tests := []struct {
+		input string
+		want  time.Duration
+		ok    bool
+	}{
+		{"", 0, false},
+		{"30", 30 * time.Minute, true},
+		{"10:30", 10*time.Minute + 30*time.Second, true},
+		{"2:30:00", 2*time.Hour + 30*time.Minute, true},
+		{"1-12:00:00", 36 * time.Hour, true},
+		{"abc", 0, false},
+		{"1:2:3:4:5", 0, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.input, func(t *testing.T) {
+			got, ok := parseTimeLimitDetailed(tt.input)
+			assert.Equal(t, tt.ok, ok)
+			if tt.ok {
+				assert.Equal(t, tt.want, got)
+			}
+		})
+	}
 }
 
 // Compile-time interface check: slurmParser implements DetailedParser.

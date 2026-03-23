@@ -139,13 +139,17 @@ func (p *pbsParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 	p.logger.Debug("starting parse detailed", "scheduler", "pbs", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	// Read all content upfront so we can pass it to envvar.Detect later.
-	contentBytes, err := io.ReadAll(r)
+	// Use LimitReader to prevent denial-of-service via memory exhaustion.
+	contentBytes, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input",
 			Err:     err,
 		}
+	}
+	if len(contentBytes) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 	content := string(contentBytes)
 
@@ -588,6 +592,15 @@ func parseTimeLimitDetailed(s string) (time.Duration, bool) {
 			return 0, false
 		}
 		return time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
+	case 4:
+		d, err1 := strconv.Atoi(parts[0])
+		h, err2 := strconv.Atoi(parts[1])
+		m, err3 := strconv.Atoi(parts[2])
+		sec, err4 := strconv.Atoi(parts[3])
+		if err1 != nil || err2 != nil || err3 != nil || err4 != nil {
+			return 0, false
+		}
+		return time.Duration(d)*24*time.Hour + time.Duration(h)*time.Hour + time.Duration(m)*time.Minute + time.Duration(sec)*time.Second, true
 	}
 	return 0, false
 }
@@ -610,6 +623,10 @@ func (p *pbsParser) setDefaultsDetailed(result *ir.ParseResult) {
 		spec.Resources.CpuCount = 1
 		result.RecordDefault("Resources.CpuCount")
 	}
+	if spec.Queue == "" {
+		spec.Queue = "default"
+		result.RecordDefault("Queue")
+	}
 }
 
 // setDefaults sets permissive defaults for missing values.
@@ -620,6 +637,9 @@ func (p *pbsParser) setDefaults(spec *ir.JobSpec) {
 	}
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
+	}
+	if spec.Queue == "" {
+		spec.Queue = "default"
 	}
 }
 
@@ -693,13 +713,16 @@ func parsePBSDependency(raw string) (*ir.DependencyExpr, error) {
 // Detect analyzes the input to determine if this parser can handle it.
 // Returns the scheduler name, confidence score (0.0-1.0), reasons, and error.
 func (p *pbsParser) Detect(r io.Reader) (string, float64, []string, error) {
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return "", 0, nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for detection",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return "", 0, nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")
@@ -735,13 +758,16 @@ func (p *pbsParser) Detect(r io.Reader) (string, float64, []string, error) {
 func (p *pbsParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 	var validationErrors []hpcerrors.ValidationError
 
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for validation",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")

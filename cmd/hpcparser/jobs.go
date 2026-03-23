@@ -1,8 +1,6 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
 
@@ -57,16 +55,10 @@ func init() {
 
 func jobsQueueRun(cmd *cobra.Command, args []string) error {
 	runner := requireSky()
-	result, err := runner.Status("")
-	if err != nil {
-		return err
-	}
-	fmt.Print(result.Stdout)
-	return nil
+	return runner.JobsQueue()
 }
 
 func jobsCancelRun(cmd *cobra.Command, args []string) error {
 	runner := requireSky()
-	_, err := runner.Down(args[0])
-	return err
+	return runner.JobsCancel(args[0])
 }

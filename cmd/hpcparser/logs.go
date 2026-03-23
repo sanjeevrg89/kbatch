@@ -1,8 +1,6 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
 
@@ -30,11 +28,5 @@ func init() {
 
 func logsRun(cmd *cobra.Command, args []string) error {
 	runner := requireSky()
-	// Runner doesn't have a Logs method yet; use Status as a fallback
-	result, err := runner.Status(args[0])
-	if err != nil {
-		return err
-	}
-	fmt.Print(result.Stdout)
-	return nil
+	return runner.LogsContext(cmd.Context(), args[0], logsFollow)
 }

@@ -55,23 +55,12 @@ WASM-01 through WASM-07 moved to Future Requirements.
 
 Deferred to v2.2+:
 
-### WASM Compilation
-
-- **WASM-01**: Parser compiles to WASM via `GOOS=js GOARCH=wasm` with syscall/js bindings
-- **WASM-02**: WASM entry point isolated from CLI/cloud/k8s packages for minimal binary size
-- **WASM-03**: JS API exposes Parse(), Generate(), Detect() functions callable from browser JavaScript
-- **WASM-04**: WASI build (`GOOS=wasip1 GOARCH=wasm`) for edge runtimes
-- **WASM-05**: Browser playground: minimal HTML/JS/CSS page with paste-parse-translate workflow
-- **WASM-06**: Playground supports scheduler auto-detection and target scheduler selection
-- **WASM-07**: WASM binary size optimized
-
 ### Advanced Features
 
 - **ADV-01**: HTCondor advanced queue parsing (matching, from, in — variable bindings beyond simple count)
 - **ADV-02**: LoadLeveler multi-step as workflow model ([]JobSpec with inter-step DAG)
 - **ADV-03**: Multi-script workflow mode (parse multiple scripts, build cross-script dependency graph)
 - **ADV-04**: LSF calendar/file/event dependency conditions (beyond done/exit/ended/started)
-- **ADV-05**: WASM playground with syntax highlighting (Monaco/CodeMirror integration)
 
 ## Out of Scope
 
@@ -81,8 +70,6 @@ Deferred to v2.2+:
 | HTCondor `queue matching` glob execution | Requires filesystem access; parser must be deterministic |
 | DAGMan workflow engine | Parser extracts structure, not executes workflows |
 | LoadLeveler multi-step as ArraySpec | Fundamentally different abstraction (heterogeneous steps vs homogeneous tasks) |
-| TinyGo WASM build | Incompatible with participle/v2 reflect usage |
-| WASM playground user accounts/persistence | Scope creep — simple demo tool, iterate later |
 | Semantic validation of generated scripts | Would need scheduler version + site config |
 
 ## Traceability
@@ -116,13 +103,13 @@ Deferred to v2.2+:
 | GEN-02 | Phase 23 | Pending |
 | GEN-03 | Phase 24 | Complete |
 | GEN-04 | Phase 24 | Complete |
-| WASM-01 | Deferred | Deferred to v2.2+ |
-| WASM-02 | Deferred | Deferred to v2.2+ |
-| WASM-03 | Deferred | Deferred to v2.2+ |
-| WASM-04 | Deferred | Deferred to v2.2+ |
-| WASM-05 | Deferred | Deferred to v2.2+ |
-| WASM-06 | Deferred | Deferred to v2.2+ |
-| WASM-07 | Deferred | Deferred to v2.2+ |
+| WASM-01 | Dropped | Not needed |
+| WASM-02 | Dropped | Not needed |
+| WASM-03 | Dropped | Not needed |
+| WASM-04 | Dropped | Not needed |
+| WASM-05 | Dropped | Not needed |
+| WASM-06 | Dropped | Not needed |
+| WASM-07 | Dropped | Not needed |
 | COV-01 | Phase 24 | Complete |
 | COV-02 | Phase 24 | Complete |
 

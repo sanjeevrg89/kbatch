@@ -2,6 +2,7 @@ package skypilot
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -50,6 +51,11 @@ func NewRunner() (*Runner, error) {
 //   - infra: cloud infrastructure target (e.g., "aws", "gcp/us-central1"); empty means auto
 //   - spot: when true uses "sky jobs launch" for managed spot jobs
 func (r *Runner) Launch(yamlPath, clusterName string, dryRun bool, infra string, spot bool) error {
+	return r.LaunchContext(context.Background(), yamlPath, clusterName, dryRun, infra, spot)
+}
+
+// LaunchContext is like Launch but accepts a context for cancellation support.
+func (r *Runner) LaunchContext(ctx context.Context, yamlPath, clusterName string, dryRun bool, infra string, spot bool) error {
 	var args []string
 
 	if spot {
@@ -70,7 +76,7 @@ func (r *Runner) Launch(yamlPath, clusterName string, dryRun bool, infra string,
 		args = append(args, "--infra", infra)
 	}
 
-	if err := r.run(args...); err != nil {
+	if err := r.runCtx(ctx, args...); err != nil {
 		return fmt.Errorf("sky launch failed: %w", err)
 	}
 	return nil
@@ -105,11 +111,18 @@ func (r *Runner) Cancel(clusterName, jobID string) error {
 // Logs streams logs from a cluster.
 // Pass follow=true to tail the log stream.
 func (r *Runner) Logs(clusterName string, follow bool) error {
+	return r.LogsContext(context.Background(), clusterName, follow)
+}
+
+// LogsContext is like Logs but accepts a context for cancellation support.
+// This is particularly useful for --follow mode where streaming can be
+// interrupted via context cancellation (e.g., SIGINT).
+func (r *Runner) LogsContext(ctx context.Context, clusterName string, follow bool) error {
 	args := []string{"logs", clusterName}
 	if follow {
 		args = append(args, "--follow")
 	}
-	if err := r.run(args...); err != nil {
+	if err := r.runCtx(ctx, args...); err != nil {
 		return fmt.Errorf("sky logs failed: %w", err)
 	}
 	return nil
@@ -142,7 +155,13 @@ func (r *Runner) JobsCancel(jobID string) error {
 
 // run executes a sky command, streaming output to r.Stdout and r.Stderr.
 func (r *Runner) run(args ...string) error {
-	cmd := exec.Command(r.SkyBinary, args...)
+	return r.runCtx(context.Background(), args...)
+}
+
+// runCtx executes a sky command with context support for cancellation.
+// When the context is cancelled, the subprocess receives SIGKILL.
+func (r *Runner) runCtx(ctx context.Context, args ...string) error {
+	cmd := exec.CommandContext(ctx, r.SkyBinary, args...)
 	cmd.Stdout = r.Stdout
 	cmd.Stderr = r.Stderr
 	return cmd.Run()

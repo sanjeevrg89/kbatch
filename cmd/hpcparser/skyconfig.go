@@ -9,6 +9,7 @@ import (
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/skypilot"
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 )
 
 // skyConfigCmd is the sky-config subcommand that generates Sky Pilot YAML from
@@ -80,20 +81,10 @@ func runSkyConfig(cmd *cobra.Command, args []string) error {
 	var jobspec = parseJobScript(content, skyConfigScheduler)
 
 	// Convert JobSpec to SkyTask
-	task, warnings, cerr := skypilot.ConvertJobSpec(jobspec)
-	if cerr != nil {
-		fmt.Fprintf(os.Stderr, "Conversion error: %v\n", cerr)
-		os.Exit(1)
+	opts := skypilot.ConvertOptions{
+		Infra: skyConfigInfra,
 	}
-
-	// Apply infra targeting
-	if skyConfigInfra != "" {
-		parts := strings.SplitN(skyConfigInfra, "/", 2)
-		task.Resources.Cloud = parts[0]
-		if len(parts) > 1 {
-			task.Resources.Region = parts[1]
-		}
-	}
+	task, warnings := skypilot.Convert(jobspec, sourceFile, opts)
 
 	// Print warnings to stderr
 	for _, w := range warnings {
@@ -101,14 +92,19 @@ func runSkyConfig(cmd *cobra.Command, args []string) error {
 	}
 
 	// Build YAML document with provenance comments
-	doc, err := skypilot.BuildYAMLDocument(task, warnings)
+	doc, err := skypilot.BuildYAMLDocument(task, sourceFile)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Error building YAML: %v\n", err)
 		os.Exit(1)
 	}
 
-	// Output to stdout
-	fmt.Println(doc)
+	// Marshal yaml.Node to text and output to stdout
+	out, merr := yaml.Marshal(doc)
+	if merr != nil {
+		fmt.Fprintf(os.Stderr, "Error marshaling YAML: %v\n", merr)
+		os.Exit(1)
+	}
+	fmt.Print(string(out))
 
 	return nil
 }

@@ -1,8 +1,6 @@
 package main
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
 
@@ -33,10 +31,5 @@ func statusRun(cmd *cobra.Command, args []string) error {
 		clusterName = args[0]
 	}
 
-	result, err := runner.Status(clusterName)
-	if err != nil {
-		return err
-	}
-	fmt.Print(result.Stdout)
-	return nil
+	return runner.Status(clusterName)
 }
