@@ -143,13 +143,17 @@ func (p *slurmParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*i
 	p.logger.Debug("starting parse detailed", "scheduler", "slurm", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	// Read all content upfront so we can pass it to envvar.Detect later.
-	contentBytes, err := io.ReadAll(r)
+	// Use LimitReader to prevent denial-of-service via memory exhaustion.
+	contentBytes, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input",
 			Err:     err,
 		}
+	}
+	if len(contentBytes) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 	content := string(contentBytes)
 
@@ -304,11 +308,14 @@ func (p *slurmParser) parseDirectiveDetailed(result *ir.ParseResult, args, raw s
 		}
 	}
 
+	// Normalize key: strip leading "--" or "-" so consumers get "nodes" not "--nodes".
+	normalizedKey := strings.TrimPrefix(strings.TrimPrefix(flag, "--"), "-")
+
 	spec.Directives = append(spec.Directives, ir.Directive{
 		Line:      lineNum,
 		Column:    column,
 		EndColumn: endColumn,
-		Key:       flag,
+		Key:       normalizedKey,
 		Value:     value,
 		Raw:       raw,
 		Explicit:  true,
@@ -547,21 +554,29 @@ func parseTimeLimit(s string) time.Duration {
 }
 
 // setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
+// Keys use the normalized form (no leading "--") to match parseDirectiveDetailed.
 func (p *slurmParser) setDefaultsDetailed(result *ir.ParseResult) {
 	spec := result.Spec
 	if spec.Resources.NodeCount == 0 {
 		spec.Resources.NodeCount = 1
 		spec.Directives = append(spec.Directives, ir.Directive{
-			Line: 0, Key: "--nodes", Value: "1", Raw: "default", Explicit: false,
+			Line: 0, Key: "nodes", Value: "1", Raw: "default", Explicit: false,
 		})
 		result.RecordDefault("Resources.NodeCount")
 	}
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
 		spec.Directives = append(spec.Directives, ir.Directive{
-			Line: 0, Key: "--cpus-per-task", Value: "1", Raw: "default", Explicit: false,
+			Line: 0, Key: "cpus-per-task", Value: "1", Raw: "default", Explicit: false,
 		})
 		result.RecordDefault("Resources.CpuCount")
+	}
+	if spec.Queue == "" {
+		spec.Queue = "default"
+		spec.Directives = append(spec.Directives, ir.Directive{
+			Line: 0, Key: "partition", Value: "default", Raw: "default", Explicit: false,
+		})
+		result.RecordDefault("Queue")
 	}
 }
 
@@ -590,13 +605,16 @@ var slurmKeyIndicators = []string{
 // Detect analyzes the input to determine if this parser can handle it.
 // Returns the scheduler name, confidence score (0.0-1.0), reasons, and error.
 func (p *slurmParser) Detect(r io.Reader) (string, float64, []string, error) {
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return "", 0, nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for detection",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return "", 0, nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")
@@ -632,13 +650,16 @@ func (p *slurmParser) Detect(r io.Reader) (string, float64, []string, error) {
 func (p *slurmParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 	var validationErrors []hpcerrors.ValidationError
 
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for validation",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")

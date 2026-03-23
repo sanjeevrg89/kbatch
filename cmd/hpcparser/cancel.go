@@ -45,19 +45,21 @@ func cancelRun(cmd *cobra.Command, args []string) error {
 	clusterName := args[0]
 
 	if cancelNoTeardown {
-		// Use sky cancel (preserve cluster) -- not yet implemented in runner,
-		// fall back to down for now
-		_ = args // jobID would be args[1] if present
-		fmt.Fprintf(os.Stderr, "Warning: --no-teardown cancel not yet supported, using sky down\n")
+		// Use sky cancel (preserve cluster)
+		jobID := ""
+		if len(args) > 1 {
+			jobID = args[1]
+		}
+		fmt.Fprintf(os.Stderr, "Cancelling jobs on cluster %s (keeping cluster)...\n", clusterName)
+		return runner.Cancel(clusterName, jobID)
 	}
 
 	// Default: use sky down --yes for atomic teardown
 	// Per RESEARCH.md Pitfall 2: sky down cancels running jobs AND tears down
 	// in one operation, avoiding race conditions between cancel and down.
-	if !cancelNoTeardown && len(args) > 1 {
+	if len(args) > 1 {
 		return fmt.Errorf("job ID cannot be specified without --no-teardown (sky down tears down the entire cluster)")
 	}
 	fmt.Fprintf(os.Stderr, "Tearing down cluster %s (cancels running jobs)...\n", clusterName)
-	_, err := runner.Down(clusterName)
-	return err
+	return runner.Down(clusterName)
 }

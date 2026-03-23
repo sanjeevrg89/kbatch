@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
@@ -41,13 +42,16 @@ srun python train.py --epochs 100
 	schedulers.RegisterAll(registry)
 
 	// Parse with automatic scheduler detection
-	jobspec, err := registry.ParseWithDetection(script)
+	result, err := registry.ParseWithDetection(strings.NewReader(script))
 	if err != nil {
 		log.Fatalf("Failed to parse script: %v", err)
 	}
 
+	jobspec := result.Spec
+
 	// Inspect parsed fields
 	fmt.Println("=== Parsed JobSpec ===")
+	fmt.Printf("Detected scheduler: %s (confidence: %.2f)\n", result.DetectedScheduler, result.ConfidenceScore)
 	fmt.Printf("Source scheduler:   %s\n", jobspec.SourceScheduler)
 	fmt.Printf("Job name:           %s\n", jobspec.JobName)
 	fmt.Printf("Queue/Partition:    %s\n", jobspec.Queue)

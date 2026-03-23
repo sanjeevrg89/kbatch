@@ -1,35 +1,33 @@
 package constraint
 
 // This file contains participle grammar types for the Slurm constraint parser.
-// The struct tags use participle's grammar DSL syntax, which is intentionally
-// non-standard and triggers `go vet -structtag` warnings. This is expected and
-// documented: https://github.com/alecthomas/participle
-// Run `go vet -structtag=false ./pkg/hpcparser/constraint/...` to skip these.
+// The struct tags use participle's grammar DSL syntax wrapped in parser:"" keys.
+// See: https://github.com/alecthomas/participle
 
 // slurmExpr is a flat chain of terms connected by operators.
 // Slurm evaluates & and | left-to-right at the same precedence.
 type slurmExpr struct {
-	First *slurmTerm     `@@`          //nolint:govet
-	Rest  []*slurmOpTerm `@@*`         //nolint:govet
+	First *slurmTerm     `parser:"@@"`
+	Rest  []*slurmOpTerm `parser:"@@*"`
 }
 
 type slurmOpTerm struct {
-	Op   string     `@("&" | "|")` //nolint:govet
-	Term *slurmTerm `@@`           //nolint:govet
+	Op   string     `parser:"@('&' | '|')"`
+	Term *slurmTerm `parser:"@@"`
 }
 
 type slurmTerm struct {
-	Group   *slurmExpr    `( "(" @@ ")"` //nolint:govet
-	MatchOr *slurmMatchOr `| @@`         //nolint:govet
-	Feature *slurmFeature `| @@ )`       //nolint:govet
+	Group   *slurmExpr    `parser:"( '(' @@ ')'"`
+	MatchOr *slurmMatchOr `parser:"| @@"`
+	Feature *slurmFeature `parser:"| @@ )"`
 }
 
 type slurmFeature struct {
-	Name  string `@Ident`        //nolint:govet
-	Count *int   `( "*" @Int )?` //nolint:govet
+	Name  string `parser:"@Ident"`
+	Count *int   `parser:"( '*' @Int )?"`
 }
 
 type slurmMatchOr struct {
-	First string   `"[" @Ident`          //nolint:govet
-	Rest  []string `( "|" @Ident )* "]"` //nolint:govet
+	First string   `parser:"'[' @Ident"`
+	Rest  []string `parser:"( '|' @Ident )* ']'"`
 }

@@ -138,13 +138,17 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 	p.logger.Debug("starting parse detailed", "scheduler", "lsf", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
 	// Read all content upfront so we can pass it to envvar.Detect later.
-	contentBytes, err := io.ReadAll(r)
+	// Use LimitReader to prevent denial-of-service via memory exhaustion.
+	contentBytes, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input",
 			Err:     err,
 		}
+	}
+	if len(contentBytes) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 	content := string(contentBytes)
 
@@ -254,6 +258,30 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 		if len(parsedReqs) > 0 {
 			spec.ResourceReq = constraint.MergeLSFResourceReqs(parsedReqs)
 			result.RecordSuccess("ResourceReq", rLocs[0])
+		}
+	}
+
+	// Derive NodeCount from span[ptile=N] or span[hosts=N] with total CPU count.
+	if spec.ResourceReq != nil && spec.ResourceReq.Span != "" {
+		spanVal := spec.ResourceReq.Span
+		if strings.HasPrefix(spanVal, "ptile=") {
+			if ptile, err := strconv.Atoi(strings.TrimPrefix(spanVal, "ptile=")); err == nil && ptile > 0 && spec.Resources.CpuCount > 0 {
+				spec.Resources.NodeCount = spec.Resources.CpuCount / ptile
+				if spec.Resources.NodeCount < 1 {
+					spec.Resources.NodeCount = 1
+				}
+				spec.Resources.CpuCount = ptile
+			}
+		} else if strings.HasPrefix(spanVal, "hosts=") {
+			if hosts, err := strconv.Atoi(strings.TrimPrefix(spanVal, "hosts=")); err == nil && hosts > 0 {
+				spec.Resources.NodeCount = hosts
+				if spec.Resources.CpuCount > 0 && hosts > 0 {
+					spec.Resources.CpuCount = spec.Resources.CpuCount / hosts
+					if spec.Resources.CpuCount < 1 {
+						spec.Resources.CpuCount = 1
+					}
+				}
+			}
 		}
 	}
 
@@ -535,29 +563,46 @@ func parseGPU(value string) int {
 // setDefaultsDetailed sets permissive defaults and records them in the ParseResult.
 func (p *lsfParser) setDefaultsDetailed(result *ir.ParseResult) {
 	spec := result.Spec
+	if spec.Resources.NodeCount == 0 {
+		spec.Resources.NodeCount = 1
+		result.RecordDefault("Resources.NodeCount")
+	}
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
 		result.RecordDefault("Resources.CpuCount")
+	}
+	if spec.Queue == "" {
+		spec.Queue = "default"
+		result.RecordDefault("Queue")
 	}
 }
 
 // setDefaults sets permissive defaults for missing values.
 // Kept for backward compatibility.
 func (p *lsfParser) setDefaults(spec *ir.JobSpec) {
+	if spec.Resources.NodeCount == 0 {
+		spec.Resources.NodeCount = 1
+	}
 	if spec.Resources.CpuCount == 0 {
 		spec.Resources.CpuCount = 1
+	}
+	if spec.Queue == "" {
+		spec.Queue = "default"
 	}
 }
 
 // Detect analyzes the input to determine if this parser can handle it.
 func (p *lsfParser) Detect(r io.Reader) (string, float64, []string, error) {
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return "", 0, nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for detection",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return "", 0, nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")
@@ -592,13 +637,16 @@ func (p *lsfParser) Detect(r io.Reader) (string, float64, []string, error) {
 func (p *lsfParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 	var validationErrors []hpcerrors.ValidationError
 
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for validation",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 
 	lines := strings.Split(string(content), "\n")

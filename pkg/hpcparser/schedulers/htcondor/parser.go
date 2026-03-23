@@ -137,14 +137,18 @@ func (p *htcondorParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) 
 
 	p.logger.Debug("starting parse detailed", "scheduler", "htcondor", "strict", p.strict, "source_tracking", popts.SourceTracking)
 
-	// Read all content to check for DAGMan format
-	content, err := io.ReadAll(r)
+	// Read all content to check for DAGMan format.
+	// Use LimitReader to prevent denial-of-service via memory exhaustion.
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 
 	text := string(content)
@@ -575,13 +579,16 @@ func (p *htcondorParser) setDefaults(spec *ir.JobSpec) {
 func (p *htcondorParser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 	var validationErrors []hpcerrors.ValidationError
 
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for validation",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return nil, ir.ErrScriptTooLarge
 	}
 
 	text := string(content)

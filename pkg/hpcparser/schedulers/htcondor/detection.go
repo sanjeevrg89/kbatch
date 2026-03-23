@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
 )
 
 // htcondorKeyIndicators are key=value keys that strongly indicate an HTCondor submit file.
@@ -25,13 +26,16 @@ var htcondorStrongIndicators = []string{
 // Detect analyzes the input to determine if this parser can handle it.
 // Returns the scheduler name, confidence score (0.0-1.0), reasons, and error.
 func (p *htcondorParser) Detect(r io.Reader) (string, float64, []string, error) {
-	content, err := io.ReadAll(r)
+	content, err := io.ReadAll(io.LimitReader(r, ir.MaxScriptSize+1))
 	if err != nil {
 		return "", 0, nil, &hpcerrors.ParseError{
 			Kind:    hpcerrors.KindError,
 			Message: "failed to read input for detection",
 			Err:     err,
 		}
+	}
+	if len(content) > ir.MaxScriptSize {
+		return "", 0, nil, ir.ErrScriptTooLarge
 	}
 
 	text := string(content)

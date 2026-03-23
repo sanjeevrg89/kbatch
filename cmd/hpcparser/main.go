@@ -1,7 +1,10 @@
 package main
 
 import (
+	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
@@ -46,6 +49,10 @@ Supported Schedulers:
 }
 
 func main() {
+	// Set up signal-aware context for graceful shutdown
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
 	// Initialize registry with all 6 parsers
 	registry = parser.NewRegistry()
 	schedulers.RegisterAll(registry)
@@ -75,8 +82,12 @@ func main() {
 	// Shell completion
 	rootCmd.AddCommand(completionCmd)
 
-	// Execute root command
-	if err := rootCmd.Execute(); err != nil {
+	// Execute root command with signal-aware context
+	if err := rootCmd.ExecuteContext(ctx); err != nil {
+		// Exit 130 on SIGINT (standard Unix convention)
+		if ctx.Err() != nil {
+			os.Exit(130)
+		}
 		// Errors already printed by Cobra
 		os.Exit(1)
 	}
