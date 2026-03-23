@@ -41,6 +41,8 @@ Examples:
   hpcparser logs mycluster -f            Stream cluster logs
   hpcparser jobs                         Show managed spot job queue
   hpcparser jobs cancel 42               Cancel managed spot job
+  hpcparser k8s job.sh                   Generate Kubernetes manifest
+  hpcparser k8s job.sh --type pytorchjob Force PyTorchJob output
 
 Supported Schedulers:
   Slurm (#SBATCH), PBS (#PBS), LSF (#BSUB),
@@ -72,6 +74,9 @@ func main() {
 
 	// Script conversion
 	rootCmd.AddCommand(convertCmd)
+
+	// Kubernetes manifest generation
+	rootCmd.AddCommand(k8sCmd)
 
 	// Environment variable tools
 	rootCmd.AddCommand(envvarCmd)
