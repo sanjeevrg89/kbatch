@@ -58,7 +58,7 @@ That's it. No YAML writing, no Kubernetes expertise required.
 
 ```bash
 # Download binary
-curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-linux-amd64 -o quantum
+curl -L https://github.com/sanjeevrg89/taksha/releases/latest/download/quantum-linux-amd64 -o quantum
 chmod +x quantum
 sudo mv quantum /usr/local/bin/
 
@@ -221,7 +221,7 @@ Contact: **sales@quantumhpc.io**
 
 - **Documentation**: [docs/](./)
 - **Examples**: [examples/](../examples/)
-- **Issues**: https://github.com/sanjeevrg89/quantumhpc/issues
+- **Issues**: https://github.com/sanjeevrg89/taksha/issues
 - **Email**: support@quantumhpc.io
 
 ---
@@ -235,7 +235,7 @@ Contact: **sales@quantumhpc.io**
 
 **Start now:**
 ```bash
-curl -L https://github.com/sanjeevrg89/quantumhpc/releases/latest/download/quantum-linux-amd64 -o quantum
+curl -L https://github.com/sanjeevrg89/taksha/releases/latest/download/quantum-linux-amd64 -o quantum
 chmod +x quantum
 ./quantum translate your-first-script.sh
 ```

@@ -37,7 +37,7 @@ changelog:
 release:
   github:
     owner: sanjeevrg89
-    name: quantumhpc
+    name: taksha
   draft: false
   prerelease: auto
 
@@ -49,7 +49,7 @@ brews:
       branch: main
       token: "{{.Env.HOMEBREW_TAP_TOKEN}}"
     directory: Formula
-    homepage: "https://github.com/sanjeevrg89/quantumhpc"
+    homepage: "https://github.com/sanjeevrg89/taksha"
     description: "Taksha — Translate any HPC script to Kubernetes and Cloud"
     license: "Apache-2.0"
     install: |
@@ -69,7 +69,7 @@ dockers:
       - "--platform=linux/amd64"
       - "--label=org.opencontainers.image.title=taksha"
       - "--label=org.opencontainers.image.version={{.Version}}"
-      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/quantumhpc"
+      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/taksha"
       - "--label=org.opencontainers.image.created={{.CommitDate}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
     goarch: amd64
@@ -83,7 +83,7 @@ dockers:
       - "--platform=linux/arm64"
       - "--label=org.opencontainers.image.title=taksha"
       - "--label=org.opencontainers.image.version={{.Version}}"
-      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/quantumhpc"
+      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/taksha"
       - "--label=org.opencontainers.image.created={{.CommitDate}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
     goarch: arm64

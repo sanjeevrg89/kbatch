@@ -100,7 +100,7 @@ None - all workflow files created and verified successfully.
 **Codecov token required for coverage uploads.** To enable coverage reporting:
 
 1. Add `CODECOV_TOKEN` secret to GitHub repository settings
-2. Get token from https://codecov.io/gh/sanjeevrg89/quantumhpc
+2. Get token from https://codecov.io/gh/sanjeevrg89/taksha
 3. Navigate to Settings > Secrets and variables > Actions > New repository secret
 
 Without the token, coverage uploads will be skipped but tests will still run.

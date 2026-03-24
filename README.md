@@ -335,7 +335,7 @@ go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
 **From source**:
 
 ```bash
-git clone https://github.com/sanjeevrg89/quantumhpc.git
+git clone https://github.com/sanjeevrg89/taksha.git
 cd quantumhpc && make build   # binary at bin/taksha
 ```
 

@@ -45,6 +45,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Script validation with error reporting
 - Unified JobSpec model for structured job representation
 
-[Unreleased]: https://github.com/sanjeevrg89/quantumhpc/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/sanjeevrg89/quantumhpc/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/sanjeevrg89/quantumhpc/releases/tag/v1.0.0
+[Unreleased]: https://github.com/sanjeevrg89/taksha/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/sanjeevrg89/taksha/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/sanjeevrg89/taksha/releases/tag/v1.0.0

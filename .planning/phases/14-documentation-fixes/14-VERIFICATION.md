@@ -25,7 +25,7 @@ score: 8/8 must-haves verified
 | 5 | GitHub owner is consistent (sanjeevrg89 for GitHub URLs, lifeiscrazy for Go imports) | VERIFIED | README badges/clone: `sanjeevrg89`. Go imports: `lifeiscrazy` (matches `go.mod`). CITATION.cff: `sanjeevrg89`. `.goreleaser.yml` release/brews owner: `sanjeevrg89`. CONTRIBUTING.md clone/issues: `sanjeevrg89`. |
 | 6 | README Quick Start includes Homebrew installation | VERIFIED | Line 62: `brew install sanjeevrg89/tap/hpcparser` |
 | 7 | CITATION.cff version is 1.1.0 | VERIFIED | Line 24: `version: "1.1.0"` |
-| 8 | Issue template config.yml links to CONTRIBUTING.md | VERIFIED | `.github/ISSUE_TEMPLATE/config.yml` has contact link to `https://github.com/sanjeevrg89/quantumhpc/blob/main/CONTRIBUTING.md` |
+| 8 | Issue template config.yml links to CONTRIBUTING.md | VERIFIED | `.github/ISSUE_TEMPLATE/config.yml` has contact link to `https://github.com/sanjeevrg89/taksha/blob/main/CONTRIBUTING.md` |
 
 **Score:** 8/8 truths verified
 
