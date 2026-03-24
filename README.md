@@ -1,11 +1,14 @@
 <div align="center">
 
-# Taksha
+# 🔥 Taksha
 
 **Translate any HPC script to Kubernetes. One command.**
 
 *Named after [Takshashila](https://en.wikipedia.org/wiki/Taxila) -- the world's first university,
 where civilizations shared knowledge across boundaries.*
+
+`taksha k8s job.sh` → your Slurm script just became a PyTorchJob.
+
 
 [![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -91,7 +94,7 @@ Your `#SBATCH` directives become Kubernetes-native resource specs. GPU types, no
 ```bash
 # Install
 brew install sanjeevrg89/tap/taksha       # macOS/Linux
-# or: go install github.com/lifeiscrazy/quantumhpc/cmd/translator@latest
+# or: go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
 
 # Parse -- see what Taksha extracts from your script
 taksha validate train.sh
@@ -326,14 +329,14 @@ brew install sanjeevrg89/tap/taksha
 **Go install**:
 
 ```bash
-go install github.com/lifeiscrazy/quantumhpc/cmd/translator@latest
+go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
 ```
 
 **From source**:
 
 ```bash
 git clone https://github.com/sanjeevrg89/quantumhpc.git
-cd quantumhpc && go install ./cmd/translator
+cd quantumhpc && make build   # binary at bin/taksha
 ```
 
 **Python SDK**:
