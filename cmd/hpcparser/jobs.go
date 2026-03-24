@@ -13,11 +13,11 @@ Managed jobs are launched with --spot and automatically recover from preemptions
 They run as "sky jobs" rather than regular "sky launch" clusters.
 
 Examples:
-  hpcparser jobs              Show managed job queue
-  hpcparser jobs queue        Show managed job queue
-  hpcparser jobs cancel 42    Cancel managed job 42
+  taksha jobs              Show managed job queue
+  taksha jobs queue        Show managed job queue
+  taksha jobs cancel 42    Cancel managed job 42
 
-For regular cluster status, use "hpcparser status" instead.`,
+For regular cluster status, use "taksha status" instead.`,
 	RunE: jobsQueueRun, // default: show queue
 }
 
@@ -38,10 +38,10 @@ var jobsCancelCmd = &cobra.Command{
 	Short: "Cancel a managed spot job",
 	Long: `Cancel a managed spot/preemptible job by its job ID.
 
-The job ID can be found using "hpcparser jobs queue".
+The job ID can be found using "taksha jobs queue".
 
 Examples:
-  hpcparser jobs cancel 42    Cancel managed job 42
+  taksha jobs cancel 42    Cancel managed job 42
 
 This command wraps "sky jobs cancel" and requires the Sky Pilot CLI.`,
 	Args: cobra.ExactArgs(1),

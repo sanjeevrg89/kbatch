@@ -28,14 +28,14 @@ var parseCmd = &cobra.Command{
 Input can be from a file argument or from stdin (for piping).
 
 Examples:
-  hpcparser parse job.sh                       Parse with rich diagnostics (default)
-  hpcparser parse job.sh --format compact      Compact file:line:col diagnostics
-  hpcparser parse job.sh --format json         JSON JobSpec output, JSON diagnostics
-  hpcparser parse job.sh --format yaml         YAML JobSpec output
-  cat job.sh | hpcparser parse                 Parse from stdin
-  hpcparser parse job.sh --scheduler slurm     Use Slurm parser explicitly
-  hpcparser parse job.sh --verbose             Show directive-by-directive breakdown
-  hpcparser parse job.sh --strict              Enable strict validation mode
+  taksha parse job.sh                       Parse with rich diagnostics (default)
+  taksha parse job.sh --format compact      Compact file:line:col diagnostics
+  taksha parse job.sh --format json         JSON JobSpec output, JSON diagnostics
+  taksha parse job.sh --format yaml         YAML JobSpec output
+  cat job.sh | taksha parse                 Parse from stdin
+  taksha parse job.sh --scheduler slurm     Use Slurm parser explicitly
+  taksha parse job.sh --verbose             Show directive-by-directive breakdown
+  taksha parse job.sh --strict              Enable strict validation mode
 
 Output Formats:
   rich (default) - JSON JobSpec to stdout, compiler-style diagnostics to stderr

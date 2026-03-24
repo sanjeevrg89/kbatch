@@ -33,11 +33,11 @@ When reading from stdin, --from is required since auto-detection needs
 the full script content to detect the scheduler type reliably.
 
 Examples:
-  hpcparser convert --to pbs job.sh              Convert Slurm script to PBS
-  hpcparser convert --from slurm --to pbs job.sh Explicit source scheduler
-  hpcparser convert --to lsf < job.sh --from slurm  Convert stdin to LSF
-  hpcparser convert --to pbs job.sh -o output.sh Write to file
-  hpcparser convert --to pbs --strict job.sh     Error on lossy translation
+  taksha convert --to pbs job.sh              Convert Slurm script to PBS
+  taksha convert --from slurm --to pbs job.sh Explicit source scheduler
+  taksha convert --to lsf < job.sh --from slurm  Convert stdin to LSF
+  taksha convert --to pbs job.sh -o output.sh Write to file
+  taksha convert --to pbs --strict job.sh     Error on lossy translation
 
 Supported Schedulers:
   slurm, pbs, lsf, gridengine, htcondor, loadleveler`,

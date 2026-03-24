@@ -27,13 +27,13 @@ equivalents, and outputs valid YAML to stdout with provenance comments showing
 where each value originated.
 
 Examples:
-  hpcparser sky-config job.sh                       Generate Sky Pilot YAML
-  hpcparser sky-config job.sh > task.yaml           Save to file
-  hpcparser sky-config job.sh -s slurm              Use explicit scheduler
-  hpcparser sky-config job.sh --infra aws           Target AWS infrastructure
-  hpcparser sky-config job.sh --infra gcp/us-central1  Target GCP region
-  hpcparser sky-config job.sh --infra kubernetes    Target local K8s
-  cat job.sh | hpcparser sky-config                 Parse from stdin
+  taksha sky-config job.sh                       Generate Sky Pilot YAML
+  taksha sky-config job.sh > task.yaml           Save to file
+  taksha sky-config job.sh -s slurm              Use explicit scheduler
+  taksha sky-config job.sh --infra aws           Target AWS infrastructure
+  taksha sky-config job.sh --infra gcp/us-central1  Target GCP region
+  taksha sky-config job.sh --infra kubernetes    Target local K8s
+  cat job.sh | taksha sky-config                 Parse from stdin
 
 Warnings about unmappable resources are printed to stderr.`,
 	Args: cobra.MaximumNArgs(1),

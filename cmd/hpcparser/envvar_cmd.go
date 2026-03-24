@@ -27,11 +27,11 @@ Look up variable equivalents, list known variables, and translate
 variable names between schedulers.
 
 Examples:
-  hpcparser envvar lookup SLURM_JOB_ID
-  hpcparser envvar lookup SLURM_JOB_ID --target pbs
-  hpcparser envvar lookup PBS_JOBID --json
-  hpcparser envvar list
-  hpcparser envvar list --scheduler slurm --class runtime`,
+  taksha envvar lookup SLURM_JOB_ID
+  taksha envvar lookup SLURM_JOB_ID --target pbs
+  taksha envvar lookup PBS_JOBID --json
+  taksha envvar list
+  taksha envvar list --scheduler slurm --class runtime`,
 }
 
 // Flags for lookup subcommand
@@ -51,9 +51,9 @@ If --source is not given, the variable is auto-detected across all schedulers.
 If --target is given, only the equivalent in that scheduler is shown.
 
 Examples:
-  hpcparser envvar lookup SLURM_JOB_ID
-  hpcparser envvar lookup PBS_JOBID --target slurm
-  hpcparser envvar lookup SLURM_JOB_ID --json`,
+  taksha envvar lookup SLURM_JOB_ID
+  taksha envvar lookup PBS_JOBID --target slurm
+  taksha envvar lookup SLURM_JOB_ID --json`,
 	Args: cobra.ExactArgs(1),
 	RunE: runLookup,
 }
@@ -73,10 +73,10 @@ var listCmd = &cobra.Command{
 Optionally filter by scheduler or classification.
 
 Examples:
-  hpcparser envvar list
-  hpcparser envvar list --scheduler slurm
-  hpcparser envvar list --class runtime
-  hpcparser envvar list --json`,
+  taksha envvar list
+  taksha envvar list --scheduler slurm
+  taksha envvar list --class runtime
+  taksha envvar list --json`,
 	RunE: runList,
 }
 

@@ -9,31 +9,31 @@ import (
 var completionCmd = &cobra.Command{
 	Use:   "completion [bash|zsh|fish|powershell]",
 	Short: "Generate shell completion scripts",
-	Long: `Generate shell completion scripts for hpcparser.
+	Long: `Generate shell completion scripts for taksha.
 
 Bash:
   # Load completions in current shell
-  source <(hpcparser completion bash)
+  source <(taksha completion bash)
 
   # Install completions system-wide (Linux)
-  hpcparser completion bash > /etc/bash_completion.d/hpcparser
+  taksha completion bash > /etc/bash_completion.d/taksha
 
   # Install completions via Homebrew (macOS)
-  hpcparser completion bash > $(brew --prefix)/etc/bash_completion.d/hpcparser
+  taksha completion bash > $(brew --prefix)/etc/bash_completion.d/taksha
 
 Zsh:
   # Load completions in current shell
-  source <(hpcparser completion zsh)
+  source <(taksha completion zsh)
 
   # Install completions system-wide
-  hpcparser completion zsh > "${fpath[1]}/_hpcparser"
+  taksha completion zsh > "${fpath[1]}/_taksha"
 
 Fish:
   # Load completions in current shell
-  hpcparser completion fish | source
+  taksha completion fish | source
 
   # Install completions for current user
-  hpcparser completion fish > ~/.config/fish/completions/hpcparser.fish
+  taksha completion fish > ~/.config/fish/completions/taksha.fish
 `,
 	DisableFlagsInUseLine: true,
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},

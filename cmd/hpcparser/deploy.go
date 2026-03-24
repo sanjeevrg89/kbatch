@@ -29,14 +29,14 @@ Parses the script, converts to Sky Pilot YAML, shows a resource summary,
 and prompts for confirmation before launching.
 
 Examples:
-  hpcparser deploy job.sh                    Deploy with auto-detected scheduler
-  hpcparser deploy job.sh --dry-run          Show what would happen without launching
-  hpcparser deploy job.sh -c mycluster       Launch with a specific cluster name
-  hpcparser deploy job.sh --infra aws        Deploy to AWS
-  hpcparser deploy job.sh --infra gcp/us-west1  Deploy to GCP region
-  hpcparser deploy job.sh --infra kubernetes Deploy to local K8s
-  hpcparser deploy job.sh --spot              Use spot instances for cost savings
-  hpcparser deploy job.sh --max-cost 2.50     Set $2.50/hr budget limit
+  taksha deploy job.sh                    Deploy with auto-detected scheduler
+  taksha deploy job.sh --dry-run          Show what would happen without launching
+  taksha deploy job.sh -c mycluster       Launch with a specific cluster name
+  taksha deploy job.sh --infra aws        Deploy to AWS
+  taksha deploy job.sh --infra gcp/us-west1  Deploy to GCP region
+  taksha deploy job.sh --infra kubernetes Deploy to local K8s
+  taksha deploy job.sh --spot              Use spot instances for cost savings
+  taksha deploy job.sh --max-cost 2.50     Set $2.50/hr budget limit
 
 The deploy command:
   1. Parses the HPC script (auto-detects scheduler)
@@ -161,7 +161,7 @@ func deployRun(cmd *cobra.Command, args []string) error {
 			clusterName = sanitizeClusterName(strings.TrimSuffix(base, ext))
 		}
 		if clusterName == "" {
-			clusterName = "hpcparser-job"
+			clusterName = "taksha-job"
 		}
 	}
 
@@ -245,7 +245,7 @@ func deployRun(cmd *cobra.Command, args []string) error {
 	}
 
 	// Write to temp file
-	tmpFile, err := os.CreateTemp("", "hpcparser-*.yaml")
+	tmpFile, err := os.CreateTemp("", "taksha-*.yaml")
 	if err != nil {
 		return fmt.Errorf("cannot create temp file: %w", err)
 	}
