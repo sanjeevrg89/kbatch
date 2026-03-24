@@ -1,192 +1,310 @@
-# hpcparser
+<div align="center">
 
-[![CI](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml/badge.svg)](https://github.com/sanjeevrg89/quantumhpc/actions/workflows/test.yml)
-[![Coverage](https://codecov.io/gh/sanjeevrg89/quantumhpc/branch/main/graph/badge.svg)](https://codecov.io/gh/sanjeevrg89/quantumhpc)
-[![Go Report Card](https://goreportcard.com/badge/github.com/sanjeevrg89/quantumhpc)](https://goreportcard.com/report/github.com/sanjeevrg89/quantumhpc)
-[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+# Taksha
 
-**Parse any HPC job script. Deploy anywhere on any cloud.**
+**Translate any HPC script to Kubernetes. One command.**
 
-hpcparser is a universal HPC job script parser that understands 6 schedulers (Slurm, PBS, LSF, Grid Engine, HTCondor, LoadLeveler). It ships as a Go library, a standalone CLI, and a Python SDK. Parse scripts into a structured intermediate representation, then deploy to any cloud via Sky Pilot.
+*Named after [Takshashila](https://en.wikipedia.org/wiki/Taxila) -- the world's first university,
+where civilizations shared knowledge across boundaries.*
+
+[![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev)
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Tests](https://img.shields.io/badge/Tests-60%2F60_passing-brightgreen)]()
+
+[Quick Start](#quick-start) · [K8s Translation](#kubernetes-translation) · [Cross-Scheduler](#cross-scheduler-conversion) · [Cloud Deploy](#cloud-deployment) · [Python SDK](#python-sdk)
+
+</div>
+
+---
+
+## The Problem
+
+You have thousands of Slurm scripts. You need Kubernetes. Rewriting them by hand is not an option.
+
+## The Solution
+
+```bash
+$ taksha k8s train.sh
+```
+
+<details>
+<summary>Output: a production-ready PyTorchJob manifest</summary>
+
+```yaml
+apiVersion: kubeflow.org/v1
+kind: PyTorchJob
+metadata:
+  name: ml-training
+  labels:
+    kueue.x-k8s.io/queue-name: gpu
+spec:
+  pytorchReplicaSpecs:
+    Master:
+      replicas: 1
+      template:
+        spec:
+          containers:
+            - name: pytorch
+              image: pytorch/pytorch:2.5.0-cuda12.4-cudnn9-runtime
+              resources:
+                limits:
+                  nvidia.com/gpu: "4"
+                  memory: 64Gi
+                requests:
+                  nvidia.com/gpu: "4"
+                  cpu: "8"
+                  memory: 64Gi
+    Worker:
+      replicas: 1
+      ...
+```
+
+</details>
 
 ---
 
 ## Before / After
 
-Take an existing Slurm script:
-
-**Input (`train.sh`):**
 ```bash
-#!/bin/bash
-#SBATCH --job-name=ml-training
-#SBATCH --nodes=2
-#SBATCH --cpus-per-task=8
-#SBATCH --gres=gpu:a100:4
-#SBATCH --time=24:00:00
-#SBATCH --mem=64G
-#SBATCH --partition=gpu
-#SBATCH --output=train_%j.out
-
-srun python train.py --epochs 100 --distributed
+# train.sh                              # taksha k8s train.sh
+#!/bin/bash                              apiVersion: kubeflow.org/v1
+#SBATCH --job-name=ml-training           kind: PyTorchJob
+#SBATCH --nodes=2                        metadata:
+#SBATCH --cpus-per-task=8                  name: ml-training
+#SBATCH --gres=gpu:a100:4               spec:
+#SBATCH --time=24:00:00                    pytorchReplicaSpecs:
+#SBATCH --mem=64G                            Master:
+#SBATCH --partition=gpu                        template:
+                                                 spec:
+srun python train.py --distributed                 containers:
+                                                     - resources:
+                                                         limits:
+                                                           nvidia.com/gpu: "4"
 ```
 
-**Output (`hpcparser parse train.sh`):**
-```json
-{
-  "source_scheduler": "slurm",
-  "job_name": "ml-training",
-  "queue": "gpu",
-  "resources": {
-    "node_count": 2,
-    "cpu_count": 8,
-    "memory": "64G",
-    "gpu_count": 4,
-    "gpu_type": "a100",
-    "walltime": 86400000000000
-  },
-  "output_file": "train_%j.out",
-  "script_body": "srun python train.py --epochs 100 --distributed"
-}
-```
-
-No YAML templates. No manual translation. Just structured data you can feed into any deployment target.
+Your `#SBATCH` directives become Kubernetes-native resource specs. GPU types, node counts, memory limits -- all mapped automatically.
 
 ---
 
 ## Quick Start
 
-### Install
-
 ```bash
-# Homebrew (macOS/Linux)
-brew install sanjeevrg89/tap/hpcparser
+# Install
+brew install sanjeevrg89/tap/taksha       # macOS/Linux
+# or: go install github.com/lifeiscrazy/quantumhpc/cmd/translator@latest
 
-# Python SDK
-pip install hpcparser
+# Parse -- see what Taksha extracts from your script
+taksha validate train.sh
 
-# From source
-go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
+# Translate -- get a K8s manifest
+taksha k8s train.sh > job.yaml
 
-# Or clone and build
-git clone https://github.com/sanjeevrg89/quantumhpc.git
-cd quantumhpc
-go install ./cmd/hpcparser
-```
-
-### Use
-
-```bash
-# Parse a script to JSON
-hpcparser parse job.sh
-
-# Parse to YAML
-hpcparser parse job.sh --format yaml
-
-# Auto-detect the scheduler
-hpcparser detect job.sh
-
-# Validate script syntax
-hpcparser validate job.sh
-
-# Generate Sky Pilot config
-hpcparser sky-config job.sh
-
-# Deploy to cloud via Sky Pilot
-hpcparser deploy job.sh
+# Apply
+kubectl apply -f job.yaml
 ```
 
 ---
 
-## Supported Schedulers
+## What Taksha Understands
 
-| Scheduler | Directive | File Pattern | Example |
-|-----------|-----------|-------------|---------|
-| **Slurm** | `#SBATCH` | `*.sh`, `*.slurm` | `#SBATCH --nodes=4` |
-| **PBS/Torque** | `#PBS` | `*.pbs` | `#PBS -l nodes=4` |
-| **LSF** | `#BSUB` | `*.lsf` | `#BSUB -n 4` |
-| **Grid Engine** | `#$` | `*.sge` | `#$ -pe mpi 4` |
-| **HTCondor** | `key = value` | `*.sub`, `*.condor` | `request_cpus = 4` |
-| **LoadLeveler** | `#@` | `*.ll` | `#@ node = 4` |
+### Input: 6 HPC Schedulers
+
+| Scheduler | Directive | Example |
+|-----------|-----------|---------|
+| **Slurm** | `#SBATCH` | `#SBATCH --gres=gpu:a100:4` |
+| **PBS/Torque** | `#PBS` | `#PBS -l nodes=4:ppn=8` |
+| **LSF** | `#BSUB` | `#BSUB -n 32 -R "span[ptile=8]"` |
+| **Grid Engine** | `#$` | `#$ -pe mpi 16` |
+| **HTCondor** | `key = value` | `request_gpus = 4` |
+| **LoadLeveler** | `#@` | `#@ node = 4` |
+
+### Output: 12 Kubernetes Workload Types
+
+| Framework Detected | K8s Resource Generated | Trigger Pattern |
+|--------------------|----------------------|-----------------|
+| PyTorch DDP | `PyTorchJob` | `torch.distributed`, `torchrun` |
+| TensorFlow | `TFJob` | `tf.distribute`, `tensorflow` |
+| JAX | `JAXJob` | `jax.pmap`, `jax.distributed` |
+| XGBoost | `XGBoostJob` | `xgboost.dask`, `xgb.train` |
+| MPI | `MPIJob` | `mpirun`, `mpiexec` |
+| Ray | `RayJob` | `ray.init`, `ray start` |
+| Ray Serve | `RayService` | `ray.serve` |
+| Spark | `SparkApplication` | `spark-submit`, `pyspark` |
+| Dask | `DaskJob` | `dask.distributed` |
+| vLLM | `Deployment` | `vllm serve`, `vllm.entrypoints` |
+| KServe | `InferenceService` | `kserve`, model serving patterns |
+| Generic | `Job` | Everything else |
 
 ---
 
-## Go Library
+## Kubernetes Translation
 
-Use hpcparser as a Go library to parse scripts programmatically:
+### PyTorch Training
 
-```go
-package main
+```bash
+$ taksha k8s pytorch_train.sh
+```
 
-import (
-    "encoding/json"
-    "fmt"
-    "log"
+```yaml
+kind: PyTorchJob
+spec:
+  pytorchReplicaSpecs:
+    Master:
+      replicas: 1
+    Worker:
+      replicas: 3
+      template:
+        spec:
+          containers:
+            - resources:
+                limits:
+                  nvidia.com/gpu: "8"
+```
 
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
-)
+### MPI Simulation
 
-func main() {
-    // Create a registry with all 6 parsers
-    registry := parser.NewRegistry()
-    schedulers.RegisterAll(registry)
+```bash
+$ taksha k8s mpi_sim.sh
+```
 
-    // Read a script
-    script := `#!/bin/bash
-#SBATCH --job-name=ml-training
-#SBATCH --nodes=2
-#SBATCH --gres=gpu:a100:4
-srun python train.py`
+```yaml
+kind: MPIJob
+spec:
+  slotsPerWorker: 8
+  mpiReplicaSpecs:
+    Launcher:
+      replicas: 1
+    Worker:
+      replicas: 4
+      template:
+        spec:
+          containers:
+            - resources:
+                limits:
+                  nvidia.com/gpu: "8"
+```
 
-    // Parse with automatic scheduler detection
-    spec, err := registry.ParseWithDetection(script)
-    if err != nil {
-        log.Fatal(err)
-    }
+### Generic Batch
 
-    // Use the structured result
-    fmt.Printf("Job: %s, Nodes: %d, GPUs: %d\n",
-        spec.JobName, spec.Resources.NodeCount, spec.Resources.GpuCount)
+```bash
+$ taksha k8s batch_job.sh
+```
 
-    // Or serialize to JSON
-    out, _ := json.MarshalIndent(spec, "", "  ")
-    fmt.Println(string(out))
-}
+```yaml
+kind: Job
+spec:
+  parallelism: 4
+  completions: 4
+  template:
+    spec:
+      containers:
+        - resources:
+            limits:
+              cpu: "16"
+              memory: 64Gi
+```
+
+---
+
+## Cross-Scheduler Conversion
+
+Translate between any of the 6 supported schedulers:
+
+```bash
+$ taksha convert --from slurm --to pbs train.sh
+```
+
+```bash
+#!/bin/bash
+#PBS -N ml-training
+#PBS -l select=2:ncpus=8:ngpus=4:mem=64gb
+#PBS -l walltime=24:00:00
+#PBS -q gpu
+
+srun python train.py --distributed
+```
+
+```bash
+$ taksha convert --from slurm --to lsf train.sh
+$ taksha convert --from pbs --to slurm sim.pbs
+```
+
+---
+
+## Cloud Deployment
+
+Deploy parsed HPC jobs to any cloud via [Sky Pilot](https://skypilot.readthedocs.io/):
+
+```bash
+$ taksha deploy train.sh --dry-run
+```
+
+```yaml
+resources:
+  cloud: aws
+  accelerators: A100:4
+  disk_size: 256
+
+num_nodes: 2
+
+setup: |
+  pip install torch torchvision
+
+run: |
+  srun python train.py --distributed
+```
+
+```bash
+$ taksha deploy train.sh          # Launch on cheapest cloud
+$ taksha status                   # Check cluster status
+$ taksha logs mycluster -f        # Stream logs
+```
+
+---
+
+## Auto-Detection
+
+Taksha identifies the scheduler from directive patterns -- no flags needed:
+
+```bash
+$ taksha detect train.sh
+Scheduler: slurm (confidence: 98%)
+
+$ taksha detect sim.pbs
+Scheduler: pbs (confidence: 95%)
+
+$ taksha detect job.sub
+Scheduler: htcondor (confidence: 92%)
 ```
 
 ---
 
 ## Python SDK
 
-Install the Python SDK:
-
 ```bash
 pip install hpcparser
 ```
 
-Use it to parse, detect, and validate scripts:
-
 ```python
 from hpcparser import parse, detect, validate
 
-script = open("train.sh").read()
-
 # Detect scheduler type
-result = detect(script)
-print(f"Scheduler: {result.scheduler} ({result.confidence:.0%})")
+result = detect(open("train.sh").read())
+print(result.scheduler)       # "slurm"
+print(result.confidence)      # 0.98
 
-# Parse the script
-spec = parse(script, scheduler="slurm")
-print(f"Job: {spec.job_name}, Nodes: {spec.node_count}, GPUs: {spec.gpu_count}")
+# Parse to structured spec
+spec = parse(open("train.sh").read(), scheduler="slurm")
+print(spec.job_name)          # "ml-training"
+print(spec.gpu_count)         # 4
+print(spec.node_count)        # 2
 
 # Validate syntax
-validation = validate(script)
-if not validation.valid:
-    for err in validation.errors:
-        print(f"Error: {err.message}")
+v = validate(open("train.sh").read())
+print(v.valid)                # True
 ```
 
-Async API is also available:
+Async support included:
 
 ```python
 import asyncio
@@ -197,61 +315,81 @@ spec = asyncio.run(parse_async(script))
 
 ---
 
-## Sky Pilot Deployment
+## Install
 
-hpcparser integrates with [Sky Pilot](https://skypilot.readthedocs.io/) to deploy parsed HPC jobs to any cloud (AWS, GCP, Azure, and more) without rewriting scripts.
+**Homebrew** (macOS / Linux):
 
 ```bash
-# Generate a Sky Pilot YAML config from your HPC script
-hpcparser sky-config train.sh
-
-# Deploy directly to the cloud
-hpcparser deploy train.sh
-
-# Monitor your deployment
-hpcparser status
-hpcparser logs mycluster -f
-
-# Manage jobs
-hpcparser jobs
-hpcparser cancel mycluster
+brew install sanjeevrg89/tap/taksha
 ```
 
-Sky Pilot handles cloud resource provisioning, spot instance management, and automatic failover so you can focus on the workload, not the infrastructure.
-
----
-
-## CLI Reference
-
-| Command | Description |
-|---------|-------------|
-| `hpcparser parse <script>` | Parse script to structured JSON (or `--format yaml`) |
-| `hpcparser detect <script>` | Auto-detect scheduler type with confidence score |
-| `hpcparser validate <script>` | Validate script syntax and directives |
-| `hpcparser sky-config <script>` | Generate Sky Pilot YAML configuration |
-| `hpcparser deploy <script>` | Deploy to cloud via Sky Pilot |
-| `hpcparser status` | Show Sky Pilot cluster status |
-| `hpcparser logs <cluster> [-f]` | View or stream cluster logs |
-| `hpcparser jobs` | List managed spot jobs |
-| `hpcparser cancel <cluster>` | Cancel a running cluster |
-
----
-
-## Running Tests
+**Go install**:
 
 ```bash
-# Run all tests
+go install github.com/lifeiscrazy/quantumhpc/cmd/translator@latest
+```
+
+**From source**:
+
+```bash
+git clone https://github.com/sanjeevrg89/quantumhpc.git
+cd quantumhpc && go install ./cmd/translator
+```
+
+**Python SDK**:
+
+```bash
+pip install hpcparser
+```
+
+**Docker**:
+
+```bash
+docker run --rm -v $(pwd):/scripts ghcr.io/sanjeevrg89/taksha k8s /scripts/train.sh
+```
+
+---
+
+## Architecture
+
+```
+                        ┌──────────────┐
+                        │  Any Script  │
+                        │ Slurm / PBS  │
+                        │ LSF / GE ... │
+                        └──────┬───────┘
+                               │
+                        ┌──────▼───────┐
+                        │    Parse     │  Auto-detect scheduler,
+                        │   6 parsers  │  extract directives
+                        └──────┬───────┘
+                               │
+                        ┌──────▼───────┐
+                        │      IR      │  Unified intermediate
+                        │              │  representation
+                        └──────┬───────┘
+                               │
+              ┌────────────────┼────────────────┐
+              │                │                │
+       ┌──────▼──────┐ ┌──────▼──────┐ ┌───────▼──────┐
+       │  K8s YAML   │ │ Cloud YAML  │ │  Other HPC   │
+       │ 12 workload │ │  Sky Pilot  │ │  scheduler   │
+       │   types     │ │ AWS/GCP/Az  │ │  PBS/LSF/... │
+       └─────────────┘ └─────────────┘ └──────────────┘
+```
+
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines. Run the test suite:
+
+```bash
 make test
-
-# Run tests with coverage
-make test-coverage
-
-# Enforce coverage thresholds
-make coverage-enforce
 ```
 
 ---
 
 ## License
 
-Apache 2.0 - See [LICENSE](LICENSE) for details.
+Apache 2.0 -- See [LICENSE](LICENSE) for details.

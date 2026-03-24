@@ -46,13 +46,13 @@ Supported target types:
   job           Plain Kubernetes Job
 
 Examples:
-  hpcparser k8s job.sh                    Auto-detect and generate K8s YAML
-  hpcparser k8s job.sh --type pytorchjob  Force PyTorchJob output
-  hpcparser k8s job.sh --type mpijob      Force MPIJob output
-  hpcparser k8s job.sh -o manifest.yaml   Write to file
-  hpcparser k8s job.sh --namespace ml     Set namespace
-  cat job.sh | hpcparser k8s --type job   Read from stdin
-  hpcparser k8s job.sh --dry-run          Show what would be generated`,
+  taksha k8s job.sh                    Auto-detect and generate K8s YAML
+  taksha k8s job.sh --type pytorchjob  Force PyTorchJob output
+  taksha k8s job.sh --type mpijob      Force MPIJob output
+  taksha k8s job.sh -o manifest.yaml   Write to file
+  taksha k8s job.sh --namespace ml     Set namespace
+  cat job.sh | taksha k8s --type job   Read from stdin
+  taksha k8s job.sh --dry-run          Show what would be generated`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runK8s,
 }

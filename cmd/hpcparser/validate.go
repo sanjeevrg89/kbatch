@@ -26,10 +26,10 @@ On failure, prints validation errors to stderr.
 Input can be from a file argument or from stdin (for piping).
 
 Examples:
-  hpcparser validate job.sh               Validate with auto-detection
-  hpcparser validate job.sh --scheduler slurm   Use Slurm parser explicitly
-  hpcparser validate job.sh --strict       Enable strict validation mode
-  cat job.sh | hpcparser validate          Validate from stdin
+  taksha validate job.sh               Validate with auto-detection
+  taksha validate job.sh --scheduler slurm   Use Slurm parser explicitly
+  taksha validate job.sh --strict       Enable strict validation mode
+  cat job.sh | taksha validate          Validate from stdin
 
 Exit Codes:
   0 - Script is valid

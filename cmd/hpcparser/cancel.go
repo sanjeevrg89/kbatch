@@ -25,9 +25,9 @@ Use --no-teardown to cancel jobs without tearing down the cluster (uses
 "sky cancel" instead of "sky down").
 
 Examples:
-  hpcparser cancel mycluster              Tear down cluster (cancels jobs)
-  hpcparser cancel mycluster --no-teardown           Cancel all jobs, keep cluster
-  hpcparser cancel mycluster 42 --no-teardown        Cancel specific job, keep cluster
+  taksha cancel mycluster              Tear down cluster (cancels jobs)
+  taksha cancel mycluster --no-teardown           Cancel all jobs, keep cluster
+  taksha cancel mycluster 42 --no-teardown        Cancel specific job, keep cluster
 
 This command wraps "sky down" (or "sky cancel" with --no-teardown) and
 requires the Sky Pilot CLI.`,

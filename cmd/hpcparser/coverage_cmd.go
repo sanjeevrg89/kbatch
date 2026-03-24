@@ -31,13 +31,13 @@ Shows which directives are supported, partially supported, ignored,
 or unsupported by each parser, along with test coverage status.
 
 Examples:
-  hpcparser coverage                         Show all schedulers (markdown)
-  hpcparser coverage --scheduler slurm       Filter to Slurm only
-  hpcparser coverage --format json           Output as JSON
-  hpcparser coverage --status partial,unsupported  Filter by status
-  hpcparser coverage --verify                CI gate: exit non-zero if untested
-  hpcparser coverage matrix                  Cross-scheduler equivalence grid
-  hpcparser coverage matrix --concept memory Filter matrix by concept`,
+  taksha coverage                         Show all schedulers (markdown)
+  taksha coverage --scheduler slurm       Filter to Slurm only
+  taksha coverage --format json           Output as JSON
+  taksha coverage --status partial,unsupported  Filter by status
+  taksha coverage --verify                CI gate: exit non-zero if untested
+  taksha coverage matrix                  Cross-scheduler equivalence grid
+  taksha coverage matrix --concept memory Filter matrix by concept`,
 	RunE: runCoverage,
 }
 
@@ -49,9 +49,9 @@ var coverageMatrixCmd = &cobra.Command{
 map to the same JobSpec fields across all schedulers.
 
 Examples:
-  hpcparser coverage matrix                  Full matrix (markdown)
-  hpcparser coverage matrix --format json    Full matrix (JSON)
-  hpcparser coverage matrix --concept memory Filter by concept name`,
+  taksha coverage matrix                  Full matrix (markdown)
+  taksha coverage matrix --format json    Full matrix (JSON)
+  taksha coverage matrix --concept memory Filter by concept name`,
 	RunE: runCoverageMatrix,
 }
 

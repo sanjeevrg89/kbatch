@@ -12,11 +12,11 @@ var statusCmd = &cobra.Command{
 If a cluster name is provided, shows only that cluster's status.
 Without a cluster name, shows all clusters.
 
-For managed spot jobs (launched with --spot), use "hpcparser jobs" instead.
+For managed spot jobs (launched with --spot), use "taksha jobs" instead.
 
 Examples:
-  hpcparser status              Show all clusters
-  hpcparser status mycluster    Show specific cluster status
+  taksha status              Show all clusters
+  taksha status mycluster    Show specific cluster status
 
 This command wraps "sky status" and requires the Sky Pilot CLI.`,
 	Args: cobra.MaximumNArgs(1),

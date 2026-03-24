@@ -30,9 +30,9 @@ Output format (JSON default, YAML via --format flag):
   }
 
 Examples:
-  hpcparser detect job.sh                     Detect scheduler type
-  hpcparser detect job.sh --format yaml       Output as YAML
-  cat job.sh | hpcparser detect               Detect from stdin`,
+  taksha detect job.sh                     Detect scheduler type
+  taksha detect job.sh --format yaml       Output as YAML
+  cat job.sh | taksha detect               Detect from stdin`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runDetect,
 }

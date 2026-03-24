@@ -14,8 +14,8 @@ var logsCmd = &cobra.Command{
 Use --follow/-f to stream logs in real-time.
 
 Examples:
-  hpcparser logs mycluster        Show logs
-  hpcparser logs mycluster -f     Stream logs in real-time
+  taksha logs mycluster        Show logs
+  taksha logs mycluster -f     Stream logs in real-time
 
 This command wraps "sky logs" and requires the Sky Pilot CLI.`,
 	Args: cobra.ExactArgs(1),

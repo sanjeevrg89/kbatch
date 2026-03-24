@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var version = "0.2.0"
+var version = "1.0.0"
 var commit = "none"
 var date = "unknown"
 
@@ -19,34 +19,31 @@ var date = "unknown"
 var registry *parser.Registry
 
 var rootCmd = &cobra.Command{
-	Use:   "hpcparser",
-	Short: "Parse HPC job scripts from any scheduler",
-	Long: `hpcparser v` + version + ` - Universal HPC job script parser
+	Use:   "taksha",
+	Short: "Taksha — Translate any HPC script to Kubernetes and Cloud",
+	Long: `Taksha — The universal HPC translator
 
-Parse job scripts from Slurm, PBS, LSF, Grid Engine, HTCondor, and LoadLeveler.
-Outputs structured JSON/YAML for programmatic consumption.
-
-Sky Pilot integration converts HPC scripts to cloud-native tasks, enabling
-seamless migration from on-premise clusters to cloud infrastructure.
-
-Examples:
-  hpcparser parse job.sh                 Parse and output as JSON
-  hpcparser parse job.sh --format yaml   Output as YAML
-  hpcparser detect job.sh                Detect scheduler type
-  hpcparser validate job.sh              Validate syntax
-  hpcparser sky-config job.sh            Generate Sky Pilot YAML
-  hpcparser deploy job.sh                Deploy to cloud via Sky Pilot
-  hpcparser status                       Show Sky Pilot cluster status
-  hpcparser cancel mycluster             Cancel cluster jobs
-  hpcparser logs mycluster -f            Stream cluster logs
-  hpcparser jobs                         Show managed spot job queue
-  hpcparser jobs cancel 42               Cancel managed spot job
-  hpcparser k8s job.sh                   Generate Kubernetes manifest
-  hpcparser k8s job.sh --type pytorchjob Force PyTorchJob output
+Named after Takshashila, the world's first university where civilizations
+shared knowledge. Taksha bridges HPC and Cloud — parse job scripts from
+any scheduler, translate to Kubernetes manifests, or deploy to any cloud.
 
 Supported Schedulers:
   Slurm (#SBATCH), PBS (#PBS), LSF (#BSUB),
-  Grid Engine (#$), HTCondor (.sub), LoadLeveler (#@)`,
+  Grid Engine (#$), HTCondor (.sub), LoadLeveler (#@)
+
+Kubernetes Targets:
+  PyTorchJob, TFJob, JAXJob, XGBoostJob, MPIJob,
+  RayJob, RayService, DaskJob, SparkApplication,
+  vLLM Deployment, InferenceService, Job
+
+Examples:
+  taksha parse job.sh                    Parse any HPC script to JSON
+  taksha k8s job.sh                      Auto-detect → K8s manifest
+  taksha k8s job.sh --type pytorchjob    Force PyTorchJob output
+  taksha convert --to pbs job.sh         Cross-scheduler translation
+  taksha deploy job.sh                   Deploy to cloud via SkyPilot
+  taksha detect job.sh                   Identify scheduler type
+  cat job.sh | taksha k8s --type rayjob  Pipe support`,
 	Version: version,
 }
 
