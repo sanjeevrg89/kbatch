@@ -46,12 +46,12 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'analytics-queue', got '%s'", sparkApp.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if sparkApp.Labels["quantum.io/cost-center"] != "DATA_TEAM" {
-		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", sparkApp.Labels["quantum.io/cost-center"])
+	if sparkApp.Labels["taksha.io/cost-center"] != "DATA_TEAM" {
+		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", sparkApp.Labels["taksha.io/cost-center"])
 	}
 
-	if sparkApp.Labels["quantum.io/workload-type"] != "spark" {
-		t.Errorf("Expected workload-type label 'spark', got '%s'", sparkApp.Labels["quantum.io/workload-type"])
+	if sparkApp.Labels["taksha.io/workload-type"] != "spark" {
+		t.Errorf("Expected workload-type label 'spark', got '%s'", sparkApp.Labels["taksha.io/workload-type"])
 	}
 
 	// Test API version and kind
@@ -93,8 +93,8 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected driver memory '32G', got '%s'", sparkApp.Spec.Driver.Memory)
 	}
 
-	if sparkApp.Spec.Driver.Labels["quantum.io/role"] != "driver" {
-		t.Errorf("Expected driver role label, got '%s'", sparkApp.Spec.Driver.Labels["quantum.io/role"])
+	if sparkApp.Spec.Driver.Labels["taksha.io/role"] != "driver" {
+		t.Errorf("Expected driver role label, got '%s'", sparkApp.Spec.Driver.Labels["taksha.io/role"])
 	}
 
 	// Test driver environment variables
@@ -155,8 +155,8 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected executor memory '32G', got '%s'", sparkApp.Spec.Executor.Memory)
 	}
 
-	if sparkApp.Spec.Executor.Labels["quantum.io/role"] != "executor" {
-		t.Errorf("Expected executor role label, got '%s'", sparkApp.Spec.Executor.Labels["quantum.io/role"])
+	if sparkApp.Spec.Executor.Labels["taksha.io/role"] != "executor" {
+		t.Errorf("Expected executor role label, got '%s'", sparkApp.Spec.Executor.Labels["taksha.io/role"])
 	}
 
 	// Test volumes
@@ -454,20 +454,20 @@ func TestSlurmToSparkJob_Labels(t *testing.T) {
 		t.Error("Missing or incorrect queue label")
 	}
 
-	if sparkApp.Labels["quantum.io/cost-center"] != "ANALYTICS_TEAM" {
+	if sparkApp.Labels["taksha.io/cost-center"] != "ANALYTICS_TEAM" {
 		t.Error("Missing or incorrect cost-center label")
 	}
 
-	if sparkApp.Labels["quantum.io/workload-type"] != "spark" {
+	if sparkApp.Labels["taksha.io/workload-type"] != "spark" {
 		t.Error("Missing or incorrect workload-type label")
 	}
 
 	// Test annotations
-	if sparkApp.Annotations["quantum.io/original-script"] != spec.Script {
+	if sparkApp.Annotations["taksha.io/original-script"] != spec.Script {
 		t.Error("Missing or incorrect original-script annotation")
 	}
 
-	if sparkApp.Annotations["quantum.io/submission-time"] == "" {
+	if sparkApp.Annotations["taksha.io/submission-time"] == "" {
 		t.Error("Missing submission-time annotation")
 	}
 }

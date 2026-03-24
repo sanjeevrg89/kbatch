@@ -1,0 +1,36 @@
+# CoreWeave Partner Configuration
+partner:
+  name: coreweave
+  display_name: "CoreWeave Cloud"
+  region: "us-east-1"
+
+translator:
+  namespace: "quantumhpc"
+  default_queue: "coreweave-default"
+
+kubernetes:
+  api_server: ""
+  cluster_name: "coreweave-prod"
+
+frameworks:
+  pytorch:
+    image: "docker.io/pytorch/pytorch:2.1.0-cuda11.8-cudnn8-runtime"
+    node_selector:
+      gpu.nvidia.com/class: "A100"
+  tensorflow:
+    image: "docker.io/tensorflow/tensorflow:2.14.0-gpu"
+    node_selector:
+      gpu.nvidia.com/class: "A100"
+  jax:
+    image: "docker.io/python:3.11-slim"
+  dask:
+    image: "ghcr.io/dask/dask:latest"
+    scheduler_image: "ghcr.io/dask/dask:latest"
+
+storage:
+  default_storage_class: "csi-s3"
+  shared_storage: "nfs-shared"
+
+networking:
+  service_type: "ClusterIP"
+  ingress_enabled: true

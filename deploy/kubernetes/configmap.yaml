@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quantum-config
+  namespace: quantumhpc
+data:
+  config.yaml: |
+    # QuantumHPC Translator Configuration
+    # Customize for your cloud environment
+
+    translator:
+      namespace: "quantumhpc"
+      default_queue: "default"
+
+    # Partner-specific settings (customize per deployment)
+    partner:
+      name: "your-cloud-provider"
+      region: "us-east-1"
+
+    # Framework defaults
+    frameworks:
+      pytorch:
+        image: "pytorch/pytorch:latest"
+      tensorflow:
+        image: "tensorflow/tensorflow:latest"
+      jax:
+        image: "python:3.11-slim"

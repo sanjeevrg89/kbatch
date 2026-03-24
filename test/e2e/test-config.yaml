@@ -1,0 +1,143 @@
+# QuantumHPC E2E Test Configuration
+# This file contains default configuration for E2E tests
+
+# Cluster configuration
+cluster:
+  # Type of cluster: kind, local, eks, aks, gke
+  type: kind
+
+  # Path to kubeconfig (for local/eks/aks/gke)
+  kubeconfig: ""
+
+  # Cluster name (for real clusters)
+  name: ""
+
+  # Kind-specific configuration
+  kind:
+    # Kind node image
+    image: "kindest/node:v1.29.0"
+
+    # Number of nodes (1 control plane + N workers)
+    nodes: 3
+
+    # Cluster name prefix
+    namePrefix: "quantumhpc-e2e"
+
+# Test configuration
+tests:
+  # Default test timeout
+  timeout: "30m"
+
+  # Run tests in parallel
+  parallel: false
+
+  # Skip cleanup after tests
+  skipCleanup: false
+
+  # Retain test namespace after tests
+  retainNamespace: false
+
+  # Test suites to run
+  suites:
+    jobSubmission: true
+    scheduler: true
+    parsers: true
+    translators: true
+    scaling: true
+    failover: false
+    performance: false
+
+# Artifacts configuration
+artifacts:
+  # Directory to store artifacts
+  directory: "/tmp/quantumhpc-e2e"
+
+  # Collect logs from all pods
+  collectLogs: true
+
+  # Collect events
+  collectEvents: true
+
+  # Collect node information
+  collectNodeInfo: true
+
+  # Generate test summary
+  generateSummary: true
+
+# Performance test configuration
+performance:
+  # Number of jobs for latency tests
+  latencyJobs: 50
+
+  # Number of pods for startup tests
+  startupPods: 20
+
+  # Duration for throughput tests
+  throughputDuration: "2m"
+
+  # Number of goroutines for concurrent tests
+  concurrentGoroutines: 10
+
+  # Jobs per goroutine
+  jobsPerGoroutine: 10
+
+# Scaling test configuration
+scaling:
+  # Number of pods for HPA tests
+  hpaPods: 2
+
+  # HPA min/max replicas
+  hpaMinReplicas: 2
+  hpaMaxReplicas: 10
+
+  # Load generator duration
+  loadDuration: "5m"
+
+# Parser test configuration
+parsers:
+  # Script types to test
+  types:
+    - slurm
+    - lsf
+    - pbs
+    - gridengine
+
+  # Validate resource mapping
+  validateResources: true
+
+  # Validate directive extraction
+  validateDirectives: true
+
+# Translator test configuration
+translators:
+  # Frameworks to test
+  frameworks:
+    - pytorch
+    - tensorflow
+    - ray
+    - mpi
+    - spark
+    - dask
+
+  # Number of workers for distributed training
+  workers: 2
+
+  # Test resource requirements
+  testResources: true
+
+# Scheduler test configuration
+scheduler:
+  # Test Kueue integration
+  testKueue: true
+
+  # Test Kubernetes native scheduling
+  testNative: true
+
+  # Test QuantumSlurm
+  testQuantumSlurm: false
+
+  # Test scheduler routing
+  testRouting: true
+
+  # Test failover
+  testFailover: false

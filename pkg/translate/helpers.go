@@ -87,7 +87,7 @@ func buildNodeSelector(spec *slurm.JobSpec) map[string]string {
 	// Add constraint-based selectors
 	if spec.Constraint != "" {
 		// Parse constraint (e.g., "gpu_a100", "nvlink")
-		selector["quantum.io/constraint"] = spec.Constraint
+		selector["taksha.io/constraint"] = spec.Constraint
 	}
 
 	return selector

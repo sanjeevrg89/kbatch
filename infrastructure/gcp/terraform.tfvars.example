@@ -1,0 +1,179 @@
+# QuantumHPC - GCP GKE Configuration Example
+# Copy this file to terraform.tfvars and customize for your environment
+#
+# Required: project_id (must be set)
+# Recommended: Customize region, cluster_name, and node pool sizes
+
+# =============================================================================
+# REQUIRED - GCP Project Configuration
+# =============================================================================
+
+# Your GCP Project ID (REQUIRED)
+# Find it: gcloud config get-value project
+project_id = "your-project-id"
+
+# =============================================================================
+# Core Configuration
+# =============================================================================
+
+# GCP region for deployment
+# Common regions with GPU availability: us-central1, us-west1, us-east1, europe-west4
+region = "us-central1"
+
+# GCP zone (for zonal resources)
+zone = "us-central1-a"
+
+# Environment name (used in resource naming)
+# Valid values: dev, staging, prod
+environment = "dev"
+
+# Base name for the GKE cluster
+# Full cluster name will be: quantum-{environment}
+cluster_name = "quantum"
+
+# Kubernetes version
+# Check available versions: gcloud container get-server-config --region us-central1
+kubernetes_version = "1.28"
+
+# Cost center label for billing
+cost_center = "quantum-hpc"
+
+# =============================================================================
+# Network Configuration
+# =============================================================================
+
+# VPC network CIDR
+network_cidr = "10.0.0.0/16"
+
+# Subnet CIDR for nodes
+subnet_cidr = "10.0.1.0/24"
+
+# CIDR for pods (secondary range)
+pods_cidr = "10.1.0.0/16"
+
+# CIDR for services (secondary range)
+services_cidr = "10.2.0.0/16"
+
+# CIDR for GKE master (private cluster)
+master_ipv4_cidr = "172.16.0.0/28"
+
+# =============================================================================
+# System Node Pool Configuration
+# =============================================================================
+
+# Machine type for system nodes (kube-system, monitoring, etc.)
+# Recommended: n2-standard-4 or larger
+system_machine_type = "n2-standard-4"
+
+# Number of system nodes (minimum 3 for HA)
+system_node_count = 3
+
+# =============================================================================
+# CPU Node Pool Configuration
+# =============================================================================
+
+# Machine type for CPU nodes
+# Recommended sizes:
+#   - n2-standard-8:  8 vCPU, 32 GB RAM
+#   - n2-standard-16: 16 vCPU, 64 GB RAM
+#   - n2-standard-32: 32 vCPU, 128 GB RAM
+#   - c2-standard-30: 30 vCPU, 120 GB RAM (compute-optimized)
+cpu_machine_type = "n2-standard-16"
+
+# CPU node pool sizing
+cpu_min_nodes = 1   # Minimum nodes (for cost savings)
+cpu_max_nodes = 10  # Maximum nodes (for scaling)
+
+# =============================================================================
+# GPU Node Pool Configuration
+# =============================================================================
+
+# Machine type for GPU nodes
+# Common GPU machine types:
+#   - a2-highgpu-1g:  12 vCPU, 85 GB RAM, 1x A100 40GB
+#   - a2-highgpu-2g:  24 vCPU, 170 GB RAM, 2x A100 40GB
+#   - a2-highgpu-4g:  48 vCPU, 340 GB RAM, 4x A100 40GB
+#   - a2-highgpu-8g:  96 vCPU, 680 GB RAM, 8x A100 40GB
+#   - a2-megagpu-16g: 96 vCPU, 1360 GB RAM, 16x A100 40GB
+#   - a3-highgpu-8g:  208 vCPU, 1872 GB RAM, 8x H100 80GB (preview)
+gpu_machine_type = "a2-highgpu-1g"
+
+# GPU accelerator type
+# Options:
+#   - nvidia-tesla-a100: A100 40GB/80GB
+#   - nvidia-l4:         L4 24GB (inference-optimized)
+#   - nvidia-tesla-t4:   T4 16GB (cost-effective)
+#   - nvidia-h100-80gb:  H100 80GB (preview)
+gpu_accelerator_type = "nvidia-tesla-a100"
+
+# Number of GPUs per node (depends on machine type)
+gpu_accelerator_count = 1
+
+# GPU node pool sizing
+gpu_min_nodes = 0   # Scale to zero when no GPU workloads
+gpu_max_nodes = 20  # Maximum GPU nodes
+
+# =============================================================================
+# HPC Features
+# =============================================================================
+
+# Enable GVNic (Google Virtual NIC) for high-performance networking
+# Recommended for HPC workloads
+enable_gvnic = true
+
+# Enable compact placement for GPU nodes
+# Places GPU nodes close together for lower network latency
+enable_compact_placement = true
+
+# Enable spot VMs for cost savings (up to 91% discount)
+# Note: Spot instances can be preempted at any time
+enable_spot = false
+
+# =============================================================================
+# Storage Configuration
+# =============================================================================
+
+# Enable Google Cloud Filestore for shared storage
+# Required for distributed training with shared datasets
+enable_filestore = true
+
+# Filestore tier
+# Options:
+#   - BASIC_HDD:       1-63.9 TB, 100 MB/s
+#   - BASIC_SSD:       1-63.9 TB, 1200 MB/s (recommended)
+#   - HIGH_SCALE_SSD:  10-100 TB, 2.4 GB/s
+#   - ENTERPRISE:      1-10 TB, 1.2 GB/s (regional HA)
+filestore_tier = "BASIC_SSD"
+
+# Filestore capacity in GB (minimum 1024 GB for BASIC_SSD)
+filestore_capacity_gb = 1024
+
+# =============================================================================
+# GKE Features
+# =============================================================================
+
+# Enable Workload Identity for secure pod-level IAM
+# Recommended for production workloads
+enable_workload_identity = true
+
+# Enable Vertical Pod Autoscaler
+# Automatically adjusts CPU/memory requests
+enable_vertical_pod_autoscaling = true
+
+# Enable Binary Authorization
+# Enforces deploy-time security policies
+enable_binary_authorization = false
+
+# GKE release channel
+# Options: RAPID (latest), REGULAR (default), STABLE (conservative)
+release_channel = "REGULAR"
+
+# =============================================================================
+# Monitoring
+# =============================================================================
+
+# Enable Cloud Logging
+enable_cloud_logging = true
+
+# Enable Cloud Monitoring
+enable_cloud_monitoring = true

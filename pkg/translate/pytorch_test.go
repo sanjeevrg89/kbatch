@@ -40,8 +40,8 @@ func TestSlurmToPyTorchJob(t *testing.T) {
 		t.Errorf("Expected queue label 'gpu-queue', got '%s'", job.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if job.Labels["quantum.io/cost-center"] != "QUANT_DESK" {
-		t.Errorf("Expected cost-center label 'QUANT_DESK', got '%s'", job.Labels["quantum.io/cost-center"])
+	if job.Labels["taksha.io/cost-center"] != "QUANT_DESK" {
+		t.Errorf("Expected cost-center label 'QUANT_DESK', got '%s'", job.Labels["taksha.io/cost-center"])
 	}
 
 	// Test replicas

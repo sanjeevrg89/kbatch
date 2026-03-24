@@ -46,12 +46,12 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 			Namespace: "default", // TODO: Make configurable
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/workload-type":  "pytorch",
+				"taksha.io/workload-type":  "pytorch",
 			},
 			Annotations: map[string]string{
-				"quantum.io/original-script": spec.Script,
-				"quantum.io/submission-time": time.Now().Format(time.RFC3339),
-				"quantum.io/source-file":     spec.SourceFile,
+				"taksha.io/original-script": spec.Script,
+				"taksha.io/submission-time": time.Now().Format(time.RFC3339),
+				"taksha.io/source-file":     spec.SourceFile,
 			},
 		},
 		Spec: pytorchv1.PyTorchJobSpec{
@@ -66,10 +66,10 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 
 	// Add cost tracking labels
 	if spec.Account != "" {
-		job.Labels["quantum.io/cost-center"] = spec.Account
+		job.Labels["taksha.io/cost-center"] = spec.Account
 	}
 	if user := os.Getenv("USER"); user != "" {
-		job.Labels["quantum.io/user"] = user
+		job.Labels["taksha.io/user"] = user
 	}
 
 	// Add worker replicas if multi-node
@@ -109,7 +109,7 @@ func createPodTemplate(spec *slurm.JobSpec, isMaster bool) corev1.PodTemplateSpe
 	template := corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
 			Labels: map[string]string{
-				"quantum.io/workload-type": "pytorch",
+				"taksha.io/workload-type": "pytorch",
 			},
 		},
 		Spec: corev1.PodSpec{

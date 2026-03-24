@@ -47,12 +47,12 @@ func TestSlurmToDaskJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'analytics-queue', got '%s'", daskCluster.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if daskCluster.Labels["quantum.io/cost-center"] != "DATA_TEAM" {
-		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", daskCluster.Labels["quantum.io/cost-center"])
+	if daskCluster.Labels["taksha.io/cost-center"] != "DATA_TEAM" {
+		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", daskCluster.Labels["taksha.io/cost-center"])
 	}
 
-	if daskCluster.Labels["quantum.io/workload-type"] != "dask" {
-		t.Errorf("Expected workload-type label 'dask', got '%s'", daskCluster.Labels["quantum.io/workload-type"])
+	if daskCluster.Labels["taksha.io/workload-type"] != "dask" {
+		t.Errorf("Expected workload-type label 'dask', got '%s'", daskCluster.Labels["taksha.io/workload-type"])
 	}
 
 	// Test API version and kind
@@ -568,24 +568,24 @@ func TestSlurmToDaskJob_Labels(t *testing.T) {
 		t.Error("Missing or incorrect queue label")
 	}
 
-	if daskCluster.Labels["quantum.io/cost-center"] != "ANALYTICS_TEAM" {
+	if daskCluster.Labels["taksha.io/cost-center"] != "ANALYTICS_TEAM" {
 		t.Error("Missing or incorrect cost-center label")
 	}
 
-	if daskCluster.Labels["quantum.io/workload-type"] != "dask" {
+	if daskCluster.Labels["taksha.io/workload-type"] != "dask" {
 		t.Error("Missing or incorrect workload-type label")
 	}
 
-	if daskCluster.Labels["quantum.io/user"] == "" {
+	if daskCluster.Labels["taksha.io/user"] == "" {
 		t.Error("Missing user label")
 	}
 
 	// Test annotations
-	if daskCluster.Annotations["quantum.io/original-script"] != spec.Script {
+	if daskCluster.Annotations["taksha.io/original-script"] != spec.Script {
 		t.Error("Missing or incorrect original-script annotation")
 	}
 
-	if daskCluster.Annotations["quantum.io/submission-time"] == "" {
+	if daskCluster.Annotations["taksha.io/submission-time"] == "" {
 		t.Error("Missing submission-time annotation")
 	}
 }

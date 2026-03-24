@@ -48,12 +48,12 @@ func TestSlurmToRayJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'gpu-queue', got '%s'", rayJob.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if rayJob.Labels["quantum.io/cost-center"] != "ML_TEAM" {
-		t.Errorf("Expected cost-center label 'ML_TEAM', got '%s'", rayJob.Labels["quantum.io/cost-center"])
+	if rayJob.Labels["taksha.io/cost-center"] != "ML_TEAM" {
+		t.Errorf("Expected cost-center label 'ML_TEAM', got '%s'", rayJob.Labels["taksha.io/cost-center"])
 	}
 
-	if rayJob.Labels["quantum.io/workload-type"] != "ray" {
-		t.Errorf("Expected workload-type label 'ray', got '%s'", rayJob.Labels["quantum.io/workload-type"])
+	if rayJob.Labels["taksha.io/workload-type"] != "ray" {
+		t.Errorf("Expected workload-type label 'ray', got '%s'", rayJob.Labels["taksha.io/workload-type"])
 	}
 
 	// Test entrypoint
@@ -486,8 +486,8 @@ func TestSlurmToRayService(t *testing.T) {
 		t.Errorf("Expected service name 'ray-serve-12345', got '%s'", rayService.Name)
 	}
 
-	if rayService.Labels["quantum.io/workload-type"] != "rayserve" {
-		t.Errorf("Expected workload-type 'rayserve', got '%s'", rayService.Labels["quantum.io/workload-type"])
+	if rayService.Labels["taksha.io/workload-type"] != "rayserve" {
+		t.Errorf("Expected workload-type 'rayserve', got '%s'", rayService.Labels["taksha.io/workload-type"])
 	}
 
 	// Test cluster spec

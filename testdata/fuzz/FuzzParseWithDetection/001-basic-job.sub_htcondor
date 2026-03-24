@@ -1,0 +1,15 @@
+# Basic HTCondor submit file
+# Runs a simple single-core job
+
+executable = /home/user/my_program
+arguments = --input data.txt --output results.txt
+
+output = basic-test.$(Cluster).$(Process).out
+error = basic-test.$(Cluster).$(Process).err
+log = basic-test.$(Cluster).log
+
+request_cpus = 1
+request_memory = 8 GB
+request_disk = 10 GB
+
+queue 1

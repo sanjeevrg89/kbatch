@@ -1,0 +1,13 @@
+# QuantumHPC - GCP Foundation Configuration
+# Copy this file to terraform.tfvars and update values
+
+project_id  = "quantum-hpc-prod"
+region      = "us-central1"
+environment = "prod"
+
+subnet_cidr   = "10.1.0.0/20"
+pods_cidr     = "10.1.16.0/20"
+services_cidr = "10.1.32.0/20"
+
+# Same project if management cluster is in GCP
+management_cluster_project_id = "quantum-hpc-prod"

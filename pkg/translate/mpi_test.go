@@ -49,12 +49,12 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'hpc-queue', got '%s'", mpiJob.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if mpiJob.Labels["quantum.io/cost-center"] != "HPC_TEAM" {
-		t.Errorf("Expected cost-center label 'HPC_TEAM', got '%s'", mpiJob.Labels["quantum.io/cost-center"])
+	if mpiJob.Labels["taksha.io/cost-center"] != "HPC_TEAM" {
+		t.Errorf("Expected cost-center label 'HPC_TEAM', got '%s'", mpiJob.Labels["taksha.io/cost-center"])
 	}
 
-	if mpiJob.Labels["quantum.io/workload-type"] != "mpi" {
-		t.Errorf("Expected workload-type label 'mpi', got '%s'", mpiJob.Labels["quantum.io/workload-type"])
+	if mpiJob.Labels["taksha.io/workload-type"] != "mpi" {
+		t.Errorf("Expected workload-type label 'mpi', got '%s'", mpiJob.Labels["taksha.io/workload-type"])
 	}
 
 	// Test SlotsPerWorker
@@ -688,24 +688,24 @@ func TestSlurmToMPIJob_Labels(t *testing.T) {
 		t.Error("Missing or incorrect queue label")
 	}
 
-	if mpiJob.Labels["quantum.io/cost-center"] != "HPC_TEAM" {
+	if mpiJob.Labels["taksha.io/cost-center"] != "HPC_TEAM" {
 		t.Error("Missing or incorrect cost-center label")
 	}
 
-	if mpiJob.Labels["quantum.io/workload-type"] != "mpi" {
+	if mpiJob.Labels["taksha.io/workload-type"] != "mpi" {
 		t.Error("Missing or incorrect workload-type label")
 	}
 
-	if mpiJob.Labels["quantum.io/user"] == "" {
+	if mpiJob.Labels["taksha.io/user"] == "" {
 		t.Error("Missing user label")
 	}
 
 	// Test annotations
-	if mpiJob.Annotations["quantum.io/original-script"] != spec.Script {
+	if mpiJob.Annotations["taksha.io/original-script"] != spec.Script {
 		t.Error("Missing or incorrect original-script annotation")
 	}
 
-	if mpiJob.Annotations["quantum.io/submission-time"] == "" {
+	if mpiJob.Annotations["taksha.io/submission-time"] == "" {
 		t.Error("Missing submission-time annotation")
 	}
 }

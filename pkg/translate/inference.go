@@ -67,13 +67,13 @@ func SlurmToInferenceService(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "kserve",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "kserve",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: InferenceServiceSpec{
@@ -120,13 +120,13 @@ func SlurmToVLLMDeployment(spec *slurm.JobSpec) (runtime.Object, error) {
 			Labels: map[string]string{
 				"app":                       spec.Name,
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "vllm",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "vllm",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: appsv1.DeploymentSpec{
@@ -220,13 +220,13 @@ func SlurmToBatchJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "batch",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "batch",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: batchv1.JobSpec{

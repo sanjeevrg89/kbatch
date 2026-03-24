@@ -74,13 +74,13 @@ func SlurmToDaskJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "dask",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "dask",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: DaskClusterSpec{

@@ -1,0 +1,15 @@
+# HTCondor submit file with universe selection
+# Tests different execution universes
+
+universe = vanilla
+executable = /home/user/my_vanilla_job
+arguments = --config job.conf
+
+output = universe-test.$(Cluster).$(Process).out
+error = universe-test.$(Cluster).$(Process).err
+log = universe-test.$(Cluster).log
+
+request_cpus = 1
+request_memory = 4 GB
+
+queue 1

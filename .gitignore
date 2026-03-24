@@ -1,3 +1,31 @@
 
 # Archive - legacy code, not part of active build
 archive/
+node_modules/
+*.pyc
+__pycache__/
+dist/
+build/
+tests.test
+*.test
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+tfplan
+.terraform.lock.hcl
+
+# Go binaries
+bin/
+quantum
+status-sync
+hpcparser
+meta-scheduler
+simulation
+symphony2k8s
+api-server
+coverage.out
+coverage_*.out
+coverage.test
+*.test

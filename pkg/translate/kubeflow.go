@@ -39,13 +39,13 @@ func SlurmToTensorFlowJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "tensorflow",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "tensorflow",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.TFJobSpec{
@@ -96,13 +96,13 @@ func SlurmToJAXJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "jax",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "jax",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.JAXJobSpec{
@@ -144,13 +144,13 @@ func SlurmToXGBoostJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "xgboost",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "xgboost",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.XGBoostJobSpec{
@@ -188,13 +188,13 @@ func SlurmToMPIJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "mpi",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "mpi",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.MPIJobSpec{
@@ -420,8 +420,8 @@ func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, res
 	// Annotate GPU pods for DCGM exporter sidecar (Prometheus scraping)
 	if spec.GPUsPerNode > 0 {
 		tmpl.ObjectMeta.Annotations = map[string]string{
-			"quantum.io/dcgm-exporter":     "true",
-			"quantum.io/dcgm-metrics-port": "9400",
+			"taksha.io/dcgm-exporter":     "true",
+			"taksha.io/dcgm-metrics-port": "9400",
 			"prometheus.io/scrape":         "true",
 			"prometheus.io/port":           "9400",
 			"prometheus.io/path":           "/metrics",

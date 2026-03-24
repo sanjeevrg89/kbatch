@@ -31,13 +31,13 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "ray",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "ray",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: rayv1.RayJobSpec{
@@ -144,13 +144,13 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "rayserve",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "rayserve",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: rayv1.RayServiceSpec{

@@ -92,13 +92,13 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"quantum.io/cost-center":    spec.Account,
-				"quantum.io/user":           getCurrentUser(),
-				"quantum.io/workload-type":  "spark",
+				"taksha.io/cost-center":    spec.Account,
+				"taksha.io/user":           getCurrentUser(),
+				"taksha.io/workload-type":  "spark",
 			},
 			Annotations: map[string]string{
-				"quantum.io/submission-time": getCurrentTime(),
-				"quantum.io/original-script": spec.Script,
+				"taksha.io/submission-time": getCurrentTime(),
+				"taksha.io/original-script": spec.Script,
 			},
 		},
 		Spec: SparkApplicationSpec{
@@ -115,7 +115,7 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 				CoreLimit: fmt.Sprintf("%d", spec.CPUsPerTask),
 				Memory:    memoryStr,
 				Labels: map[string]string{
-					"quantum.io/role": "driver",
+					"taksha.io/role": "driver",
 				},
 				VolumeMounts: []corev1.VolumeMount{
 					{
@@ -131,7 +131,7 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 				Instances: executorInstances,
 				Memory:    memoryStr,
 				Labels: map[string]string{
-					"quantum.io/role": "executor",
+					"taksha.io/role": "executor",
 				},
 				VolumeMounts: []corev1.VolumeMount{
 					{

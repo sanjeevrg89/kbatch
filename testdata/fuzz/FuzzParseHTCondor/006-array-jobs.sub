@@ -1,0 +1,16 @@
+# HTCondor array job (cluster with multiple processes)
+# Runs 100 independent tasks
+
+universe = vanilla
+executable = /home/user/process_data.py
+arguments = --index $(Process)
+
+output = array-test.$(Cluster).$(Process).out
+error = array-test.$(Cluster).$(Process).err
+log = array-test.$(Cluster).log
+
+request_cpus = 2
+request_memory = 4 GB
+
+# Submit 100 jobs in the cluster
+queue 100
