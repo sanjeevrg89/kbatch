@@ -34,6 +34,10 @@ func SlurmToTensorFlowJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	envVars := buildTensorFlowEnvironment(spec)
 
 	job := &tfjobv1.TFJob{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "kubeflow.org/v1",
+			Kind:       "TFJob",
+		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
 			Namespace: "default",
@@ -91,6 +95,10 @@ func SlurmToJAXJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	envVars := buildJAXEnvironment(spec)
 
 	job := &tfjobv1.JAXJob{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "kubeflow.org/v1",
+			Kind:       "JAXJob",
+		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
 			Namespace: "default",
@@ -139,6 +147,10 @@ func SlurmToXGBoostJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	envVars := buildXGBoostEnvironment(spec)
 
 	job := &tfjobv1.XGBoostJob{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "kubeflow.org/v1",
+			Kind:       "XGBoostJob",
+		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
 			Namespace: "default",
@@ -183,6 +195,10 @@ func SlurmToMPIJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	envVars := buildMPIEnvironment(spec)
 
 	job := &tfjobv1.MPIJob{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "kubeflow.org/v1",
+			Kind:       "MPIJob",
+		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
 			Namespace: "default",

@@ -26,6 +26,10 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 	envVars := buildRayEnvironment(spec, workloadType)
 
 	job := &rayv1.RayJob{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "ray.io/v1",
+			Kind:       "RayJob",
+		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
 			Namespace: "default",
@@ -139,6 +143,10 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 	envVars := buildRayEnvironment(spec, slurm.WorkloadTypeRayServe)
 
 	service := &rayv1.RayService{
+		TypeMeta: metav1.TypeMeta{
+			APIVersion: "ray.io/v1",
+			Kind:       "RayService",
+		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
 			Namespace: "default",
