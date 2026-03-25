@@ -94,6 +94,7 @@ kubectl get pytorchjobs
 ## What's Next
 
 - [Installation](installation.md) -- all install methods including Docker and Python SDK
+- [How Taksha Works](guides/how-taksha-works.md) -- end-to-end walkthrough with architecture diagrams
 - [Architecture](concepts/architecture.md) -- how the parser pipeline works
 - [CLI Reference](reference/cli.md) -- every command and flag
 - [Intelligence Guide](guides/intelligence.md) -- deep dive into all 10 optimization modules

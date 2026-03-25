@@ -308,6 +308,8 @@ docker run --rm -v $(pwd):/scripts ghcr.io/sanjeevrg89/taksha intelligence /scri
 
 ## Architecture
 
+Interactive diagrams: [High-Level](https://excalidraw.com/#json=dHm7BJ8lvHBkuL5QS-M7D,jykAbW9Xaon1Rodhj_RL8w) | [Intelligence Engine](https://excalidraw.com/#json=4lnzAsLp28Tqmprhsbd65,-TBdU8W2FyudWq_1dyBr4g) | [End-to-End Flow](https://excalidraw.com/#json=3twX0WbtvMHHdUofcKMOx,cz5A9dxxIuWmIus6XuGH3w)
+
 ```
                         ┌──────────────┐
                         │  Any Script  │
@@ -356,6 +358,7 @@ is stateless, independently testable, and follows the same contract: accept a
 | Guide | Description |
 |---|---|
 | [Getting Started](docs/getting-started.md) | Install, parse, translate in 5 minutes |
+| [How Taksha Works](docs/guides/how-taksha-works.md) | End-to-end walkthrough with architecture diagrams |
 | [Intelligence Guide](docs/guides/intelligence.md) | Deep dive into all 10 modules |
 | [Slurm to Kubernetes](docs/guides/slurm-to-kubernetes.md) | The most common migration path |
 | [CLI Reference](docs/reference/cli.md) | Every command and flag |

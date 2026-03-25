@@ -2,6 +2,14 @@
 
 Taksha is a compiler pipeline for HPC job scripts. It reads scheduler-specific input and produces scheduler-agnostic intermediate representation (IR), which downstream translators consume to generate Kubernetes manifests, SkyPilot YAML, or other scheduler scripts.
 
+**Visual Diagrams** (interactive, editable):
+
+- [High-Level Architecture](https://excalidraw.com/#json=dHm7BJ8lvHBkuL5QS-M7D,jykAbW9Xaon1Rodhj_RL8w) -- Full platform overview
+- [Intelligence Engine Detail](https://excalidraw.com/#json=4lnzAsLp28Tqmprhsbd65,-TBdU8W2FyudWq_1dyBr4g) -- 10 modules across 3 tiers
+- [End-to-End Flow](https://excalidraw.com/#json=3twX0WbtvMHHdUofcKMOx,cz5A9dxxIuWmIus6XuGH3w) -- Script to deployed workload
+
+See also: [How Taksha Works](../guides/how-taksha-works.md) for a detailed walkthrough.
+
 ## Pipeline Overview
 
 ```
