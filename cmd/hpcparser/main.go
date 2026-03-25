@@ -79,6 +79,9 @@ func main() {
 	// Direct apply to Kubernetes cluster
 	rootCmd.AddCommand(applyCmd)
 
+	// Intelligence analysis engine
+	rootCmd.AddCommand(intelligenceCmd)
+
 	// Environment variable tools
 	rootCmd.AddCommand(envvarCmd)
 
