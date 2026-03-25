@@ -16,8 +16,10 @@ carbon footprint. All before your workload touches a GPU.
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/Tests-700%2B_passing-brightgreen)]()
 [![Intelligence](https://img.shields.io/badge/Intelligence-10_modules-blueviolet)]()
+[![Schedulers](https://img.shields.io/badge/Schedulers-6_supported-blue)]()
+[![K8s Targets](https://img.shields.io/badge/K8s_Targets-12_types-green)]()
 
-[Quick Start](#quick-start) · [Intelligence](#intelligence-engine) · [K8s Translation](#kubernetes-translation) · [Cloud Deploy](#cloud-deployment) · [Architecture](#architecture)
+[Quick Start](#quick-start) · [Intelligence](#intelligence-engine) · [K8s Translation](#kubernetes-translation) · [CLI Commands](#all-commands) · [Architecture](#architecture)
 
 </div>
 
@@ -41,6 +43,8 @@ Other tools translate HPC scripts. Taksha is the only platform that **thinks abo
 | Profiling injection | No | PyTorch/TF/JAX profiler code generation |
 | Carbon-aware scheduling | No | 9-region emissions DB, temporal shifting |
 | Historical learning | No | Recommends from best past runs |
+| Cross-scheduler env vars | No | Full variable equivalence mapping across 6 schedulers |
+| Directive coverage CI gate | No | `--verify` exits non-zero if untested directives exist |
 
 ---
 
@@ -51,14 +55,17 @@ Other tools translate HPC scripts. Taksha is the only platform that **thinks abo
 brew install sanjeevrg89/tap/taksha       # macOS/Linux
 # or: go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
 
+# Validate -- check your script for errors
+taksha validate train.sh
+
 # Translate -- Slurm to Kubernetes
 taksha k8s train.sh > job.yaml
 
 # Analyze -- full intelligence report before you run
 taksha intelligence train.sh
 
-# Apply -- deploy directly
-taksha apply train.sh
+# Apply -- deploy directly to your cluster
+taksha apply train.sh --namespace ml --wait
 ```
 
 ---
@@ -168,6 +175,13 @@ See the [Intelligence Guide](docs/guides/intelligence.md) for detailed documenta
 | **HTCondor** | `key = value` | `request_gpus = 4` |
 | **LoadLeveler** | `#@` | `#@ node = 4` |
 
+Auto-detection runs all 6 parsers and picks the highest confidence match:
+
+```bash
+$ taksha detect train.sh
+Scheduler: slurm (confidence: 98%)
+```
+
 ### Output: 12 Kubernetes Workload Types
 
 | Framework Detected | K8s Resource Generated | Trigger Pattern |
@@ -208,6 +222,13 @@ srun python train.py --distributed                 containers:
                                                            nvidia.com/gpu: "4"
 ```
 
+```bash
+taksha k8s train.sh                      # Auto-detect framework, generate YAML
+taksha k8s train.sh --type mpijob        # Override workload type
+taksha k8s train.sh -o manifest.yaml     # Write to file
+taksha k8s train.sh --namespace ml       # Set namespace
+```
+
 ### One-Command Deploy
 
 ```bash
@@ -224,8 +245,39 @@ Translate between any of the 6 supported schedulers:
 
 ```bash
 $ taksha convert --from slurm --to pbs train.sh
-$ taksha convert --from pbs --to lsf sim.pbs
-$ taksha convert --from lsf --to slurm job.bsub
+```
+
+```bash
+#!/bin/bash
+#PBS -N ml-training
+#PBS -l select=2:ncpus=8:ngpus=4:mem=64gb
+#PBS -l walltime=24:00:00
+#PBS -q gpu
+
+srun python train.py --distributed
+```
+
+```bash
+$ taksha convert --from slurm --to lsf train.sh
+$ taksha convert --from pbs --to slurm sim.pbs
+$ taksha convert --to gridengine job.sh         # Auto-detect source
+```
+
+### Environment Variable Cross-Reference
+
+Map environment variables across schedulers:
+
+```bash
+$ taksha envvar lookup SLURM_JOB_ID
+SLURM_JOB_ID (Slurm) equivalents:
+  PBS:          PBS_JOBID
+  LSF:          LSB_JOBID
+  Grid Engine:  JOB_ID
+  HTCondor:     ClusterId
+  LoadLeveler:  LOADL_STEP_ID
+
+$ taksha envvar lookup SLURM_JOB_ID --target pbs --json
+$ taksha envvar list --scheduler slurm --class runtime
 ```
 
 ---
@@ -235,24 +287,49 @@ $ taksha convert --from lsf --to slurm job.bsub
 Deploy to any cloud via [SkyPilot](https://skypilot.readthedocs.io/):
 
 ```bash
-$ taksha deploy train.sh          # Launch on cheapest cloud
-$ taksha deploy train.sh --spot   # Use spot instances
-$ taksha status                   # Check cluster status
-$ taksha logs mycluster -f        # Stream logs
+$ taksha deploy train.sh                 # Launch on cheapest cloud
+$ taksha deploy train.sh --spot          # Use spot/preemptible instances
+$ taksha deploy train.sh --max-cost 2.50 # Cap hourly cost
+$ taksha deploy train.sh --infra aws     # Target specific cloud
+
+$ taksha status                          # Check cluster status
+$ taksha logs mycluster -f               # Stream logs
+$ taksha cancel mycluster                # Tear down
+$ taksha jobs                            # Managed spot job queue
+```
+
+Generate SkyPilot YAML without launching:
+
+```bash
+$ taksha sky-config train.sh > task.yaml
 ```
 
 ---
 
-## Auto-Detection
+## Script Validation
 
-Taksha identifies the scheduler from directive patterns -- no flags needed:
+Check scripts for syntax errors without generating output:
 
 ```bash
-$ taksha detect train.sh
-Scheduler: slurm (confidence: 98%)
+$ taksha validate train.sh
+OK: valid (slurm, 0 warnings)
 
-$ taksha detect sim.pbs
-Scheduler: pbs (confidence: 95%)
+$ taksha validate train.sh --strict      # Fail on any warning
+$ taksha validate train.sh -s slurm      # Explicit scheduler
+```
+
+---
+
+## Directive Coverage
+
+Report which directives each parser supports -- useful for CI gates:
+
+```bash
+$ taksha coverage --scheduler slurm
+$ taksha coverage --status partial,unsupported   # Filter by status
+$ taksha coverage --verify                       # CI gate: exit non-zero if untested
+$ taksha coverage matrix                         # Cross-scheduler equivalence grid
+$ taksha coverage matrix --concept memory        # Filter by concept
 ```
 
 ---
@@ -266,14 +343,60 @@ pip install hpcparser
 ```python
 from hpcparser import parse, detect, validate
 
+# Detect scheduler type
 result = detect(open("train.sh").read())
 print(result.scheduler)       # "slurm"
 print(result.confidence)      # 0.98
 
+# Parse to structured spec
 spec = parse(open("train.sh").read(), scheduler="slurm")
 print(spec.job_name)          # "ml-training"
 print(spec.gpu_count)         # 4
+print(spec.node_count)        # 2
+
+# Validate syntax
+v = validate(open("train.sh").read())
+print(v.valid)                # True
 ```
+
+Async support:
+
+```python
+import asyncio
+from hpcparser import parse_async
+
+spec = asyncio.run(parse_async(script))
+```
+
+---
+
+## All Commands
+
+| Command | Description |
+|---|---|
+| `taksha parse` | Parse any HPC script to structured JSON/YAML |
+| `taksha k8s` | Generate Kubernetes manifest (12 workload types) |
+| `taksha apply` | Translate and deploy directly to Kubernetes |
+| `taksha intelligence` | Run 10-module intelligence analysis |
+| `taksha convert` | Cross-scheduler translation (6 schedulers) |
+| `taksha deploy` | Deploy to cloud via SkyPilot |
+| `taksha detect` | Identify scheduler type with confidence score |
+| `taksha validate` | Check script syntax without translation |
+| `taksha envvar lookup` | Cross-reference environment variables |
+| `taksha envvar list` | List known scheduler variables |
+| `taksha coverage` | Directive coverage reporting |
+| `taksha coverage matrix` | Cross-scheduler equivalence grid |
+| `taksha sky-config` | Generate SkyPilot YAML |
+| `taksha status` | Check SkyPilot cluster status |
+| `taksha logs` | Stream SkyPilot cluster logs |
+| `taksha cancel` | Cancel jobs / tear down clusters |
+| `taksha jobs` | Manage spot job queue |
+| `taksha completion` | Shell completion (bash/zsh/fish) |
+
+Every command supports stdin piping and follows stdout/stderr conventions
+(data to stdout, diagnostics to stderr).
+
+See the full [CLI Reference](docs/reference/cli.md) for all flags and options.
 
 ---
 
@@ -298,10 +421,24 @@ git clone https://github.com/sanjeevrg89/taksha.git
 cd quantumhpc && make build
 ```
 
+**Python SDK**:
+
+```bash
+pip install hpcparser
+```
+
 **Docker**:
 
 ```bash
 docker run --rm -v $(pwd):/scripts ghcr.io/sanjeevrg89/taksha intelligence /scripts/train.sh
+```
+
+**Shell completion**:
+
+```bash
+source <(taksha completion bash)
+source <(taksha completion zsh)
+taksha completion fish | source
 ```
 
 ---
@@ -349,7 +486,7 @@ The intelligence engine operates on the same IR as the translators. Every module
 is stateless, independently testable, and follows the same contract: accept a
 `JobSpec` + `WorkloadType`, return a typed decision with recommendations.
 
-**700+ tests. 10 intelligence modules. 6 schedulers. 12 K8s targets. Zero external dependencies at runtime.**
+**700+ tests. 10 intelligence modules. 6 schedulers. 12 K8s targets. 18 CLI commands. Zero external dependencies at runtime.**
 
 ---
 
@@ -361,10 +498,15 @@ is stateless, independently testable, and follows the same contract: accept a
 | [How Taksha Works](docs/guides/how-taksha-works.md) | End-to-end walkthrough with architecture diagrams |
 | [Intelligence Guide](docs/guides/intelligence.md) | Deep dive into all 10 modules |
 | [Slurm to Kubernetes](docs/guides/slurm-to-kubernetes.md) | The most common migration path |
-| [CLI Reference](docs/reference/cli.md) | Every command and flag |
-| [Architecture](docs/concepts/architecture.md) | Pipeline design and IR format |
-| [Workload Types](docs/concepts/workload-types.md) | All 12 K8s output types |
+| [Cross-Scheduler Conversion](docs/guides/cross-scheduler-conversion.md) | Convert between any 6 schedulers |
 | [Cloud Deployment](docs/guides/cloud-deployment.md) | Deploy via SkyPilot |
+| [CLI Reference](docs/reference/cli.md) | Every command and flag |
+| [Architecture](docs/concepts/architecture.md) | Pipeline design, IR format, intelligence engine |
+| [Workload Types](docs/concepts/workload-types.md) | All 12 K8s output types |
+| [Supported Schedulers](docs/concepts/supported-schedulers.md) | All 6 input formats |
+| [Supported Directives](docs/reference/supported-directives.md) | Directive coverage per scheduler |
+| [IR Spec](docs/reference/ir-spec.md) | JobSpec intermediate representation |
+| [FAQ](docs/faq.md) | Common questions |
 
 ---
 
