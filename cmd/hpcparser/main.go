@@ -41,6 +41,7 @@ Examples:
   taksha k8s job.sh                      Auto-detect → K8s manifest
   taksha k8s job.sh --type pytorchjob    Force PyTorchJob output
   taksha convert --to pbs job.sh         Cross-scheduler translation
+  taksha apply job.sh                    Apply directly to Kubernetes
   taksha deploy job.sh                   Deploy to cloud via SkyPilot
   taksha detect job.sh                   Identify scheduler type
   cat job.sh | taksha k8s --type rayjob  Pipe support`,
@@ -74,6 +75,9 @@ func main() {
 
 	// Kubernetes manifest generation
 	rootCmd.AddCommand(k8sCmd)
+
+	// Direct apply to Kubernetes cluster
+	rootCmd.AddCommand(applyCmd)
 
 	// Environment variable tools
 	rootCmd.AddCommand(envvarCmd)

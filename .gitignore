@@ -20,7 +20,7 @@ tfplan
 bin/
 quantum
 status-sync
-hpcparser
+/hpcparser
 meta-scheduler
 simulation
 symphony2k8s
