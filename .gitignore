@@ -29,3 +29,4 @@ coverage.out
 coverage_*.out
 coverage.test
 *.test
+terraform.tfvars
