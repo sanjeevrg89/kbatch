@@ -63,7 +63,23 @@ Save to file:
 taksha k8s job.sh -o manifest.yaml
 ```
 
-## 4. Apply to Your Cluster
+## 4. Run Intelligence Analysis
+
+Before deploying, analyze your workload:
+
+```bash
+taksha intelligence job.sh
+```
+
+Taksha runs 10 optimization modules -- framework strategy, memory prediction, security scan, cost estimation, checkpoint tuning, elastic scaling, data pipeline, profiling, and carbon footprint. The report tells you what to optimize before your workload touches a GPU.
+
+Run specific modules:
+
+```bash
+taksha intelligence job.sh --modules security,cost
+```
+
+## 5. Apply to Your Cluster
 
 ```bash
 kubectl apply -f manifest.yaml
@@ -80,6 +96,7 @@ kubectl get pytorchjobs
 - [Installation](installation.md) -- all install methods including Docker and Python SDK
 - [Architecture](concepts/architecture.md) -- how the parser pipeline works
 - [CLI Reference](reference/cli.md) -- every command and flag
+- [Intelligence Guide](guides/intelligence.md) -- deep dive into all 10 optimization modules
 - [Slurm to Kubernetes Guide](guides/slurm-to-kubernetes.md) -- the most common migration path
 - [Supported Schedulers](concepts/supported-schedulers.md) -- all 6 input formats
 - [Workload Types](concepts/workload-types.md) -- all 12 K8s output types

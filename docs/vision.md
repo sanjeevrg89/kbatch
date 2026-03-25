@@ -79,6 +79,25 @@ The translator detects and auto-configures distributed training frameworks:
 - **MPI**: Hostfile generation and process management
 - **Ray**: Head/worker cluster bootstrapping
 
+### Intelligence Engine
+
+Taksha's intelligence engine analyzes workloads through 10 modules before deployment:
+
+| Module | What It Does |
+|---|---|
+| Framework Optimizer | Selects optimal parallel strategy (FSDP, DDP, ZeRO) |
+| Memory Predictor | Estimates GPU VRAM and flags OOM risk |
+| Security Scanner | Detects credentials, injection, unsafe dependencies |
+| Cost Estimator | Compares pricing across 5 cloud providers with spot |
+| Checkpoint Strategy | Configures fault tolerance for long-running jobs |
+| Elastic Training | Sets up auto-scaling for resilient training |
+| Data Pipeline | Detects and resolves data loading bottlenecks |
+| Profiler | Injects framework-native profiling |
+| Carbon-Aware Scheduler | Routes to lowest-emission regions |
+| Historical Learning | Recommends from past successful runs |
+
+No other HPC translation tool offers pre-deployment intelligence.
+
 ### Smart Resource Mapping
 
 | HPC Directive | Kubernetes Translation |
@@ -91,25 +110,36 @@ The translator detects and auto-configures distributed training frameworks:
 
 ## Roadmap
 
-### Phase 1: Core Translation (Current)
-- Slurm, PBS, LSF, Grid Engine parsers
+### Phase 1: Core Translation (v1.0-v1.1) -- Complete
+- 6 HPC scheduler parsers
 - Framework auto-detection
-- Basic Kubernetes output
+- 12 Kubernetes workload type translators
+- Cross-scheduler conversion
+- `taksha apply` direct deployment
 
-### Phase 2: Partner Integrations
-- CoreWeave reference deployment
-- Lambda Labs integration
-- Partner configuration templates
+### Phase 2: Pre-Flight Intelligence (v1.2) -- Complete
+- GPU memory predictor with OOM risk scoring
+- Security scanner with 6 vulnerability categories
+- Multi-cloud cost estimator (AWS, GCP, Azure, CoreWeave, Lambda)
+- ML framework optimizer (FSDP/DDP/ZeRO)
 
-### Phase 3: Advanced Features
-- Interactive session support (srun equivalent)
-- Job arrays and dependencies
-- Multi-cluster federation
+### Phase 3: Runtime Intelligence (v1.3) -- Complete
+- Checkpoint strategy with 5 backend integrations
+- Elastic training auto-scaling configuration
+- Data pipeline bottleneck detection and optimization
 
-### Phase 4: Ecosystem
+### Phase 4: Operational Intelligence (v2.0) -- Complete
+- Framework-native profiling injection
+- Multi-cluster workload router
+- Carbon-aware scheduling with 9-region emissions DB
+- Historical learning optimizer
+- `taksha intelligence` CLI command
+
+### Phase 5: Ecosystem (Next)
 - VS Code extension
 - CI/CD integrations
-- Cost estimation APIs
+- Partner reference deployments
+- Interactive session support
 
 ## Success Metrics
 

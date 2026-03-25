@@ -16,15 +16,15 @@ Taksha is a compiler pipeline for HPC job scripts. It reads scheduler-specific i
                                                                   v
                     +--------------------+--------------------+--------+
                     |                    |                    |        |
-               +----v-----+      +------v------+      +-----v----+   |
-               | K8s       |      | Generator   |      | SkyPilot |   |
-               | Translator|      | (cross-     |      | Convert  |   |
-               |           |      |  scheduler) |      |          |   |
-               +----+------+      +------+------+      +-----+----+   |
-                    |                    |                    |        |
-                    v                    v                    v        v
-              PyTorchJob           PBS script            sky.yaml   JSON/YAML
-              MPIJob               LSF script                      JobSpec
+               +----v-----+      +------v------+      +-----v----+   |   +------v-------+
+               | K8s       |      | Generator   |      | SkyPilot |   |   | Intelligence |
+               | Translator|      | (cross-     |      | Convert  |   |   | Engine       |
+               |           |      |  scheduler) |      |          |   |   | (10 modules) |
+               +----+------+      +------+------+      +-----+----+   |   +------+-------+
+                    |                    |                    |        |          |
+                    v                    v                    v        v          v
+              PyTorchJob           PBS script            sky.yaml   JSON/YAML  Optimization
+              MPIJob               LSF script                      JobSpec    Decisions
               RayJob               Slurm script
               TFJob, ...           ...
 ```
@@ -73,6 +73,35 @@ When generating Kubernetes manifests with `taksha k8s`, the translator examines 
 
 See [Workload Types](workload-types.md) for the full detection table.
 
+## Intelligence Engine
+
+The `taksha intelligence` command runs the parsed IR through 10 analysis modules organized in three tiers:
+
+**Pre-Flight Intelligence (v1.1-v1.2)**
+| Module | Entry Point | Purpose |
+|---|---|---|
+| Framework Optimizer | `Optimize()` | Distributed training strategy selection |
+| Memory Predictor | `PredictMemory()` | GPU VRAM estimation and OOM risk |
+| Security Scanner | `ScanScript()` | Static vulnerability analysis |
+| Cost Estimator | `EstimateCost()` | Multi-cloud cost comparison |
+
+**Runtime Intelligence (v1.3)**
+| Module | Entry Point | Purpose |
+|---|---|---|
+| Checkpoint | `RecommendCheckpoint()` | Fault tolerance configuration |
+| Elastic Training | `RecommendElastic()` | Auto-scaling worker management |
+| Data Pipeline | `OptimizeDataPipeline()` | Data loading optimization |
+
+**Operational Intelligence (v2.0)**
+| Module | Entry Point | Purpose |
+|---|---|---|
+| Profiler | `GenerateProfilingConfig()` / `AnalyzeProfile()` | Bottleneck detection |
+| Cluster Router | `RouteWorkload()` | Multi-cluster placement |
+| Carbon-Aware | `RecommendCarbonAware()` | Emissions-optimized scheduling |
+| Learning | `LearningOptimizer.Recommend()` | Historical optimization |
+
+Every module follows the same contract: accept a `slurm.JobSpec` and `slurm.WorkloadType`, return a typed decision struct. Modules are stateless and safe for concurrent use.
+
 ## Cross-Scheduler Translation
 
 The `taksha convert` command chains the parser and generator:
@@ -114,6 +143,19 @@ pkg/hpcparser/
   envvar/               Cross-scheduler environment variable tables
   coverage/             Directive coverage reporting
   errors/               Compiler-style diagnostic formatting
+pkg/intelligence/        Intelligence engine (10 modules)
+  framework_optimizer.go   FSDP/DDP/ZeRO strategy selection
+  memory_predictor.go      GPU VRAM prediction
+  security_scanner.go      Script vulnerability analysis
+  cost_estimator.go        Multi-cloud cost estimation
+  checkpoint.go            Fault tolerance configuration
+  elastic.go               Elastic training auto-scaling
+  data_optimizer.go        Data pipeline optimization
+  profiler.go              Framework-native profiling
+  cluster_router.go        Multi-cluster workload routing
+  carbon.go                Carbon-aware scheduling
+  learning.go              Historical job learning
+  doc.go                   Package documentation
 pkg/translate/          K8s manifest translators (PyTorchJob, MPIJob, etc.)
 pkg/slurm/              Slurm-specific types bridged to K8s translators
 testdata/               Golden test fixtures per scheduler

@@ -327,6 +327,58 @@ taksha coverage matrix --concept memory
 
 ---
 
+## taksha intelligence
+
+Run the full intelligence analysis engine on an HPC script.
+
+```
+taksha intelligence [file] [flags]
+```
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--type` | `-t` | (auto) | Target K8s workload type (overrides auto-detection) |
+| `--scheduler` | `-s` | (auto) | Source scheduler override |
+| `--modules` | `-m` | (all) | Comma-separated list of modules to run |
+
+Available modules: `optimize`, `memory`, `security`, `cost`, `checkpoint`, `elastic`, `data`, `profiling`, `carbon`
+
+```bash
+taksha intelligence train.sh
+taksha intelligence train.sh --modules security,cost,memory
+taksha intelligence train.sh --type pytorchjob
+cat job.sh | taksha intelligence --modules cost
+```
+
+---
+
+## taksha apply
+
+Translate and deploy an HPC script directly to Kubernetes.
+
+```
+taksha apply [file] [flags]
+```
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--type` | `-t` | (auto) | Target K8s workload type |
+| `--namespace` | `-n` | `default` | Kubernetes namespace |
+| `--scheduler` | `-s` | (auto) | Source scheduler override |
+| `--dry-run` | | `false` | Show manifest and run kubectl dry-run |
+| `--wait` | | `false` | Wait for workload to become ready (timeout 10m) |
+| `--context` | | (current) | kubeconfig context |
+| `--kubeconfig` | | (default) | Path to kubeconfig file |
+
+```bash
+taksha apply train.sh
+taksha apply train.sh --namespace ml --wait
+taksha apply train.sh --dry-run
+taksha apply train.sh --context prod --type pytorchjob
+```
+
+---
+
 ## taksha completion
 
 Generate shell completion scripts.
