@@ -53,7 +53,7 @@ func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	// Initialize registry with all 6 parsers
+	// Initialize registry with all 8 parsers
 	registry = parser.NewRegistry()
 	schedulers.RegisterAll(registry)
 
@@ -90,6 +90,9 @@ func main() {
 
 	// Shell completion
 	rootCmd.AddCommand(completionCmd)
+
+	// Live demo
+	rootCmd.AddCommand(demoCmd)
 
 	// Execute root command with signal-aware context
 	if err := rootCmd.ExecuteContext(ctx); err != nil {

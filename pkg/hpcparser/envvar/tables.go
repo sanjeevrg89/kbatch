@@ -11,6 +11,7 @@ const (
 	HTCondor    SchedulerID = "htcondor"
 	LoadLeveler SchedulerID = "loadleveler"
 	Symphony    SchedulerID = "symphony"
+	Flux        SchedulerID = "flux"
 )
 
 // VarClass indicates whether a variable's value can be derived from

@@ -18,6 +18,7 @@ var (
 	reHTCondor    = regexp.MustCompile(`\$\{?(_CONDOR_\w+)\}?`)
 	reLoadLeveler = regexp.MustCompile(`\$\{?(LOADL_\w+)\}?`)
 	reSymphony    = regexp.MustCompile(`\$\{?(SYM_\w+|SOAM_\w+)\}?`)
+	reFlux        = regexp.MustCompile(`\$\{?(FLUX_\w+)\}?`)
 
 	// schedulerRegex maps each scheduler to its detection regex.
 	schedulerRegex = map[SchedulerID]*regexp.Regexp{
@@ -28,6 +29,7 @@ var (
 		HTCondor:    reHTCondor,
 		LoadLeveler: reLoadLeveler,
 		Symphony:    reSymphony,
+		Flux:        reFlux,
 	}
 
 	// directivePrefixes are comment patterns that should NOT be skipped
@@ -36,9 +38,10 @@ var (
 		"#SBATCH",
 		"#PBS",
 		"#BSUB",
-		"#$",  // Grid Engine
-		"#@",  // LoadLeveler
-		"#SYM", // Symphony
+		"#$",    // Grid Engine
+		"#@",    // LoadLeveler
+		"#SYM",  // Symphony
+		"#flux:", // Flux Framework
 	}
 )
 

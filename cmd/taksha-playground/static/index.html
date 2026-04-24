@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Taksha Playground — HPC to Kubernetes Translator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'SF Mono','Fira Code','Consolas',monospace;background:#1e1e2e;color:#cdd6f4;height:100vh;display:flex;flex-direction:column}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;background:#181825;border-bottom:1px solid #313244}
+.topbar h1{font-size:18px;color:#89b4fa;font-weight:600}
+.topbar h1 span{color:#f5c2e7}
+.badge{background:#313244;padding:4px 12px;border-radius:12px;font-size:12px;color:#a6adc8}
+.badge.detected{background:#1e3a2f;color:#a6e3a1}
+.controls{display:flex;gap:8px;align-items:center}
+.controls select,.controls button{background:#313244;color:#cdd6f4;border:1px solid #45475a;padding:6px 14px;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit}
+.controls button{background:#89b4fa;color:#1e1e2e;font-weight:600;border:none}
+.controls button:hover{background:#74c7ec}
+.main{display:flex;flex:1;overflow:hidden}
+.panel{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.panel-header{padding:8px 16px;background:#181825;border-bottom:1px solid #313244;font-size:13px;color:#a6adc8;display:flex;align-items:center;gap:8px}
+.panel-header .dot{width:8px;height:8px;border-radius:50%;background:#a6e3a1}
+.editor{flex:1;position:relative}
+.editor textarea{width:100%;height:100%;background:#1e1e2e;color:#cdd6f4;border:none;padding:16px;font-family:inherit;font-size:14px;line-height:1.6;resize:none;outline:none;tab-size:4}
+.divider{width:1px;background:#313244}
+.tabs{display:flex;background:#181825;border-bottom:1px solid #313244}
+.tab{padding:8px 16px;font-size:13px;cursor:pointer;color:#6c7086;border-bottom:2px solid transparent}
+.tab.active{color:#89b4fa;border-bottom-color:#89b4fa}
+.tab:hover{color:#cdd6f4}
+.output{flex:1;overflow:auto;padding:16px}
+.output pre{font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.footer{padding:8px 20px;background:#181825;border-top:1px solid #313244;font-size:11px;color:#585b70;text-align:center}
+.footer a{color:#89b4fa;text-decoration:none}
+.key{color:#89b4fa}.str{color:#a6e3a1}.num{color:#fab387}.bool{color:#f38ba8}.null{color:#6c7086}
+.loading{color:#f9e2af;font-style:italic}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>तक्ष <span>Taksha</span> Playground</h1>
+  <div class="controls">
+    <select id="examples">
+      <option value="">Load example...</option>
+      <option value="slurm">Slurm — LLM Training</option>
+      <option value="pbs">PBS — Molecular Dynamics</option>
+      <option value="lsf">LSF — Risk Analytics</option>
+      <option value="flux">Flux — CFD Simulation</option>
+    </select>
+    <span id="detected" class="badge">No scheduler detected</span>
+    <button onclick="translate()">Translate →</button>
+  </div>
+</div>
+<div class="main">
+  <div class="panel">
+    <div class="panel-header"><span class="dot"></span> HPC Script Input</div>
+    <div class="editor"><textarea id="input" placeholder="Paste your HPC script here..." spellcheck="false"></textarea></div>
+  </div>
+  <div class="divider"></div>
+  <div class="panel">
+    <div class="tabs">
+      <div class="tab active" data-tab="parse" onclick="switchTab(this)">Parse</div>
+      <div class="tab" data-tab="k8s" onclick="switchTab(this)">K8s Manifest</div>
+      <div class="tab" data-tab="intelligence" onclick="switchTab(this)">Intelligence</div>
+      <div class="tab" data-tab="convert" onclick="switchTab(this)">Convert</div>
+    </div>
+    <div class="output"><pre id="output">Results will appear here after translation.</pre></div>
+  </div>
+</div>
+<div class="footer">Powered by <a href="#">Taksha</a> — 8 schedulers · 12 K8s workload types · 10 intelligence modules</div>
+<script>
+const examples={slurm:`#!/bin/bash\n#SBATCH --job-name=llama2-finetune\n#SBATCH --nodes=4\n#SBATCH --cpus-per-task=32\n#SBATCH --gres=gpu:8\n#SBATCH --mem=512G\n#SBATCH --time=24:00:00\n#SBATCH --partition=gpu\n#SBATCH --output=output_%j.log\n\nmodule load cuda/12.2\nexport MASTER_ADDR=$(hostname)\n\nsrun torchrun --nproc_per_node=8 \\\n  --nnodes=4 train.py \\\n  --model meta-llama/Llama-2-70b \\\n  --bf16 --fsdp full_shard`,pbs:`#!/bin/bash\n#PBS -N gromacs-sim\n#PBS -l select=8:ncpus=64:mem=256gb\n#PBS -l walltime=12:00:00\n#PBS -q normal\n\nmodule load gromacs/2024.1\nmpirun gmx_mpi mdrun -s topol.tpr`,lsf:`#!/bin/bash\n#BSUB -J risk-monte-carlo\n#BSUB -n 256\n#BSUB -R "span[ptile=32]"\n#BSUB -W 4:00\n#BSUB -q finance\n\npython risk_engine.py --simulations 1000000`,flux:`#!/bin/bash\n#flux: --job-name=openfoam-cfd\n#flux: --nodes=16\n#flux: --ntasks=512\n#flux: --time=08:00:00\n#flux: --queue=hpc\n\nmodule load openfoam/2406\nmpirun -np 512 simpleFoam -parallel`};
+let currentTab='parse',results={};
+const $=id=>document.getElementById(id);
+$('examples').onchange=e=>{if(e.target.value)$('input').value=examples[e.target.value];detect();};
+let detectTimer;
+$('input').addEventListener('input',()=>{clearTimeout(detectTimer);detectTimer=setTimeout(detect,500);});
+function detect(){const s=$('input').value;if(!s.trim()){$('detected').className='badge';$('detected').textContent='No scheduler detected';return;}
+fetch('/api/detect',{method:'POST',body:s}).then(r=>r.json()).then(d=>{$('detected').className='badge detected';$('detected').textContent=d.scheduler+' ('+(d.confidence*100).toFixed(0)+'% confidence)';}).catch(()=>{});}
+function switchTab(el){document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');currentTab=el.dataset.tab;if(results[currentTab])$('output').innerHTML=highlight(JSON.stringify(results[currentTab],null,2));}
+function translate(){const s=$('input').value;if(!s.trim())return;$('output').innerHTML='<span class="loading">Analyzing...</span>';const ep=['parse','k8s','intelligence'];Promise.all(ep.map(e=>fetch('/api/'+e,{method:'POST',body:s}).then(r=>r.json()).catch(err=>({error:String(err)})))).then(([p,k,i])=>{results={parse:p,k8s:k,intelligence:i};$('output').innerHTML=highlight(JSON.stringify(results[currentTab],null,2));});}
+function highlight(j){return j.replace(/"([^"]+)":/g,'<span class="key">"$1"</span>:').replace(/: "([^"]*)"/g,': <span class="str">"$1"</span>').replace(/: (\d+\.?\d*)/g,': <span class="num">$1</span>').replace(/: (true|false)/g,': <span class="bool">$1</span>').replace(/: (null)/g,': <span class="null">$1</span>');}
+</script>
+</body>
+</html>

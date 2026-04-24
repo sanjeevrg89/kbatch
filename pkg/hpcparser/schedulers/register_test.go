@@ -19,12 +19,12 @@ func TestNewDefaultRegistry(t *testing.T) {
 
 	// Verify all 7 parsers are registered
 	names := registry.List()
-	assert.Len(t, names, 7, "Expected 7 parsers registered")
+	assert.Len(t, names, 8, "Expected 8 parsers registered")
 
 	// Sort for consistent comparison
 	sort.Strings(names)
-	expected := []string{"gridengine", "htcondor", "loadleveler", "lsf", "pbs", "slurm", "symphony"}
-	assert.Equal(t, expected, names, "Expected all 7 scheduler parsers")
+	expected := []string{"flux", "gridengine", "htcondor", "loadleveler", "lsf", "pbs", "slurm", "symphony"}
+	assert.Equal(t, expected, names, "Expected all 8 scheduler parsers")
 }
 
 func TestRegisterAll(t *testing.T) {
@@ -33,10 +33,10 @@ func TestRegisterAll(t *testing.T) {
 
 	// Verify all 7 parsers are registered
 	names := registry.List()
-	assert.Len(t, names, 7, "Expected 7 parsers after RegisterAll")
+	assert.Len(t, names, 8, "Expected 8 parsers after RegisterAll")
 
 	// Verify each parser can be retrieved
-	for _, name := range []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony"} {
+	for _, name := range []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony", "flux"} {
 		p, exists := registry.Get(name)
 		assert.True(t, exists, "Parser %s should exist", name)
 		assert.NotNil(t, p, "Parser %s should not be nil", name)

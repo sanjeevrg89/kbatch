@@ -1236,10 +1236,10 @@ func TestRegistryNewDefaultRegistry(t *testing.T) {
 
 	// Verify all 7 parsers are registered
 	names := registry.List()
-	assert.Len(t, names, 7)
+	assert.Len(t, names, 8)
 
 	// Verify each parser can be retrieved
-	expectedSchedulers := []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony"}
+	expectedSchedulers := []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony", "flux"}
 	for _, name := range expectedSchedulers {
 		p, exists := registry.Get(name)
 		assert.True(t, exists, "Parser %s should exist", name)
