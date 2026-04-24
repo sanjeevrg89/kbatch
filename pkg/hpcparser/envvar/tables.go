@@ -10,6 +10,7 @@ const (
 	GridEngine  SchedulerID = "gridengine"
 	HTCondor    SchedulerID = "htcondor"
 	LoadLeveler SchedulerID = "loadleveler"
+	Symphony    SchedulerID = "symphony"
 )
 
 // VarClass indicates whether a variable's value can be derived from

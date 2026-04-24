@@ -1,0 +1,42 @@
+{
+  "spec_version": "1.0.0",
+  "source_scheduler": "slurm",
+  "job_name": "parameter-sweep",
+  "queue": "batch",
+  "account": "simulations",
+  "resources": {
+    "node_count": 1,
+    "cpu_count": 4,
+    "memory": "16G",
+    "walltime": 7200000000000
+  },
+  "output_file": "/results/sweep/output_%A_%a.out",
+  "error_file": "/results/sweep/error_%A_%a.err",
+  "array_index": "1-100%10",
+  "array_spec": {
+    "ranges": [
+      { "start": 1, "end": 100, "step": 1 }
+    ],
+    "throttle": 10
+  },
+  "dependency_expr": {
+    "type": "afterok",
+    "targets": ["98765"],
+    "raw": "afterok:98765"
+  },
+  "environment": {
+    "CONFIG_DIR": "/configs",
+    "OUTPUT_DIR": "/results/sweep"
+  },
+  "script_body": "CONFIG_FILE=$CONFIG_DIR/config_${SLURM_ARRAY_TASK_ID}.yaml\n\npython run_simulation.py \\\n  --config $CONFIG_FILE \\\n  --output $OUTPUT_DIR/result_${SLURM_ARRAY_TASK_ID}.json \\\n  --seed $SLURM_ARRAY_TASK_ID\n",
+  "detected_vars": [
+    { "name": "SLURM_ARRAY_TASK_ID", "scheduler": "slurm", "canonical": "array_task_id", "class": "runtime", "line": 11, "column": 30 },
+    { "name": "SLURM_ARRAY_TASK_ID", "scheduler": "slurm", "canonical": "array_task_id", "class": "runtime", "line": 14, "column": 34 },
+    { "name": "SLURM_ARRAY_TASK_ID", "scheduler": "slurm", "canonical": "array_task_id", "class": "runtime", "line": 15, "column": 10 }
+  ],
+  "directives": [
+    { "line": 2, "column": 1, "end_column": 30, "key": "--job-name", "value": "parameter-sweep", "raw": "#SBATCH --job-name=parameter-sweep", "explicit": true },
+    { "line": 3, "column": 1, "end_column": 25, "key": "--array", "value": "1-100%10", "raw": "#SBATCH --array=1-100%10", "explicit": true },
+    { "line": 4, "column": 1, "end_column": 35, "key": "--dependency", "value": "afterok:98765", "raw": "#SBATCH --dependency=afterok:98765", "explicit": true }
+  ]
+}

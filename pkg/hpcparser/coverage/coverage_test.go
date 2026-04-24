@@ -28,7 +28,7 @@ func TestEquivalenceMatrixArrayDepConsistency(t *testing.T) {
 		conceptIndex[c.Concept] = c
 	}
 
-	allSchedulers := []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler"}
+	allSchedulers := []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony"}
 
 	t.Run("arrayspec concept present exactly once", func(t *testing.T) {
 		var count int

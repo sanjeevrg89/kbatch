@@ -1234,12 +1234,12 @@ func TestRegistryNewDefaultRegistry(t *testing.T) {
 	registry := schedulers.NewDefaultRegistry()
 	require.NotNil(t, registry)
 
-	// Verify all 6 parsers are registered
+	// Verify all 7 parsers are registered
 	names := registry.List()
-	assert.Len(t, names, 6)
+	assert.Len(t, names, 7)
 
 	// Verify each parser can be retrieved
-	expectedSchedulers := []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler"}
+	expectedSchedulers := []string{"slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony"}
 	for _, name := range expectedSchedulers {
 		p, exists := registry.Get(name)
 		assert.True(t, exists, "Parser %s should exist", name)

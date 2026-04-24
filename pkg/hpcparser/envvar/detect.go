@@ -17,6 +17,7 @@ var (
 	reGridEngine  = regexp.MustCompile(`\$\{?(SGE_\w+|JOB_ID|JOB_NAME|NSLOTS|NHOSTS|NQUEUES|PE_HOSTFILE|PE|QUEUE|REQUEST)\}?`)
 	reHTCondor    = regexp.MustCompile(`\$\{?(_CONDOR_\w+)\}?`)
 	reLoadLeveler = regexp.MustCompile(`\$\{?(LOADL_\w+)\}?`)
+	reSymphony    = regexp.MustCompile(`\$\{?(SYM_\w+|SOAM_\w+)\}?`)
 
 	// schedulerRegex maps each scheduler to its detection regex.
 	schedulerRegex = map[SchedulerID]*regexp.Regexp{
@@ -26,6 +27,7 @@ var (
 		GridEngine:  reGridEngine,
 		HTCondor:    reHTCondor,
 		LoadLeveler: reLoadLeveler,
+		Symphony:    reSymphony,
 	}
 
 	// directivePrefixes are comment patterns that should NOT be skipped
@@ -36,6 +38,7 @@ var (
 		"#BSUB",
 		"#$",  // Grid Engine
 		"#@",  // LoadLeveler
+		"#SYM", // Symphony
 	}
 )
 

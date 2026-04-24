@@ -12,6 +12,7 @@ import (
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/lsf"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/pbs"
 	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/slurm"
+	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/symphony"
 )
 
 // NewDefaultRegistry creates a new Registry with all built-in parsers registered.
@@ -40,6 +41,7 @@ func RegisterAll(registry *parser.Registry) {
 	registry.Register("gridengine", gridengine.NewParser())
 	registry.Register("htcondor", htcondor.NewParser())
 	registry.Register("loadleveler", loadleveler.NewParser())
+	registry.Register("symphony", symphony.NewParser())
 }
 
 // RegisterAllGenerators registers all built-in HPC scheduler generators with
@@ -60,6 +62,7 @@ func RegisterAllGenerators(registry *generator.GeneratorRegistry) {
 	registry.Register("gridengine", gridengine.NewGenerator())
 	registry.Register("htcondor", htcondor.NewGenerator())
 	registry.Register("loadleveler", loadleveler.NewGenerator())
+	registry.Register("symphony", symphony.NewGenerator())
 }
 
 // NewDefaultGeneratorRegistry creates a new GeneratorRegistry with all built-in
@@ -89,6 +92,7 @@ func RegisterAllCoverage(registry *coverage.Registry) {
 	registry.Register("gridengine", gridengine.NewCoverageReporter())
 	registry.Register("htcondor", htcondor.NewCoverageReporter())
 	registry.Register("loadleveler", loadleveler.NewCoverageReporter())
+	registry.Register("symphony", symphony.NewCoverageReporter())
 }
 
 // NewDefaultCoverageRegistry creates a new coverage Registry with all built-in

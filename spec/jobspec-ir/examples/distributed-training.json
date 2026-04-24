@@ -1,0 +1,49 @@
+{
+  "spec_version": "1.0.0",
+  "source_scheduler": "slurm",
+  "job_name": "llama2-70b-finetune",
+  "queue": "gpu",
+  "account": "ml-research",
+  "qos": "high",
+  "resources": {
+    "node_count": 4,
+    "cpu_count": 32,
+    "memory": "512G",
+    "gpu_count": 8,
+    "gpu_type": "A100",
+    "walltime": 86400000000000,
+    "tasks_per_node": 8
+  },
+  "output_file": "/scratch/ml/llama2/output_%j.out",
+  "error_file": "/scratch/ml/llama2/error_%j.err",
+  "working_directory": "/scratch/ml/llama2",
+  "mail_user": "mleng@company.com",
+  "mail_type": "ALL",
+  "constraints": "a100&nvlink",
+  "environment": {
+    "NCCL_DEBUG": "INFO",
+    "NCCL_IB_DISABLE": "0",
+    "MASTER_PORT": "29500",
+    "WORLD_SIZE": "32",
+    "MODEL_NAME": "meta-llama/Llama-2-70b-hf",
+    "BATCH_SIZE": "4",
+    "GRADIENT_ACCUMULATION": "8"
+  },
+  "extensions": {
+    "Exclusive": true,
+    "Requeue": true
+  },
+  "script_body": "module load cuda/12.2 nccl/2.18\nexport MASTER_ADDR=$(scontrol show hostnames $SLURM_JOB_NODELIST | head -n 1)\n\nsrun torchrun \\\n  --nproc_per_node=8 \\\n  --nnodes=$SLURM_NNODES \\\n  --node_rank=$SLURM_NODEID \\\n  --master_addr=$MASTER_ADDR \\\n  --master_port=$MASTER_PORT \\\n  train.py \\\n    --model_name $MODEL_NAME \\\n    --per_device_train_batch_size $BATCH_SIZE \\\n    --gradient_accumulation_steps $GRADIENT_ACCUMULATION \\\n    --bf16 \\\n    --fsdp full_shard \\\n    --output_dir ./checkpoints\n",
+  "detected_vars": [
+    { "name": "SLURM_JOB_NODELIST", "scheduler": "slurm", "canonical": "job_nodelist", "class": "runtime", "line": 12, "column": 50 },
+    { "name": "SLURM_NNODES", "scheduler": "slurm", "canonical": "nnodes", "class": "derivable", "line": 16, "column": 14 },
+    { "name": "SLURM_NODEID", "scheduler": "slurm", "canonical": "node_id", "class": "runtime", "line": 17, "column": 15 }
+  ],
+  "directives": [
+    { "line": 2, "column": 1, "end_column": 35, "key": "--job-name", "value": "llama2-70b-finetune", "raw": "#SBATCH --job-name=llama2-70b-finetune", "explicit": true },
+    { "line": 3, "column": 1, "end_column": 15, "key": "--nodes", "value": "4", "raw": "#SBATCH --nodes=4", "explicit": true },
+    { "line": 4, "column": 1, "end_column": 18, "key": "--gres", "value": "gpu:A100:8", "raw": "#SBATCH --gres=gpu:A100:8", "explicit": true },
+    { "line": 5, "column": 1, "end_column": 22, "key": "--time", "value": "24:00:00", "raw": "#SBATCH --time=24:00:00", "explicit": true },
+    { "line": 6, "column": 1, "end_column": 15, "key": "--exclusive", "value": "", "raw": "#SBATCH --exclusive", "explicit": true }
+  ]
+}

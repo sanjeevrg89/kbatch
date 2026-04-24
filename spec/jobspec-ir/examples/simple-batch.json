@@ -1,0 +1,31 @@
+{
+  "spec_version": "1.0.0",
+  "source_scheduler": "slurm",
+  "job_name": "data-processing",
+  "queue": "batch",
+  "account": "research-dept",
+  "resources": {
+    "node_count": 1,
+    "cpu_count": 8,
+    "memory": "32G",
+    "walltime": 3600000000000
+  },
+  "output_file": "/scratch/user/output_%j.out",
+  "error_file": "/scratch/user/error_%j.err",
+  "working_directory": "/scratch/user/project",
+  "mail_user": "user@example.com",
+  "mail_type": "END,FAIL",
+  "environment": {
+    "OMP_NUM_THREADS": "8",
+    "DATA_DIR": "/data/inputs"
+  },
+  "script_body": "module load python/3.11\npython process_data.py --input $DATA_DIR --threads $OMP_NUM_THREADS\n",
+  "directives": [
+    { "line": 2, "column": 1, "end_column": 30, "key": "--job-name", "value": "data-processing", "raw": "#SBATCH --job-name=data-processing", "explicit": true },
+    { "line": 3, "column": 1, "end_column": 20, "key": "--partition", "value": "batch", "raw": "#SBATCH --partition=batch", "explicit": true },
+    { "line": 4, "column": 1, "end_column": 15, "key": "--nodes", "value": "1", "raw": "#SBATCH --nodes=1", "explicit": true },
+    { "line": 5, "column": 1, "end_column": 22, "key": "--cpus-per-task", "value": "8", "raw": "#SBATCH --cpus-per-task=8", "explicit": true },
+    { "line": 6, "column": 1, "end_column": 15, "key": "--mem", "value": "32G", "raw": "#SBATCH --mem=32G", "explicit": true },
+    { "line": 7, "column": 1, "end_column": 22, "key": "--time", "value": "01:00:00", "raw": "#SBATCH --time=01:00:00", "explicit": true }
+  ]
+}

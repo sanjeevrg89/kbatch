@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://taksha.dev/schemas/jobspec-v1.schema.json",
+  "title": "JobSpec IR v1",
+  "description": "Universal HPC Job Description - Scheduler-agnostic intermediate representation for HPC workloads",
+  "type": "object",
+  "required": ["source_scheduler"],
+  "properties": {
+    "spec_version": {
+      "type": "string",
+      "description": "Spec version (semver)",
+      "pattern": "^\\d+\\.\\d+\\.\\d+"
+    },
+    "source_scheduler": {
+      "type": "string",
+      "description": "Which scheduler originally defined this job",
+      "enum": ["slurm", "pbs", "lsf", "gridengine", "htcondor", "loadleveler", "symphony"]
+    },
+    "job_name": {
+      "type": "string",
+      "description": "User-assigned job name"
+    },
+    "queue": {
+      "type": "string",
+      "description": "Target queue or partition"
+    },
+    "account": {
+      "type": "string",
+      "description": "Billing/accounting group"
+    },
+    "qos": {
+      "type": "string",
+      "description": "Quality-of-service level"
+    },
+    "resources": {
+      "$ref": "#/$defs/Resources"
+    },
+    "output_file": {
+      "type": "string",
+      "description": "Path for stdout redirection"
+    },
+    "error_file": {
+      "type": "string",
+      "description": "Path for stderr redirection"
+    },
+    "working_directory": {
+      "type": "string",
+      "description": "Working directory for the job"
+    },
+    "mail_user": {
+      "type": "string",
+      "description": "Email address for job notifications"
+    },
+    "mail_type": {
+      "type": "string",
+      "description": "When to send notifications (BEGIN, END, FAIL, ALL)"
+    },
+    "dependencies": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Raw dependency expressions"
+    },
+    "dependency_expr": {
+      "$ref": "#/$defs/DependencyExpr"
+    },
+    "constraints": {
+      "type": "string",
+      "description": "Node feature requirements"
+    },
+    "array_index": {
+      "type": "string",
+      "description": "Raw array job index expression"
+    },
+    "array_spec": {
+      "$ref": "#/$defs/ArraySpec"
+    },
+    "script_body": {
+      "type": "string",
+      "description": "Shell script content after all directives"
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": { "type": "string" },
+      "description": "Environment variables to set"
+    },
+    "detected_vars": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/DetectedVar" },
+      "description": "Scheduler-specific env vars found in script body"
+    },
+    "extensions": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Scheduler-specific fields not in the core spec"
+    },
+    "directives": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Directive" },
+      "description": "All parsed directives in source order"
+    }
+  },
+  "$defs": {
+    "Resources": {
+      "type": "object",
+      "description": "Compute resources required by the job",
+      "properties": {
+        "node_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of compute nodes"
+        },
+        "cpu_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of CPU cores per task or per node"
+        },
+        "memory": {
+          "type": "string",
+          "description": "Memory requirement (e.g., '4G', '2048MB')"
+        },
+        "gpu_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of GPUs requested"
+        },
+        "gpu_type": {
+          "type": "string",
+          "description": "GPU model (e.g., 'V100', 'A100', 'H100')"
+        },
+        "walltime": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Maximum wall-clock time in nanoseconds"
+        },
+        "tasks_per_node": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Tasks per node (MPI jobs)"
+        }
+      }
+    },
+    "DependencyExpr": {
+      "type": "object",
+      "description": "Recursive dependency expression tree",
+      "properties": {
+        "op": {
+          "type": "string",
+          "enum": ["and", "or", "not", ""],
+          "description": "Boolean operator (empty for leaf nodes)"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["afterok", "afterfail", "afterany", "aftercorr", "singleton", ""],
+          "description": "Dependency type (leaf nodes only)"
+        },
+        "targets": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Target job IDs (leaf nodes only)"
+        },
+        "exit_code": {
+          "type": "integer",
+          "description": "Expected exit code for afterfail"
+        },
+        "children": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/DependencyExpr" },
+          "description": "Child expressions (operator nodes only)"
+        },
+        "raw": {
+          "type": "string",
+          "description": "Original dependency string for lossless round-trip"
+        }
+      }
+    },
+    "ArraySpec": {
+      "type": "object",
+      "description": "Parsed array job specification",
+      "properties": {
+        "ranges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "start": { "type": "integer" },
+              "end": { "type": "integer" },
+              "step": { "type": "integer", "minimum": 1 }
+            },
+            "required": ["start", "end"]
+          },
+          "description": "Index ranges"
+        },
+        "throttle": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Max concurrent tasks (0 = unlimited)"
+        }
+      }
+    },
+    "DetectedVar": {
+      "type": "object",
+      "description": "Scheduler-specific environment variable found in script",
+      "properties": {
+        "name": { "type": "string", "description": "Variable name (e.g., SLURM_JOB_ID)" },
+        "scheduler": { "type": "string", "description": "Source scheduler" },
+        "canonical": { "type": "string", "description": "Scheduler-neutral concept (e.g., job_id)" },
+        "class": { "type": "string", "enum": ["derivable", "runtime"], "description": "Whether value can be derived from JobSpec" },
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["name"]
+    },
+    "Directive": {
+      "type": "object",
+      "description": "A single parsed directive from the source script",
+      "properties": {
+        "line": { "type": "integer", "minimum": 1, "description": "1-based line number" },
+        "column": { "type": "integer", "minimum": 1, "description": "1-based column" },
+        "end_column": { "type": "integer", "minimum": 1 },
+        "key": { "type": "string", "description": "Directive key (e.g., '--nodes', '-N')" },
+        "value": { "type": "string", "description": "Directive value" },
+        "raw": { "type": "string", "description": "Original line text" },
+        "explicit": { "type": "boolean", "description": "True if user-specified, false if default" }
+      },
+      "required": ["key", "raw"]
+    }
+  }
+}
