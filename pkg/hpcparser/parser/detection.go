@@ -127,9 +127,17 @@ func detectSchedulerBuiltin(content string) (string, float64) {
 		return "", 0.0
 	}
 
-	confidence := float64(bestScore) / float64(totalDirectiveLines)
-	if confidence > 0.95 {
+	// Score based on directive count: 1→0.6, 3→0.8, 5+→0.9, 10+→0.95
+	var confidence float64
+	switch {
+	case bestScore >= 10:
 		confidence = 0.95
+	case bestScore >= 5:
+		confidence = 0.90
+	case bestScore >= 3:
+		confidence = 0.80
+	case bestScore >= 1:
+		confidence = 0.60
 	}
 
 	return bestScheduler, confidence

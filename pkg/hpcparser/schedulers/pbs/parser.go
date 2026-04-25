@@ -727,7 +727,7 @@ func (p *pbsParser) Detect(r io.Reader) (string, float64, []string, error) {
 
 	lines := strings.Split(string(content), "\n")
 	pbsCount := 0
-	totalLines := len(lines)
+	var confidence float64
 	var reasons []string
 
 	for _, line := range lines {
@@ -742,12 +742,16 @@ func (p *pbsParser) Detect(r io.Reader) (string, float64, []string, error) {
 		return "pbs", 0.0, []string{"no #PBS directives found"}, nil
 	}
 
-	confidence := float64(pbsCount) / float64(totalLines)
-	if confidence > 0.95 {
+	// Score based on directive count: 1→0.6, 3→0.8, 5+→0.9, 10+→0.95
+	switch {
+	case pbsCount >= 10:
 		confidence = 0.95
-	}
-	if confidence < 0.5 {
-		confidence = 0.5
+	case pbsCount >= 5:
+		confidence = 0.90
+	case pbsCount >= 3:
+		confidence = 0.80
+	case pbsCount >= 1:
+		confidence = 0.60
 	}
 
 	return "pbs", confidence, reasons, nil

@@ -433,9 +433,16 @@ func (p *symphonyParser) Detect(r io.Reader) (scheduler string, confidence float
 	}
 
 	if symCount > 0 {
-		confidence = float64(symCount) / float64(symCount+1)
-		if confidence > 0.95 {
+		// Score based on directive count: 1→0.6, 3→0.8, 5+→0.9, 10+→0.95
+		switch {
+		case symCount >= 10:
 			confidence = 0.95
+		case symCount >= 5:
+			confidence = 0.90
+		case symCount >= 3:
+			confidence = 0.80
+		case symCount >= 1:
+			confidence = 0.60
 		}
 		reasons = append(reasons, fmt.Sprintf("found %d #SYM directive(s)", symCount))
 	}

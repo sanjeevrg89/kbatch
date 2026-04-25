@@ -455,9 +455,16 @@ func (p *fluxParser) Detect(r io.Reader) (scheduler string, confidence float64, 
 	}
 
 	if directiveCount > 0 {
-		confidence = float64(directiveCount) / float64(directiveCount+1)
-		if confidence > 0.95 {
+		// Score based on directive count: 1→0.6, 3→0.8, 5+→0.9, 10+→0.95
+		switch {
+		case directiveCount >= 10:
 			confidence = 0.95
+		case directiveCount >= 5:
+			confidence = 0.90
+		case directiveCount >= 3:
+			confidence = 0.80
+		case directiveCount >= 1:
+			confidence = 0.60
 		}
 		reasons = append(reasons, fmt.Sprintf("found %d #flux: directive(s)", directiveCount))
 	}

@@ -18,8 +18,8 @@ tfplan
 
 # Go binaries
 bin/
-taksha-playground
-hpcparser
+/taksha-playground
+/hpcparser
 quantum
 status-sync
 /hpcparser

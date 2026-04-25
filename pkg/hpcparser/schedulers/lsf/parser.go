@@ -607,7 +607,7 @@ func (p *lsfParser) Detect(r io.Reader) (string, float64, []string, error) {
 
 	lines := strings.Split(string(content), "\n")
 	bsubCount := 0
-	totalLines := len(lines)
+	var confidence float64
 	var reasons []string
 
 	for _, line := range lines {
@@ -622,12 +622,16 @@ func (p *lsfParser) Detect(r io.Reader) (string, float64, []string, error) {
 		return "lsf", 0.0, []string{"no #BSUB directives found"}, nil
 	}
 
-	confidence := float64(bsubCount) / float64(totalLines)
-	if confidence > 0.95 {
+	// Score based on directive count: 1→0.6, 3→0.8, 5+→0.9, 10+→0.95
+	switch {
+	case bsubCount >= 10:
 		confidence = 0.95
-	}
-	if confidence < 0.5 {
-		confidence = 0.5
+	case bsubCount >= 5:
+		confidence = 0.90
+	case bsubCount >= 3:
+		confidence = 0.80
+	case bsubCount >= 1:
+		confidence = 0.60
 	}
 
 	return "lsf", confidence, reasons, nil

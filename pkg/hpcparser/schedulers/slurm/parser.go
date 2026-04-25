@@ -619,7 +619,7 @@ func (p *slurmParser) Detect(r io.Reader) (string, float64, []string, error) {
 
 	lines := strings.Split(string(content), "\n")
 	slurmCount := 0
-	totalLines := len(lines)
+	var confidence float64
 	var reasons []string
 
 	for _, line := range lines {
@@ -634,12 +634,16 @@ func (p *slurmParser) Detect(r io.Reader) (string, float64, []string, error) {
 		return "slurm", 0.0, []string{"no #SBATCH directives found"}, nil
 	}
 
-	confidence := float64(slurmCount) / float64(totalLines)
-	if confidence > 0.95 {
+	// Score based on directive count: 1→0.6, 3→0.8, 5+→0.9, 10+→0.95
+	switch {
+	case slurmCount >= 10:
 		confidence = 0.95
-	}
-	if confidence < 0.5 && slurmCount > 0 {
-		confidence = 0.5
+	case slurmCount >= 5:
+		confidence = 0.90
+	case slurmCount >= 3:
+		confidence = 0.80
+	case slurmCount >= 1:
+		confidence = 0.60
 	}
 
 	return "slurm", confidence, reasons, nil
