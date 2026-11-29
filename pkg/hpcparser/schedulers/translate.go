@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/generator"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // TranslateResult holds the generated script and any lossy-translation

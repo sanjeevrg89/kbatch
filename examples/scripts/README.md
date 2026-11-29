@@ -1,7 +1,7 @@
 # Example Scripts
 
-Real-world HPC job scripts for demonstrating Taksha's capabilities. Each script
-is a valid Slurm, PBS, or LSF submission script that Taksha can parse, analyze,
+Real-world HPC job scripts for demonstrating kbatch's capabilities. Each script
+is a valid Slurm, PBS, or LSF submission script that kbatch can parse, analyze,
 translate, and deploy.
 
 ## Scripts
@@ -23,93 +23,93 @@ translate, and deploy.
 ### Detect scheduler
 
 ```bash
-taksha detect examples/scripts/llama-finetune.sh
+kbatch detect examples/scripts/llama-finetune.sh
 # {"scheduler": "slurm", "confidence": 0.95}
 
-taksha detect examples/scripts/pbs-gromacs.sh
+kbatch detect examples/scripts/pbs-gromacs.sh
 # {"scheduler": "pbs", "confidence": 0.95}
 
-taksha detect examples/scripts/lsf-weather.sh
+kbatch detect examples/scripts/lsf-weather.sh
 # {"scheduler": "lsf", "confidence": 0.95}
 ```
 
 ### Parse to JSON
 
 ```bash
-taksha parse examples/scripts/llama-finetune.sh --format json
+kbatch parse examples/scripts/llama-finetune.sh --format json
 ```
 
 ### Generate Kubernetes manifests
 
 ```bash
 # PyTorch distributed training -> PyTorchJob
-taksha k8s examples/scripts/llama-finetune.sh
+kbatch k8s examples/scripts/llama-finetune.sh
 
 # MPI simulation -> MPIJob
-taksha k8s examples/scripts/openfoam-sim.sh
+kbatch k8s examples/scripts/openfoam-sim.sh
 
 # vLLM inference -> Deployment
-taksha k8s examples/scripts/vllm-serve.sh
+kbatch k8s examples/scripts/vllm-serve.sh
 
 # Spark ETL -> SparkApplication
-taksha k8s examples/scripts/spark-etl.sh
+kbatch k8s examples/scripts/spark-etl.sh
 
 # TensorFlow multi-worker -> TFJob
-taksha k8s examples/scripts/tensorflow-multi.sh
+kbatch k8s examples/scripts/tensorflow-multi.sh
 ```
 
 ### Run intelligence analysis
 
 ```bash
 # Full 9-module report on LLaMA fine-tuning
-taksha intelligence examples/scripts/llama-finetune.sh
+kbatch intelligence examples/scripts/llama-finetune.sh
 
 # Security scan on intentionally insecure script (score: 35/100)
-taksha intelligence examples/scripts/insecure-train.sh --modules security
+kbatch intelligence examples/scripts/insecure-train.sh --modules security
 
 # Cost comparison only
-taksha intelligence examples/scripts/llama-finetune.sh --modules cost
+kbatch intelligence examples/scripts/llama-finetune.sh --modules cost
 ```
 
 ### Cross-scheduler conversion
 
 ```bash
 # Slurm -> PBS
-taksha convert --to pbs examples/scripts/llama-finetune.sh
+kbatch convert --to pbs examples/scripts/llama-finetune.sh
 
 # Slurm -> LSF
-taksha convert --to lsf examples/scripts/openfoam-sim.sh
+kbatch convert --to lsf examples/scripts/openfoam-sim.sh
 
 # PBS -> Slurm
-taksha convert --to slurm examples/scripts/pbs-gromacs.sh
+kbatch convert --to slurm examples/scripts/pbs-gromacs.sh
 ```
 
 ### Environment variable mapping
 
 ```bash
-taksha envvar lookup SLURM_JOB_ID
-taksha envvar lookup PBS_JOBID
-taksha envvar list --scheduler slurm
+kbatch envvar lookup SLURM_JOB_ID
+kbatch envvar lookup PBS_JOBID
+kbatch envvar list --scheduler slurm
 ```
 
 ### Cloud deployment (SkyPilot)
 
 ```bash
 # Generate SkyPilot YAML
-taksha sky-config examples/scripts/llama-finetune.sh
+kbatch sky-config examples/scripts/llama-finetune.sh
 
 # Deploy directly (requires SkyPilot installed)
-taksha deploy examples/scripts/llama-finetune.sh --dry-run
+kbatch deploy examples/scripts/llama-finetune.sh --dry-run
 ```
 
 ### Apply directly to Kubernetes
 
 ```bash
 # Dry run (shows manifest + kubectl dry-run)
-taksha apply examples/scripts/llama-finetune.sh --dry-run
+kbatch apply examples/scripts/llama-finetune.sh --dry-run
 
 # Deploy to a specific namespace
-taksha apply examples/scripts/llama-finetune.sh --namespace ml --wait
+kbatch apply examples/scripts/llama-finetune.sh --namespace ml --wait
 ```
 
 ## The insecure-train.sh Script
@@ -118,7 +118,7 @@ This script intentionally contains security issues for demonstrating the
 security scanner:
 
 ```bash
-$ taksha intelligence examples/scripts/insecure-train.sh --modules security
+$ kbatch intelligence examples/scripts/insecure-train.sh --modules security
 
   --- 3. SECURITY SCAN ---
   Score:           35/100

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // Optimize analyzes a parsed Slurm job spec and workload type, returning an

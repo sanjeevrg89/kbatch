@@ -12,14 +12,14 @@ Thank you for your interest in contributing to hpcparser! This guide will help y
 
 ```bash
 # Clone the repository
-git clone https://github.com/sanjeevrg89/taksha.git
+git clone https://github.com/sanjeevrg89/kbatch.git
 cd quantumhpc
 
 # Install Go dependencies
 go mod download
 
 # Build the CLI
-go build ./cmd/hpcparser
+go build ./cmd/kbatch
 
 # Run tests
 go test ./pkg/hpcparser/...
@@ -48,7 +48,7 @@ pkg/hpcparser/           # Core Go library
 │   └── loadleveler/    # LoadLeveler (#@)
 ├── skypilot/           # Sky Pilot YAML generation and deployment
 └── errors/             # Structured error types
-cmd/hpcparser/           # CLI tool
+cmd/kbatch/           # CLI tool
 sdk/hpcparser/           # Python SDK
 testdata/                # Test fixture scripts (120+ examples)
 ```
@@ -57,14 +57,14 @@ testdata/                # Test fixture scripts (120+ examples)
 
 ### Bug Reports
 
-Use the [bug report template](https://github.com/sanjeevrg89/taksha/issues/new?template=bug_report.yml). Include:
+Use the [bug report template](https://github.com/sanjeevrg89/kbatch/issues/new?template=bug_report.yml). Include:
 - Scheduler type and script content
 - Expected vs actual output
 - hpcparser version (`hpcparser --version`)
 
 ### Feature Requests
 
-Use the [feature request template](https://github.com/sanjeevrg89/taksha/issues/new?template=feature_request.yml). Start with the problem you are trying to solve.
+Use the [feature request template](https://github.com/sanjeevrg89/kbatch/issues/new?template=feature_request.yml). Start with the problem you are trying to solve.
 
 ### Code Contributions
 
@@ -123,7 +123,7 @@ cd sdk/hpcparser && pytest
 
 - [ ] Tests added or updated
 - [ ] Documentation updated (if applicable)
-- [ ] `go build ./cmd/hpcparser` passes
+- [ ] `go build ./cmd/kbatch` passes
 - [ ] `go test ./pkg/hpcparser/...` passes
 
 ## Versioning

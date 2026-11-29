@@ -272,7 +272,7 @@ var globalEntries = []EnvVarEntry{
 	{
 		Canonical: "gpus_on_node",
 		Names: map[SchedulerID]string{
-			Slurm: "SLURM_GPUS_ON_NODE",
+			Slurm:    "SLURM_GPUS_ON_NODE",
 			HTCondor: "CUDA_VISIBLE_DEVICES",
 		},
 		Class:       RuntimeOnly,
@@ -301,7 +301,7 @@ var globalEntries = []EnvVarEntry{
 	{
 		Canonical: "array_task_first",
 		Names: map[SchedulerID]string{
-			Slurm: "SLURM_ARRAY_TASK_MIN",
+			Slurm:      "SLURM_ARRAY_TASK_MIN",
 			GridEngine: "SGE_TASK_FIRST",
 		},
 		Class:       RuntimeOnly,
@@ -310,7 +310,7 @@ var globalEntries = []EnvVarEntry{
 	{
 		Canonical: "array_task_last",
 		Names: map[SchedulerID]string{
-			Slurm: "SLURM_ARRAY_TASK_MAX",
+			Slurm:      "SLURM_ARRAY_TASK_MAX",
 			GridEngine: "SGE_TASK_LAST",
 		},
 		Class:       RuntimeOnly,
@@ -319,7 +319,7 @@ var globalEntries = []EnvVarEntry{
 	{
 		Canonical: "array_task_step",
 		Names: map[SchedulerID]string{
-			Slurm: "SLURM_ARRAY_TASK_STEP",
+			Slurm:      "SLURM_ARRAY_TASK_STEP",
 			GridEngine: "SGE_TASK_STEPSIZE",
 		},
 		Class:       RuntimeOnly,
@@ -348,7 +348,7 @@ var globalEntries = []EnvVarEntry{
 	{
 		Canonical: "tmpdir",
 		Names: map[SchedulerID]string{
-			Slurm: "SLURM_TMPDIR",
+			Slurm:    "SLURM_TMPDIR",
 			HTCondor: "_CONDOR_SCRATCH_DIR",
 		},
 		Class:       RuntimeOnly,
@@ -473,6 +473,19 @@ var globalEntries = []EnvVarEntry{
 		},
 		Class:       RuntimeOnly,
 		Description: "Path to the machine's ClassAd file (HTCondor)",
+	},
+
+	// --- Submit host ---
+	{
+		Canonical: "submit_host",
+		Names: map[SchedulerID]string{
+			Slurm:      "SLURM_SUBMIT_HOST",
+			PBS:        "PBS_O_HOST",
+			LSF:        "LSB_SUB_HOST",
+			GridEngine: "SGE_O_HOST",
+		},
+		Class:       RuntimeOnly,
+		Description: "Hostname of the machine from which the job was submitted",
 	},
 
 	// --- LoadLeveler extras ---

@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // ParseLSFResourceReq parses an LSF -R resource requirement string into a

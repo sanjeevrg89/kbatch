@@ -19,10 +19,13 @@ type DirectiveMapping struct {
 // symphonyDirectives maps all supported Symphony directives to JobSpec field targets.
 // Symphony uses XML-based application profiles and soamsub parameters.
 // In shell scripts, directives appear as:
-//   #SYM app_name = MyApp
-//   #SYM slots = 16
+//
+//	#SYM app_name = MyApp
+//	#SYM slots = 16
+//
 // or as soamsub flags:
-//   soamsub -app MyApp -slots 16
+//
+//	soamsub -app MyApp -slots 16
 var symphonyDirectives = []DirectiveMapping{
 	// Job identification
 	{SymKey: "app_name", JobSpecField: "JobName", Parser: "string"},

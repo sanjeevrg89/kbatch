@@ -5,7 +5,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // Scheduler-specific regex patterns, compiled once at package init.
@@ -38,9 +38,9 @@ var (
 		"#SBATCH",
 		"#PBS",
 		"#BSUB",
-		"#$",    // Grid Engine
-		"#@",    // LoadLeveler
-		"#SYM",  // Symphony
+		"#$",     // Grid Engine
+		"#@",     // LoadLeveler
+		"#SYM",   // Symphony
 		"#flux:", // Flux Framework
 	}
 )
@@ -89,7 +89,7 @@ func Detect(content string, sourceScheduler SchedulerID) []ir.DetectedVar {
 				Scheduler: string(sourceScheduler),
 				Canonical: canonical,
 				Class:     classStr,
-				Line:      lineIdx + 1, // 1-based
+				Line:      lineIdx + 1,  // 1-based
 				Column:    match[0] + 1, // 1-based
 			})
 		}

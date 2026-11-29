@@ -1,6 +1,6 @@
 # Kubernetes Workload Types
 
-Taksha generates 12 Kubernetes workload types. The workload type is auto-detected from the script body, or you can override it with `--type`.
+kbatch generates 12 Kubernetes workload types. The workload type is auto-detected from the script body, or you can override it with `--type`.
 
 ## Supported Types
 
@@ -24,21 +24,21 @@ Taksha generates 12 Kubernetes workload types. The workload type is auto-detecte
 Auto-detect (recommended):
 
 ```bash
-taksha k8s train.sh
+kbatch k8s train.sh
 ```
 
 Force a specific type:
 
 ```bash
-taksha k8s train.sh --type pytorchjob
-taksha k8s inference.sh --type vllm
-taksha k8s batch.sh --type job
+kbatch k8s train.sh --type pytorchjob
+kbatch k8s inference.sh --type vllm
+kbatch k8s batch.sh --type job
 ```
 
 Dry-run to see detection reasoning:
 
 ```bash
-taksha k8s train.sh --dry-run
+kbatch k8s train.sh --dry-run
 ```
 
 Output:
@@ -69,7 +69,7 @@ cat > pytorch-train.sh << 'EOF'
 torchrun --nproc_per_node=8 train.py --model bert-large
 EOF
 
-taksha k8s pytorch-train.sh
+kbatch k8s pytorch-train.sh
 ```
 
 ### MPIJob
@@ -85,7 +85,7 @@ cat > mpi-sim.sh << 'EOF'
 mpirun -np 512 ./fluidsim --input mesh.h5
 EOF
 
-taksha k8s mpi-sim.sh
+kbatch k8s mpi-sim.sh
 ```
 
 ### RayJob
@@ -101,14 +101,14 @@ cat > ray-tune.sh << 'EOF'
 python -c "import ray; ray.init(); ray.train.run(config)"
 EOF
 
-taksha k8s ray-tune.sh
+kbatch k8s ray-tune.sh
 ```
 
 ### Plain Job (fallback)
 
 ```bash
 # Input: any script without framework-specific patterns
-taksha k8s batch.sh --type job
+kbatch k8s batch.sh --type job
 ```
 
 ## Operator Installation
@@ -137,7 +137,7 @@ kubectl apply -f https://github.com/kserve/kserve/releases/latest/download/kserv
 
 ## Detection Priority
 
-Taksha resolves the workload type in this order:
+kbatch resolves the workload type in this order:
 
 1. `--type` flag (user override, always wins)
 2. `Extensions["workloadType"]` in the IR (set by some parsers, e.g., HTCondor)

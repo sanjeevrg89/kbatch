@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/generator"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // LSFGenerator produces LSF job scripts (#BSUB directives) from a

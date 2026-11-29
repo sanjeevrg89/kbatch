@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.0.0] - 2026-03-25
 
 ### Added
-- `taksha intelligence` CLI command -- runs all 10 intelligence modules against any HPC script
+- `kbatch intelligence` CLI command -- runs all 10 intelligence modules against any HPC script
 - `--modules` flag for selective analysis (e.g., `--modules security,cost,memory`)
 - Framework-aware profiling injection for PyTorch, TensorFlow, and JAX
 - Multi-cluster workload router with weighted scoring (cost, availability, network, latency)
@@ -86,9 +86,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Script validation with error reporting
 - Unified JobSpec model for structured job representation
 
-[Unreleased]: https://github.com/sanjeevrg89/taksha/compare/v2.0.0...HEAD
-[2.0.0]: https://github.com/sanjeevrg89/taksha/compare/v1.3.0...v2.0.0
-[1.3.0]: https://github.com/sanjeevrg89/taksha/compare/v1.2.0...v1.3.0
-[1.2.0]: https://github.com/sanjeevrg89/taksha/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/sanjeevrg89/taksha/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/sanjeevrg89/taksha/releases/tag/v1.0.0
+[Unreleased]: https://github.com/sanjeevrg89/kbatch/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/sanjeevrg89/kbatch/compare/v1.3.0...v2.0.0
+[1.3.0]: https://github.com/sanjeevrg89/kbatch/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/sanjeevrg89/kbatch/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/sanjeevrg89/kbatch/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/sanjeevrg89/kbatch/releases/tag/v1.0.0

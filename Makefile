@@ -1,15 +1,16 @@
-# Taksha - HPC Job Script Parser & Translator
-# https://github.com/lifeiscrazy/quantumhpc
+# kbatch - HPC Job Script Parser, Translator & Intelligence Engine
+# https://github.com/sanjeevrg89/kbatch
 
-BINARY     := taksha
-CMD        := ./cmd/hpcparser/
+BINARY     := kbatch
+PLAYGROUND := kbatch-playground
+CMD        := ./cmd/kbatch/
 OUTDIR     := bin
 VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo "dev")
 COMMIT     ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 DATE       ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 GOFLAGS    := -trimpath
 LDFLAGS    := -s -w -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.date=$(DATE)
-PACKAGES   := $(shell go list ./... | grep -v '/archive')
+PACKAGES   := ./...
 FUZZ_TIME  ?= 30s
 
 # Colors
@@ -24,14 +25,14 @@ RESET  := \033[0m
 
 ## -------- Essential --------
 
-build: ## Build the taksha binary
+build: ## Build the kbatch binary
 	@mkdir -p $(OUTDIR)
 	@printf "$(CYAN)Building $(BINARY)...$(RESET)\n"
 	@go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $(OUTDIR)/$(BINARY) $(CMD) \
 		&& printf "$(GREEN)$(BOLD)OK$(RESET)  $(OUTDIR)/$(BINARY)\n" \
 		|| (printf "$(RED)$(BOLD)FAIL$(RESET)  build failed\n"; exit 1)
 
-install: ## Install taksha to GOPATH/bin
+install: ## Install kbatch to GOPATH/bin
 	@printf "$(CYAN)Installing $(BINARY)...$(RESET)\n"
 	@go install $(GOFLAGS) -ldflags '$(LDFLAGS)' $(CMD)
 	@printf "$(GREEN)$(BOLD)OK$(RESET)  installed\n"
@@ -96,8 +97,15 @@ tidy: ## Tidy go.mod
 snapshot: ## Build release snapshot (goreleaser)
 	@goreleaser release --snapshot --clean
 
+build-playground: ## Build the kbatch-playground web server binary
+	@mkdir -p $(OUTDIR)
+	@printf "$(CYAN)Building $(PLAYGROUND)...$(RESET)\n"
+	@go build $(GOFLAGS) -ldflags '$(LDFLAGS)' -o $(OUTDIR)/$(PLAYGROUND) ./cmd/kbatch-playground/ \
+		&& printf "$(GREEN)$(BOLD)OK$(RESET)  $(OUTDIR)/$(PLAYGROUND)\n" \
+		|| (printf "$(RED)$(BOLD)FAIL$(RESET)  playground build failed\n"; exit 1)
+
 docker: ## Build Docker image
-	@docker build -t $(BINARY):$(VERSION) -f Dockerfile.api .
+	@docker build -t $(BINARY):$(VERSION) -f Dockerfile .
 	@printf "$(GREEN)$(BOLD)OK$(RESET)  $(BINARY):$(VERSION)\n"
 
 ## -------- Shortcuts --------
@@ -109,7 +117,7 @@ check: vet test-race lint ## CI check: vet + race + lint
 ## -------- Help --------
 
 help: ## Show this help
-	@printf "\n$(BOLD)Taksha$(RESET) - HPC Job Script Parser & Translator\n\n"
+	@printf "\n$(BOLD)kbatch$(RESET) - HPC Job Script Parser & Translator\n\n"
 	@printf "$(BOLD)Usage:$(RESET)  make $(CYAN)<target>$(RESET)\n\n"
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ { \
 		printf "  $(CYAN)%-14s$(RESET) %s\n", $$1, $$2 \

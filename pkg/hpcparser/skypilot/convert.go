@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // SkyTask represents a complete SkyPilot task configuration.

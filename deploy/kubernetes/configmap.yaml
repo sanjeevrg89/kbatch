@@ -2,14 +2,14 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: quantum-config
-  namespace: quantumhpc
+  namespace: kbatch
 data:
   config.yaml: |
     # QuantumHPC Translator Configuration
     # Customize for your cloud environment
 
     translator:
-      namespace: "quantumhpc"
+      namespace: "kbatch"
       default_queue: "default"
 
     # Partner-specific settings (customize per deployment)

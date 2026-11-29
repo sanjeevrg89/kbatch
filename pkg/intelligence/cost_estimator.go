@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // CostEstimate contains cost estimates across cloud providers for an HPC job.
@@ -60,10 +60,30 @@ var gpuPricing = map[string]map[string]float64{
 		"CoreWeave": 2.49,
 		"Lambda":    2.49,
 	},
+	"h200": {
+		"AWS":       6.30,
+		"GCP":       6.10,
+		"Azure":     6.50,
+		"CoreWeave": 3.49,
+		"Lambda":    3.29,
+	},
+	"b200": {
+		"AWS":       9.50,
+		"GCP":       9.20,
+		"Azure":     9.80,
+		"CoreWeave": 5.50,
+		"Lambda":    4.99,
+	},
+	"l40s": {
+		"AWS":       1.65,
+		"GCP":       1.55,
+		"Azure":     1.75,
+		"CoreWeave": 1.14,
+	},
 	"v100": {
-		"AWS":   1.46,
-		"GCP":   1.40,
-		"Azure": 1.55,
+		"AWS":    1.46,
+		"GCP":    1.40,
+		"Azure":  1.55,
 		"Lambda": 0.50,
 	},
 	"t4": {
@@ -107,10 +127,30 @@ var instanceTypes = map[string]map[string]string{
 		"CoreWeave": "H100_NVLINK_80GB",
 		"Lambda":    "gpu_8x_h100_sxm5",
 	},
+	"h200": {
+		"AWS":       "p5e.48xlarge",
+		"GCP":       "a3-ultragpu-8g",
+		"Azure":     "Standard_ND96isr_H200_v5",
+		"CoreWeave": "H200_SXM_141GB",
+		"Lambda":    "gpu_8x_h200_sxm5",
+	},
+	"b200": {
+		"AWS":       "p6-b200.48xlarge",
+		"GCP":       "a4-highgpu-8g",
+		"Azure":     "Standard_ND128isr_B200_v6",
+		"CoreWeave": "B200_SXM_192GB",
+		"Lambda":    "gpu_8x_b200_sxm6",
+	},
+	"l40s": {
+		"AWS":       "g6e.xlarge",
+		"GCP":       "g2-standard-12",
+		"Azure":     "Standard_NV36ads_L40s_v5",
+		"CoreWeave": "L40S_48GB",
+	},
 	"v100": {
-		"AWS":   "p3.2xlarge",
-		"GCP":   "n1-standard-8-v100",
-		"Azure": "Standard_NC6s_v3",
+		"AWS":    "p3.2xlarge",
+		"GCP":    "n1-standard-8-v100",
+		"Azure":  "Standard_NC6s_v3",
 		"Lambda": "gpu_1x_v100",
 	},
 	"t4": {

@@ -1,6 +1,6 @@
-# Taksha Helm Chart Installation Guide
+# kbatch Helm Chart Installation Guide
 
-Quick guide for deploying Taksha to Kubernetes using Helm.
+Quick guide for deploying kbatch to Kubernetes using Helm.
 
 ## Prerequisites
 
@@ -13,21 +13,21 @@ Quick guide for deploying Taksha to Kubernetes using Helm.
 ### 1. Install from local chart
 
 ```bash
-cd deploy/helm/taksha
-helm install taksha . --namespace taksha --create-namespace
+cd deploy/helm/kbatch
+helm install kbatch . --namespace kbatch --create-namespace
 ```
 
 ### 2. Verify installation
 
 ```bash
-kubectl get pods -n taksha
-kubectl get svc -n taksha
+kubectl get pods -n kbatch
+kubectl get svc -n kbatch
 ```
 
-### 3. Access Taksha
+### 3. Access kbatch
 
 ```bash
-kubectl port-forward -n taksha svc/taksha 8080:8080
+kubectl port-forward -n kbatch svc/kbatch 8080:8080
 ```
 
 Then test:
@@ -41,8 +41,8 @@ curl http://localhost:8080/health
 ### Development (minimal resources)
 
 ```bash
-helm install taksha . \
-  --namespace taksha \
+helm install kbatch . \
+  --namespace kbatch \
   --create-namespace \
   --set resources.requests.cpu=50m \
   --set resources.requests.memory=64Mi \
@@ -53,8 +53,8 @@ helm install taksha . \
 ### Production (with ingress and autoscaling)
 
 ```bash
-helm install taksha . \
-  --namespace taksha \
+helm install kbatch . \
+  --namespace kbatch \
   --create-namespace \
   --set replicaCount=3 \
   --set autoscaling.enabled=true \
@@ -62,7 +62,7 @@ helm install taksha . \
   --set autoscaling.maxReplicas=10 \
   --set ingress.enabled=true \
   --set ingress.className=nginx \
-  --set ingress.hosts[0].host=taksha.example.com \
+  --set ingress.hosts[0].host=kbatch.example.com \
   --set ingress.hosts[0].paths[0].path=/ \
   --set ingress.hosts[0].paths[0].pathType=Prefix
 ```
@@ -70,8 +70,8 @@ helm install taksha . \
 ### With specific image version
 
 ```bash
-helm install taksha . \
-  --namespace taksha \
+helm install kbatch . \
+  --namespace kbatch \
   --create-namespace \
   --set image.tag=v1.2.3
 ```
@@ -79,8 +79,8 @@ helm install taksha . \
 ### Without RBAC (read-only mode)
 
 ```bash
-helm install taksha . \
-  --namespace taksha \
+helm install kbatch . \
+  --namespace kbatch \
   --create-namespace \
   --set rbac.create=false
 ```
@@ -90,14 +90,14 @@ Note: The `/api/v1/apply` endpoint will not work without RBAC.
 ## Upgrading
 
 ```bash
-helm upgrade taksha . --namespace taksha
+helm upgrade kbatch . --namespace kbatch
 ```
 
 ### Upgrade with new values
 
 ```bash
-helm upgrade taksha . \
-  --namespace taksha \
+helm upgrade kbatch . \
+  --namespace kbatch \
   --set replicaCount=5 \
   --set resources.limits.memory=1Gi
 ```
@@ -105,8 +105,8 @@ helm upgrade taksha . \
 ## Uninstalling
 
 ```bash
-helm uninstall taksha --namespace taksha
-kubectl delete namespace taksha
+helm uninstall kbatch --namespace kbatch
+kubectl delete namespace kbatch
 ```
 
 ## Testing
@@ -114,13 +114,13 @@ kubectl delete namespace taksha
 ### Dry-run installation
 
 ```bash
-helm install taksha . --dry-run --debug
+helm install kbatch . --dry-run --debug
 ```
 
 ### Template rendering
 
 ```bash
-helm template taksha . > rendered.yaml
+helm template kbatch . > rendered.yaml
 ```
 
 ### Lint chart
@@ -129,34 +129,34 @@ helm template taksha . > rendered.yaml
 helm lint .
 ```
 
-## Accessing Taksha API
+## Accessing kbatch API
 
 ### Via port-forward (development)
 
 ```bash
-kubectl port-forward -n taksha svc/taksha 8080:8080
+kubectl port-forward -n kbatch svc/kbatch 8080:8080
 ```
 
 ### Via LoadBalancer (cloud)
 
 ```bash
-helm upgrade taksha . \
-  --namespace taksha \
+helm upgrade kbatch . \
+  --namespace kbatch \
   --set service.type=LoadBalancer
 
 # Get external IP
-kubectl get svc -n taksha taksha -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
+kubectl get svc -n kbatch kbatch -o jsonpath='{.status.loadBalancer.ingress[0].ip}'
 ```
 
 ### Via Ingress (production)
 
 ```bash
-helm upgrade taksha . \
-  --namespace taksha \
+helm upgrade kbatch . \
+  --namespace kbatch \
   --set ingress.enabled=true \
-  --set ingress.hosts[0].host=taksha.example.com
+  --set ingress.hosts[0].host=kbatch.example.com
 
-# Access at https://taksha.example.com
+# Access at https://kbatch.example.com
 ```
 
 ## Example API Calls
@@ -193,21 +193,21 @@ curl -X POST http://localhost:8080/api/v1/intelligence \
 ### Pods not starting
 
 ```bash
-kubectl describe pod -n taksha -l app.kubernetes.io/name=taksha
-kubectl logs -n taksha -l app.kubernetes.io/name=taksha
+kubectl describe pod -n kbatch -l app.kubernetes.io/name=kbatch
+kubectl logs -n kbatch -l app.kubernetes.io/name=kbatch
 ```
 
 ### Check Helm release status
 
 ```bash
-helm status taksha -n taksha
-helm get values taksha -n taksha
+helm status kbatch -n kbatch
+helm get values kbatch -n kbatch
 ```
 
 ### View all resources
 
 ```bash
-kubectl get all -n taksha
+kubectl get all -n kbatch
 ```
 
 ### RBAC issues
@@ -215,8 +215,8 @@ kubectl get all -n taksha
 Verify RBAC is enabled:
 
 ```bash
-kubectl get clusterrole taksha
-kubectl get clusterrolebinding taksha
+kubectl get clusterrole kbatch
+kubectl get clusterrolebinding kbatch
 ```
 
 ### Check if operators are installed
@@ -227,9 +227,9 @@ kubectl get crd | grep -E "pytorchjobs|rayjobs|tfjobs|mpijobs"
 
 ## Configuration Reference
 
-See [README.md](taksha/README.md) for complete configuration options.
+See [README.md](kbatch/README.md) for complete configuration options.
 
 ## Support
 
-- Issues: https://github.com/lifeiscrazy/quantumhpc/issues
-- Documentation: https://github.com/lifeiscrazy/quantumhpc/tree/main/docs
+- Issues: https://github.com/sanjeevrg89/kbatch/issues
+- Documentation: https://github.com/sanjeevrg89/kbatch/tree/main/docs

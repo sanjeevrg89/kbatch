@@ -1,0 +1,80 @@
+Thank you for installing {{ .Chart.Name }}!
+
+Your kbatch HPC-to-Kubernetes translation service is ready.
+
+Release Name: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+
+To access kbatch:
+
+{{- if .Values.ingress.enabled }}
+1. Via Ingress:
+{{- range $host := .Values.ingress.hosts }}
+  {{- range .paths }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ $host.host }}{{ .path }}
+  {{- end }}
+{{- end }}
+{{- else if contains "NodePort" .Values.service.type }}
+1. Get the application URL by running:
+  export NODE_PORT=$(kubectl get --namespace {{ .Release.Namespace }} -o jsonpath="{.spec.ports[0].nodePort}" services {{ include "kbatch.fullname" . }})
+  export NODE_IP=$(kubectl get nodes --namespace {{ .Release.Namespace }} -o jsonpath="{.items[0].status.addresses[0].address}")
+  echo http://$NODE_IP:$NODE_PORT
+{{- else if contains "LoadBalancer" .Values.service.type }}
+1. Get the application URL by running:
+  export SERVICE_IP=$(kubectl get svc --namespace {{ .Release.Namespace }} {{ include "kbatch.fullname" . }} --template "{{"{{ range (index .status.loadBalancer.ingress 0) }}{{.}}{{ end }}"}}")
+  echo http://$SERVICE_IP:{{ .Values.service.port }}
+  NOTE: It may take a few minutes for the LoadBalancer IP to be available.
+{{- else if contains "ClusterIP" .Values.service.type }}
+1. Port-forward to access locally:
+  kubectl port-forward --namespace {{ .Release.Namespace }} svc/{{ include "kbatch.fullname" . }} 8080:{{ .Values.service.port }}
+
+  Then access kbatch at: http://localhost:8080
+{{- end }}
+
+2. Example usage:
+
+   # Health check
+   curl http://localhost:8080/health
+
+   # Translate Slurm script to PyTorchJob
+   curl -X POST http://localhost:8080/api/v1/translate \
+     -H "Content-Type: application/json" \
+     -d '{
+       "script": "#SBATCH --nodes=4\n#SBATCH --gpus-per-node=8\npython train.py",
+       "target": "pytorchjob"
+     }'
+
+   # Get intelligence report
+   curl -X POST http://localhost:8080/api/v1/intelligence \
+     -H "Content-Type: application/json" \
+     -d '{"script": "#!/bin/bash\n#SBATCH --nodes=4\npython train.py"}'
+
+   # Apply directly to cluster (requires RBAC)
+   curl -X POST http://localhost:8080/api/v1/apply \
+     -H "Content-Type: application/json" \
+     -d '{
+       "script": "#SBATCH --nodes=4\npython train.py",
+       "namespace": "default"
+     }'
+
+3. Check pod status:
+   kubectl get pods --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "kbatch.name" . }},app.kubernetes.io/instance={{ .Release.Name }}"
+
+4. View logs:
+   kubectl logs --namespace {{ .Release.Namespace }} -l "app.kubernetes.io/name={{ include "kbatch.name" . }}" -f
+
+{{- if .Values.rbac.create }}
+
+RBAC is enabled. kbatch can create ML/batch workloads in the cluster:
+- PyTorchJob, TFJob, MPIJob, XGBoostJob (Kubeflow)
+- RayJob, RayCluster, RayService
+- SparkApplication
+- InferenceService (KServe)
+- Standard K8s Jobs and Deployments
+{{- else }}
+
+WARNING: RBAC is disabled. The 'apply' endpoint will not work.
+To enable: helm upgrade {{ .Release.Name }} {{ .Chart.Name }} --set rbac.create=true
+{{- end }}
+
+Documentation: https://github.com/sanjeevrg89/kbatch

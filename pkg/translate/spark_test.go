@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 func TestSlurmToSparkJob_MultiNode(t *testing.T) {
@@ -46,12 +46,12 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'analytics-queue', got '%s'", sparkApp.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if sparkApp.Labels["taksha.io/cost-center"] != "DATA_TEAM" {
-		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", sparkApp.Labels["taksha.io/cost-center"])
+	if sparkApp.Labels["kbatch.io/cost-center"] != "DATA_TEAM" {
+		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", sparkApp.Labels["kbatch.io/cost-center"])
 	}
 
-	if sparkApp.Labels["taksha.io/workload-type"] != "spark" {
-		t.Errorf("Expected workload-type label 'spark', got '%s'", sparkApp.Labels["taksha.io/workload-type"])
+	if sparkApp.Labels["kbatch.io/workload-type"] != "spark" {
+		t.Errorf("Expected workload-type label 'spark', got '%s'", sparkApp.Labels["kbatch.io/workload-type"])
 	}
 
 	// Test API version and kind
@@ -93,8 +93,8 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected driver memory '32G', got '%s'", sparkApp.Spec.Driver.Memory)
 	}
 
-	if sparkApp.Spec.Driver.Labels["taksha.io/role"] != "driver" {
-		t.Errorf("Expected driver role label, got '%s'", sparkApp.Spec.Driver.Labels["taksha.io/role"])
+	if sparkApp.Spec.Driver.Labels["kbatch.io/role"] != "driver" {
+		t.Errorf("Expected driver role label, got '%s'", sparkApp.Spec.Driver.Labels["kbatch.io/role"])
 	}
 
 	// Test driver environment variables
@@ -155,8 +155,8 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected executor memory '32G', got '%s'", sparkApp.Spec.Executor.Memory)
 	}
 
-	if sparkApp.Spec.Executor.Labels["taksha.io/role"] != "executor" {
-		t.Errorf("Expected executor role label, got '%s'", sparkApp.Spec.Executor.Labels["taksha.io/role"])
+	if sparkApp.Spec.Executor.Labels["kbatch.io/role"] != "executor" {
+		t.Errorf("Expected executor role label, got '%s'", sparkApp.Spec.Executor.Labels["kbatch.io/role"])
 	}
 
 	// Test volumes
@@ -177,8 +177,9 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 	}
 
 	// Test node selector
-	if sparkApp.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "m5.2xlarge" {
-		t.Errorf("Expected m5.2xlarge instance type, got '%s'",
+	// Generic profile should not lock Spark jobs to AWS instance types
+	if sparkApp.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			sparkApp.Spec.NodeSelector["node.kubernetes.io/instance-type"])
 	}
 }
@@ -246,8 +247,8 @@ func TestSlurmToSparkJob_GPUEnabled(t *testing.T) {
 	}
 
 	// Should use GPU instance type
-	if sparkApp.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "p4d.24xlarge" {
-		t.Errorf("Expected p4d.24xlarge for GPU job, got '%s'",
+	if sparkApp.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			sparkApp.Spec.NodeSelector["node.kubernetes.io/instance-type"])
 	}
 }
@@ -454,20 +455,20 @@ func TestSlurmToSparkJob_Labels(t *testing.T) {
 		t.Error("Missing or incorrect queue label")
 	}
 
-	if sparkApp.Labels["taksha.io/cost-center"] != "ANALYTICS_TEAM" {
+	if sparkApp.Labels["kbatch.io/cost-center"] != "ANALYTICS_TEAM" {
 		t.Error("Missing or incorrect cost-center label")
 	}
 
-	if sparkApp.Labels["taksha.io/workload-type"] != "spark" {
+	if sparkApp.Labels["kbatch.io/workload-type"] != "spark" {
 		t.Error("Missing or incorrect workload-type label")
 	}
 
 	// Test annotations
-	if sparkApp.Annotations["taksha.io/original-script"] != spec.Script {
+	if sparkApp.Annotations["kbatch.io/original-script"] != spec.Script {
 		t.Error("Missing or incorrect original-script annotation")
 	}
 
-	if sparkApp.Annotations["taksha.io/submission-time"] == "" {
+	if sparkApp.Annotations["kbatch.io/submission-time"] == "" {
 		t.Error("Missing submission-time annotation")
 	}
 }

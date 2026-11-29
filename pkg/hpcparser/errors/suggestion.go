@@ -237,9 +237,9 @@ func DetectTypo(rawLine string) *TypoPattern {
 var SchedulerPrefixes = map[string]string{
 	"#SBATCH": "slurm",
 	"#PBS":    "pbs",
-	"#BSUB":  "lsf",
-	"#$":     "gridengine",
-	"#@":     "loadleveler",
+	"#BSUB":   "lsf",
+	"#$":      "gridengine",
+	"#@":      "loadleveler",
 }
 
 // DetectCrossScheduler checks if a line belongs to a different scheduler.

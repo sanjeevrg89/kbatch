@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
 )
 
 func TestGresGPUTypeExtraction(t *testing.T) {

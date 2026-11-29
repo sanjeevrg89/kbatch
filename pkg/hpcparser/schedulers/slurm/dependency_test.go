@@ -4,17 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 func TestParseSlurmDependency(t *testing.T) {
 	cases := []struct {
-		name      string
-		input     string
-		wantErr   bool
-		wantOp    ir.DependencyOp
-		wantType  ir.DependencyType
-		wantTargets []string
+		name           string
+		input          string
+		wantErr        bool
+		wantOp         ir.DependencyOp
+		wantType       ir.DependencyType
+		wantTargets    []string
 		wantChildCount int
 	}{
 		{
@@ -41,45 +41,45 @@ func TestParseSlurmDependency(t *testing.T) {
 			wantType: ir.DepSingleton,
 		},
 		{
-			name:     "afterfail single target",
-			input:    "afterfail:999",
-			wantType: ir.DepAfterFail,
+			name:        "afterfail single target",
+			input:       "afterfail:999",
+			wantType:    ir.DepAfterFail,
 			wantTargets: []string{"999"},
 		},
 		{
-			name:     "afterany",
-			input:    "afterany:555",
-			wantType: ir.DepAfterAny,
+			name:        "afterany",
+			input:       "afterany:555",
+			wantType:    ir.DepAfterAny,
 			wantTargets: []string{"555"},
 		},
 		{
-			name:     "after (afterstart)",
-			input:    "after:100",
-			wantType: ir.DepAfterStart,
+			name:        "after (afterstart)",
+			input:       "after:100",
+			wantType:    ir.DepAfterStart,
 			wantTargets: []string{"100"},
 		},
 		{
-			name:     "aftercorr",
-			input:    "aftercorr:200",
-			wantType: ir.DepAfterCorr,
+			name:        "aftercorr",
+			input:       "aftercorr:200",
+			wantType:    ir.DepAfterCorr,
 			wantTargets: []string{"200"},
 		},
 		{
-			name:     "before",
-			input:    "before:300",
-			wantType: ir.DepBefore,
+			name:        "before",
+			input:       "before:300",
+			wantType:    ir.DepBefore,
 			wantTargets: []string{"300"},
 		},
 		{
-			name:     "beforeok",
-			input:    "beforeok:400",
-			wantType: ir.DepBeforeOK,
+			name:        "beforeok",
+			input:       "beforeok:400",
+			wantType:    ir.DepBeforeOK,
 			wantTargets: []string{"400"},
 		},
 		{
-			name:     "beforefail",
-			input:    "beforefail:500",
-			wantType: ir.DepBeforeFail,
+			name:        "beforefail",
+			input:       "beforefail:500",
+			wantType:    ir.DepBeforeFail,
 			wantTargets: []string{"500"},
 		},
 		{

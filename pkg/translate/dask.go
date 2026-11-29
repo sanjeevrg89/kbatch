@@ -3,7 +3,7 @@ package translate
 import (
 	"fmt"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -26,12 +26,12 @@ type DaskClusterSpec struct {
 }
 
 type DaskSchedulerSpec struct {
-	Replicas int32                `json:"replicas"`
+	Replicas int32                  `json:"replicas"`
 	Spec     corev1.PodTemplateSpec `json:"spec"`
 }
 
 type DaskWorkerSpec struct {
-	Replicas int32                `json:"replicas"`
+	Replicas int32                  `json:"replicas"`
 	Spec     corev1.PodTemplateSpec `json:"spec"`
 }
 
@@ -74,13 +74,13 @@ func SlurmToDaskJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "dask",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "dask",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: DaskClusterSpec{

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // ElasticConfig holds auto-configured elastic training settings for

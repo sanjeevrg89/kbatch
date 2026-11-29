@@ -3,13 +3,13 @@
 ## Homebrew (macOS and Linux)
 
 ```bash
-brew install taksha
+brew install kbatch
 ```
 
 Verify:
 
 ```bash
-taksha --version
+kbatch --version
 ```
 
 ## Go Install
@@ -17,26 +17,26 @@ taksha --version
 Requires Go 1.25 or later.
 
 ```bash
-go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
+go install github.com/sanjeevrg89/kbatch/cmd/kbatch@latest
 ```
 
-The binary installs to `$GOPATH/bin/taksha`. Ensure `$GOPATH/bin` is in your `PATH`.
+The binary installs to `$GOPATH/bin/kbatch`. Ensure `$GOPATH/bin` is in your `PATH`.
 
 Verify:
 
 ```bash
-taksha --version
+kbatch --version
 ```
 
 ## From Source
 
 ```bash
-git clone https://github.com/lifeiscrazy/quantumhpc.git
+git clone https://github.com/sanjeevrg89/kbatch.git
 cd quantumhpc
 make build
 ```
 
-The binary is at `bin/taksha`. To install to `$GOPATH/bin`:
+The binary is at `bin/kbatch`. To install to `$GOPATH/bin`:
 
 ```bash
 make install
@@ -45,25 +45,25 @@ make install
 Verify:
 
 ```bash
-./bin/taksha --version
+./bin/kbatch --version
 ```
 
 ## Docker
 
 ```bash
-docker run --rm -v "$(pwd)":/work ghcr.io/lifeiscrazy/taksha:latest parse /work/job.sh
+docker run --rm -v "$(pwd)":/work ghcr.io/lifeiscrazy/kbatch:latest parse /work/job.sh
 ```
 
 Generate a K8s manifest:
 
 ```bash
-docker run --rm -v "$(pwd)":/work ghcr.io/lifeiscrazy/taksha:latest k8s /work/job.sh
+docker run --rm -v "$(pwd)":/work ghcr.io/lifeiscrazy/kbatch:latest k8s /work/job.sh
 ```
 
 Verify:
 
 ```bash
-docker run --rm ghcr.io/lifeiscrazy/taksha:latest --version
+docker run --rm ghcr.io/lifeiscrazy/kbatch:latest --version
 ```
 
 ## Python SDK
@@ -100,29 +100,29 @@ Generate completions for your shell:
 
 ```bash
 # Bash
-source <(taksha completion bash)
+source <(kbatch completion bash)
 
 # Zsh
-source <(taksha completion zsh)
+source <(kbatch completion zsh)
 
 # Fish
-taksha completion fish | source
+kbatch completion fish | source
 ```
 
 To install permanently:
 
 ```bash
 # Bash (Linux)
-taksha completion bash > /etc/bash_completion.d/taksha
+kbatch completion bash > /etc/bash_completion.d/kbatch
 
 # Bash (macOS via Homebrew)
-taksha completion bash > $(brew --prefix)/etc/bash_completion.d/taksha
+kbatch completion bash > $(brew --prefix)/etc/bash_completion.d/kbatch
 
 # Zsh
-taksha completion zsh > "${fpath[1]}/_taksha"
+kbatch completion zsh > "${fpath[1]}/_kbatch"
 
 # Fish
-taksha completion fish > ~/.config/fish/completions/taksha.fish
+kbatch completion fish > ~/.config/fish/completions/kbatch.fish
 ```
 
 ## Verifying Your Installation
@@ -130,8 +130,8 @@ taksha completion fish > ~/.config/fish/completions/taksha.fish
 Run these commands to confirm everything works:
 
 ```bash
-taksha --version            # Print version
-taksha detect job.sh        # Auto-detect scheduler type
-taksha parse job.sh         # Parse to JSON
-taksha k8s job.sh           # Generate K8s manifest
+kbatch --version            # Print version
+kbatch detect job.sh        # Auto-detect scheduler type
+kbatch parse job.sh         # Parse to JSON
+kbatch k8s job.sh           # Generate K8s manifest
 ```

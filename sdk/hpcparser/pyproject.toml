@@ -10,7 +10,7 @@ readme = "README.md"
 license = {text = "Apache-2.0"}
 requires-python = ">=3.9"
 authors = [
-    {name = "quantumhpc team"}
+    {name = "kbatch Contributors"}
 ]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -38,7 +38,7 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/sanjeevrg89/quantumhpc"
+Homepage = "https://github.com/sanjeevrg89/kbatch"
 
 [tool.setuptools.packages.find]
 where = ["src"]

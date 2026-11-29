@@ -1,6 +1,6 @@
 # JobSpec IR Specification
 
-The `JobSpec` is Taksha's intermediate representation (IR). Every parser produces one. Every translator and generator consumes one. It is the universal exchange format between HPC schedulers and Kubernetes.
+The `JobSpec` is kbatch's intermediate representation (IR). Every parser produces one. Every translator and generator consumes one. It is the universal exchange format between HPC schedulers and Kubernetes.
 
 ## Top-Level Fields
 
@@ -158,7 +158,7 @@ Preserves parsed directives for provenance and round-trip.
 ## JSON Example
 
 ```bash
-taksha parse job.sh --format json
+kbatch parse job.sh --format json
 ```
 
 ```json

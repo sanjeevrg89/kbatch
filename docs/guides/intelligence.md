@@ -1,6 +1,6 @@
 # Intelligence Engine
 
-Taksha's intelligence engine analyzes HPC job scripts and generates actionable optimization recommendations for distributed training, cost, security, resilience, and sustainability. It consists of 10 modules organized into three tiers that mirror the workload lifecycle: **Pre-Flight** (before launch), **Runtime** (during execution), and **Operational** (fleet-scale scheduling).
+kbatch's intelligence engine analyzes HPC job scripts and generates actionable optimization recommendations for distributed training, cost, security, resilience, and sustainability. It consists of 10 modules organized into three tiers that mirror the workload lifecycle: **Pre-Flight** (before launch), **Runtime** (during execution), and **Operational** (fleet-scale scheduling).
 
 ## How It Works
 
@@ -13,25 +13,25 @@ The engine reads your HPC script, detects the ML framework and resource requirem
 Run the full intelligence suite against a script:
 
 ```bash
-taksha intelligence train.sh
+kbatch intelligence train.sh
 ```
 
 Run specific modules only:
 
 ```bash
-taksha intelligence train.sh --modules security,cost
+kbatch intelligence train.sh --modules security,cost
 ```
 
 Override the auto-detected workload type:
 
 ```bash
-taksha intelligence train.sh --type pytorchjob
+kbatch intelligence train.sh --type pytorchjob
 ```
 
 Read from stdin:
 
 ```bash
-cat job.sh | taksha intelligence
+cat job.sh | kbatch intelligence
 ```
 
 ## Module Tiers
@@ -288,9 +288,9 @@ Each bottleneck type produces actionable recommendations with specific environme
 **Injected environment variables**:
 
 ```
-TAKSHA_PROFILE_ENABLED=1
-TAKSHA_PROFILE_STEPS=20
-TAKSHA_PROFILE_OUTPUT=/profiling
+KBATCH_PROFILE_ENABLED=1
+KBATCH_PROFILE_STEPS=20
+KBATCH_PROFILE_OUTPUT=/profiling
 ```
 
 ---

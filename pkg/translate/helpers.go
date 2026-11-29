@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 )
@@ -67,47 +67,115 @@ func parseMemory(memStr string) resource.Quantity {
 	}
 }
 
-// buildNodeSelector creates node selector for instance type based on resource requirements
+// buildNodeSelector creates a portable node selector based on the configured
+// CloudProfile ("generic", "aws", "gcp", "azure", "coreweave") and spec constraints.
 func buildNodeSelector(spec *slurm.JobSpec) map[string]string {
 	selector := make(map[string]string)
+	profile := strings.ToLower(DefaultFrameworkConfig().CloudProfile)
 
-	// Default instance type based on GPU count
-	instanceType := "m5.2xlarge" // CPU-only default
-	if spec.GPUsPerNode > 0 {
-		if spec.GPUsPerNode <= 4 {
-			instanceType = "p4d.24xlarge" // Can use partial via MIG
-		} else {
-			instanceType = "p4d.24xlarge" // 8 GPUs (A100)
+	switch profile {
+	case "aws":
+		instanceType := "m5.2xlarge"
+		if spec.GPUsPerNode > 0 {
+			if strings.Contains(strings.ToLower(spec.GRES), "h100") {
+				instanceType = "p5.48xlarge"
+			} else {
+				instanceType = "p4d.24xlarge"
+			}
 		}
+		selector["node.kubernetes.io/instance-type"] = instanceType
+		selector["karpenter.sh/capacity-type"] = "on-demand"
+	case "gcp":
+		if spec.GPUsPerNode > 0 {
+			gpu := strings.ToLower(spec.GRES)
+			switch {
+			case strings.Contains(gpu, "h100"):
+				selector["cloud.google.com/gke-accelerator"] = "nvidia-h100-80gb"
+			case strings.Contains(gpu, "a100"):
+				selector["cloud.google.com/gke-accelerator"] = "nvidia-tesla-a100"
+			case strings.Contains(gpu, "l4"):
+				selector["cloud.google.com/gke-accelerator"] = "nvidia-l4"
+			}
+		}
+	case "azure":
+		if spec.GPUsPerNode > 0 {
+			if strings.Contains(strings.ToLower(spec.GRES), "h100") {
+				selector["node.kubernetes.io/instance-type"] = "Standard_ND96isr_H100_v5"
+			} else {
+				selector["node.kubernetes.io/instance-type"] = "Standard_NC96ads_A100_v4"
+			}
+		}
+	case "coreweave":
+		if spec.GPUsPerNode > 0 {
+			if strings.Contains(strings.ToLower(spec.GRES), "h100") {
+				selector["gpu.nvidia.com/class"] = "H100"
+			} else if strings.Contains(strings.ToLower(spec.GRES), "a100") {
+				selector["gpu.nvidia.com/class"] = "A100"
+			}
+		}
+	default:
+		// "generic" portable Kubernetes: do not lock pods to AWS instance types
+		// or Karpenter labels. Only emit standard GPU product label if explicitly requested.
 	}
-
-	selector["node.kubernetes.io/instance-type"] = instanceType
-	selector["karpenter.sh/capacity-type"] = "on-demand" // MVP: no Spot
 
 	// Add constraint-based selectors
 	if spec.Constraint != "" {
-		// Parse constraint (e.g., "gpu_a100", "nvlink")
-		selector["taksha.io/constraint"] = spec.Constraint
+		selector["kbatch.io/constraint"] = spec.Constraint
 	}
 
+	if len(selector) == 0 {
+		return nil
+	}
 	return selector
 }
 
-// buildTolerations creates tolerations for GPU nodes
+// buildTolerations creates tolerations appropriate for the active CloudProfile.
 func buildTolerations() []corev1.Toleration {
-	return []corev1.Toleration{
+	tols := []corev1.Toleration{
 		{
 			Key:      "nvidia.com/gpu",
 			Operator: corev1.TolerationOpExists,
 			Effect:   corev1.TaintEffectNoSchedule,
 		},
-		{
+	}
+	if strings.EqualFold(DefaultFrameworkConfig().CloudProfile, "aws") {
+		tols = append(tols, corev1.Toleration{
 			Key:      "karpenter.sh/capacity-type",
 			Operator: corev1.TolerationOpEqual,
 			Value:    "on-demand",
 			Effect:   corev1.TaintEffectNoSchedule,
-		},
+		})
 	}
+	return tols
+}
+
+// sanitizeScriptForContainer adapts an HPC shell script for container execution:
+//   - Comments out host-only environment-module and conda-init commands that do
+//     not exist inside standard container images.
+//   - Rewrites $SLURM_SUBMIT_HOST / ${SLURM_SUBMIT_HOST} to ${MASTER_ADDR:-localhost}
+//     so distributed launchers (torchrun) connect to the K8s master pod.
+func sanitizeScriptForContainer(script string) string {
+	if script == "" {
+		return ""
+	}
+	lines := strings.Split(script, "\n")
+	out := make([]string, 0, len(lines))
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case strings.HasPrefix(trimmed, "module load "),
+			trimmed == "module purge",
+			strings.HasPrefix(trimmed, "module unload "),
+			strings.HasPrefix(trimmed, "conda activate "),
+			(strings.HasPrefix(trimmed, "source ") && strings.Contains(trimmed, "conda.sh")):
+			out = append(out, "# [kbatch] skipped HPC host command: "+trimmed)
+		default:
+			rewritten := strings.ReplaceAll(line, "${SLURM_SUBMIT_HOST}", "${MASTER_ADDR:-localhost}")
+			rewritten = strings.ReplaceAll(rewritten, "$SLURM_SUBMIT_HOST", "${MASTER_ADDR:-localhost}")
+			out = append(out, rewritten)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // Int32Ptr returns a pointer to an int32
@@ -116,10 +184,12 @@ func Int32Ptr(i int32) *int32 {
 }
 
 // getContainerImage returns the container image for a job.
-// If the user specified --container or --image, that takes precedence.
-// Otherwise falls back to the framework default.
+// Precedence: FrameworkConfig.Image -> spec.Image -> framework default.
 func getContainerImage(spec *slurm.JobSpec, framework string, gpu bool) string {
-	if spec.Image != "" {
+	if cfgImg := DefaultFrameworkConfig().Image; cfgImg != "" {
+		return cfgImg
+	}
+	if spec != nil && spec.Image != "" {
 		return spec.Image
 	}
 	return getDefaultImage(framework, gpu)
@@ -127,7 +197,7 @@ func getContainerImage(spec *slurm.JobSpec, framework string, gpu bool) string {
 
 // getModuleEnvVars maps module load names to container environment variables.
 // Containers ship with CUDA/cuDNN/NCCL baked into the image, so we translate
-// known module names into their env var equivalents (e.g., LD_LIBRARY_PATH).
+// known module names into their env var equivalents.
 func getModuleEnvVars(modules []string) []corev1.EnvVar {
 	var envVars []corev1.EnvVar
 	for _, mod := range modules {
@@ -135,38 +205,38 @@ func getModuleEnvVars(modules []string) []corev1.EnvVar {
 		switch {
 		case strings.HasPrefix(lower, "cuda"):
 			envVars = append(envVars, corev1.EnvVar{
-				Name: "QUANTUM_MODULE_CUDA", Value: mod,
+				Name: "KBATCH_MODULE_CUDA", Value: mod,
 			})
 		case strings.HasPrefix(lower, "cudnn"):
 			envVars = append(envVars, corev1.EnvVar{
-				Name: "QUANTUM_MODULE_CUDNN", Value: mod,
+				Name: "KBATCH_MODULE_CUDNN", Value: mod,
 			})
 		case strings.HasPrefix(lower, "nccl"):
 			envVars = append(envVars, corev1.EnvVar{
-				Name: "QUANTUM_MODULE_NCCL", Value: mod,
+				Name: "KBATCH_MODULE_NCCL", Value: mod,
 			})
 		case strings.HasPrefix(lower, "openmpi") || strings.HasPrefix(lower, "mpi"):
 			envVars = append(envVars, corev1.EnvVar{
-				Name: "QUANTUM_MODULE_MPI", Value: mod,
+				Name: "KBATCH_MODULE_MPI", Value: mod,
 			})
 		case strings.HasPrefix(lower, "gcc") || strings.HasPrefix(lower, "intel"):
 			envVars = append(envVars, corev1.EnvVar{
-				Name: "QUANTUM_MODULE_COMPILER", Value: mod,
+				Name: "KBATCH_MODULE_COMPILER", Value: mod,
 			})
 		case strings.HasPrefix(lower, "hdf5"):
 			envVars = append(envVars, corev1.EnvVar{
-				Name: "QUANTUM_MODULE_HDF5", Value: mod,
+				Name: "KBATCH_MODULE_HDF5", Value: mod,
 			})
 		default:
 			envVars = append(envVars, corev1.EnvVar{
-				Name:  fmt.Sprintf("QUANTUM_MODULE_%s", strings.ToUpper(strings.ReplaceAll(strings.Split(mod, "/")[0], "-", "_"))),
+				Name:  fmt.Sprintf("KBATCH_MODULE_%s", strings.ToUpper(strings.ReplaceAll(strings.Split(mod, "/")[0], "-", "_"))),
 				Value: mod,
 			})
 		}
 	}
 	if len(modules) > 0 {
 		envVars = append(envVars, corev1.EnvVar{
-			Name:  "QUANTUM_MODULES_LOADED",
+			Name:  "KBATCH_MODULES_LOADED",
 			Value: strings.Join(modules, ","),
 		})
 	}

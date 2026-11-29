@@ -63,11 +63,11 @@ func detectSchedulerBuiltin(content string) (string, float64) {
 	lines := strings.Split(content, "\n")
 
 	scores := map[string]int{
-		"slurm":      0,
-		"pbs":        0,
-		"lsf":        0,
-		"gridengine": 0,
-		"htcondor":   0,
+		"slurm":       0,
+		"pbs":         0,
+		"lsf":         0,
+		"gridengine":  0,
+		"htcondor":    0,
 		"loadleveler": 0,
 	}
 

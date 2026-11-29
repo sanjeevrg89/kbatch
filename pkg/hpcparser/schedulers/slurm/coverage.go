@@ -1,6 +1,6 @@
 package slurm
 
-import "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
+import "github.com/sanjeevrg89/kbatch/pkg/hpcparser/coverage"
 
 type coverageReporter struct{}
 
@@ -151,31 +151,51 @@ var slurmCoverage = []coverage.DirectiveCoverage{
 		Notes:     "Supports range, step, throttle (%N), and comma-separated indices",
 	},
 
-	// Unsupported directives
+	// Additional resource & runtime directives
 	{
 		Directive: "--mem-per-cpu",
-		Status:    coverage.StatusUnsupported,
-		Notes:     "Per-CPU memory not mapped; use --mem for total",
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Extensions.MemPerCPU",
+		Notes:     "Stored in Extensions.MemPerCPU for per-CPU memory accounting",
 	},
 	{
 		Directive: "--ntasks",
 		Aliases:   []string{"-n"},
-		Status:    coverage.StatusUnsupported,
-		Notes:     "Task count not mapped to JobSpec",
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Resources.TasksPerNode",
+		Notes:     "Stored in Extensions.ntasks and derives TasksPerNode when unset",
 	},
 	{
 		Directive: "--ntasks-per-node",
-		Status:    coverage.StatusUnsupported,
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Resources.TasksPerNode",
 	},
 	{
 		Directive: "--gpus",
-		Status:    coverage.StatusUnsupported,
-		Notes:     "Use --gres=gpu:N format",
+		Aliases:   []string{"-G"},
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Resources.GpuCount",
+		Notes:     "Supports N and type:N formats",
 	},
 	{
 		Directive: "--gpus-per-node",
-		Status:    coverage.StatusUnsupported,
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Resources.GpuCount",
+		Notes:     "Supports N and type:N formats",
 	},
+	{
+		Directive: "--signal",
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Extensions.Signal",
+	},
+	{
+		Directive: "--export",
+		Status:    coverage.StatusSupported,
+		MapsTo:    "JobSpec.Environment",
+		Notes:     "Parses KEY=VAL entries into Environment and preserves ALL/NONE policy in Extensions",
+	},
+
+	// Unsupported directives
 	{
 		Directive: "--nodelist",
 		Aliases:   []string{"-w"},
@@ -190,14 +210,5 @@ var slurmCoverage = []coverage.DirectiveCoverage{
 	{
 		Directive: "--reservation",
 		Status:    coverage.StatusUnsupported,
-	},
-	{
-		Directive: "--signal",
-		Status:    coverage.StatusUnsupported,
-	},
-	{
-		Directive: "--export",
-		Status:    coverage.StatusUnsupported,
-		Notes:     "Environment export control not mapped",
 	},
 }

@@ -3,22 +3,22 @@
 ## Global
 
 ```
-taksha [command] [flags]
+kbatch [command] [flags]
 ```
 
 ```bash
-taksha --version    # Print version, commit, build date
-taksha --help       # Show help
+kbatch --version    # Print version, commit, build date
+kbatch --help       # Show help
 ```
 
 ---
 
-## taksha parse
+## kbatch parse
 
 Parse an HPC job script to a structured JobSpec.
 
 ```
-taksha parse [file] [flags]
+kbatch parse [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -31,20 +31,20 @@ taksha parse [file] [flags]
 JobSpec goes to stdout. Diagnostics go to stderr. Supports stdin via pipe.
 
 ```bash
-taksha parse job.sh
-taksha parse job.sh --format yaml
-taksha parse job.sh --scheduler slurm --strict
-cat job.sh | taksha parse --format json
+kbatch parse job.sh
+kbatch parse job.sh --format yaml
+kbatch parse job.sh --scheduler slurm --strict
+cat job.sh | kbatch parse --format json
 ```
 
 ---
 
-## taksha k8s
+## kbatch k8s
 
 Convert an HPC job script to a Kubernetes manifest.
 
 ```
-taksha k8s [file] [flags]
+kbatch k8s [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -56,20 +56,20 @@ taksha k8s [file] [flags]
 | `--dry-run` | | `false` | Show detection summary and YAML without writing |
 
 ```bash
-taksha k8s job.sh
-taksha k8s job.sh --type pytorchjob -o manifest.yaml
-taksha k8s job.sh --namespace ml --dry-run
-cat job.sh | taksha k8s --type job
+kbatch k8s job.sh
+kbatch k8s job.sh --type pytorchjob -o manifest.yaml
+kbatch k8s job.sh --namespace ml --dry-run
+cat job.sh | kbatch k8s --type job
 ```
 
 ---
 
-## taksha convert
+## kbatch convert
 
 Convert a job script between HPC schedulers.
 
 ```
-taksha convert [file] [flags]
+kbatch convert [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -80,20 +80,20 @@ taksha convert [file] [flags]
 | `--strict` | | `false` | Error on lossy translation |
 
 ```bash
-taksha convert --to pbs job.sh
-taksha convert --from slurm --to lsf job.sh -o job.lsf
-taksha convert --to pbs --strict job.sh
-cat job.sh | taksha convert --to gridengine --from slurm
+kbatch convert --to pbs job.sh
+kbatch convert --from slurm --to lsf job.sh -o job.lsf
+kbatch convert --to pbs --strict job.sh
+cat job.sh | kbatch convert --to gridengine --from slurm
 ```
 
 ---
 
-## taksha detect
+## kbatch detect
 
 Detect the scheduler type of an HPC script.
 
 ```
-taksha detect [file] [flags]
+kbatch detect [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -101,19 +101,19 @@ taksha detect [file] [flags]
 | `--format` | `-f` | `json` | Output format: `json`, `yaml` |
 
 ```bash
-taksha detect job.sh
-taksha detect job.sh --format yaml
-cat job.sh | taksha detect
+kbatch detect job.sh
+kbatch detect job.sh --format yaml
+cat job.sh | kbatch detect
 ```
 
 ---
 
-## taksha validate
+## kbatch validate
 
 Check a job script for syntax errors without producing output.
 
 ```
-taksha validate [file] [flags]
+kbatch validate [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -124,19 +124,19 @@ taksha validate [file] [flags]
 Prints `OK: valid` to stderr on success. Exits non-zero on errors.
 
 ```bash
-taksha validate job.sh
-taksha validate job.sh --scheduler slurm --strict
-cat job.sh | taksha validate
+kbatch validate job.sh
+kbatch validate job.sh --scheduler slurm --strict
+cat job.sh | kbatch validate
 ```
 
 ---
 
-## taksha deploy
+## kbatch deploy
 
 Deploy an HPC job script to cloud via SkyPilot.
 
 ```
-taksha deploy <script> [flags]
+kbatch deploy <script> [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -148,20 +148,20 @@ taksha deploy <script> [flags]
 | `--max-cost` | | `0` | Maximum hourly cost in USD (0 = unlimited) |
 
 ```bash
-taksha deploy job.sh
-taksha deploy job.sh --dry-run
-taksha deploy job.sh --infra aws --spot --max-cost 2.50
-taksha deploy job.sh -c my-cluster
+kbatch deploy job.sh
+kbatch deploy job.sh --dry-run
+kbatch deploy job.sh --infra aws --spot --max-cost 2.50
+kbatch deploy job.sh -c my-cluster
 ```
 
 ---
 
-## taksha sky-config
+## kbatch sky-config
 
 Generate SkyPilot YAML from an HPC script (without launching).
 
 ```
-taksha sky-config [script] [flags]
+kbatch sky-config [script] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -170,34 +170,34 @@ taksha sky-config [script] [flags]
 | `--infra` | | (none) | Target infrastructure |
 
 ```bash
-taksha sky-config job.sh > task.yaml
-taksha sky-config job.sh --infra gcp/us-central1
-cat job.sh | taksha sky-config -s slurm
+kbatch sky-config job.sh > task.yaml
+kbatch sky-config job.sh --infra gcp/us-central1
+cat job.sh | kbatch sky-config -s slurm
 ```
 
 ---
 
-## taksha status
+## kbatch status
 
 Show SkyPilot cluster status.
 
 ```
-taksha status [cluster]
+kbatch status [cluster]
 ```
 
 ```bash
-taksha status              # All clusters
-taksha status my-cluster   # Specific cluster
+kbatch status              # All clusters
+kbatch status my-cluster   # Specific cluster
 ```
 
 ---
 
-## taksha logs
+## kbatch logs
 
 Show logs for a SkyPilot cluster job.
 
 ```
-taksha logs <cluster> [flags]
+kbatch logs <cluster> [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -205,18 +205,18 @@ taksha logs <cluster> [flags]
 | `--follow` | `-f` | `false` | Stream logs in real-time |
 
 ```bash
-taksha logs my-cluster
-taksha logs my-cluster -f
+kbatch logs my-cluster
+kbatch logs my-cluster -f
 ```
 
 ---
 
-## taksha cancel
+## kbatch cancel
 
 Cancel jobs and optionally tear down a SkyPilot cluster.
 
 ```
-taksha cancel <cluster> [job-id] [flags]
+kbatch cancel <cluster> [job-id] [flags]
 ```
 
 | Flag | Default | Description |
@@ -226,38 +226,38 @@ taksha cancel <cluster> [job-id] [flags]
 Default behavior (no `--no-teardown`): tears down the cluster via `sky down`.
 
 ```bash
-taksha cancel my-cluster                    # Tear down cluster
-taksha cancel my-cluster --no-teardown      # Cancel jobs, keep cluster
-taksha cancel my-cluster 42 --no-teardown   # Cancel specific job
+kbatch cancel my-cluster                    # Tear down cluster
+kbatch cancel my-cluster --no-teardown      # Cancel jobs, keep cluster
+kbatch cancel my-cluster 42 --no-teardown   # Cancel specific job
 ```
 
 ---
 
-## taksha jobs
+## kbatch jobs
 
 Manage SkyPilot managed spot jobs.
 
 ```
-taksha jobs                  # Show managed job queue
-taksha jobs queue            # Same as above
-taksha jobs cancel <job-id>  # Cancel a managed spot job
+kbatch jobs                  # Show managed job queue
+kbatch jobs queue            # Same as above
+kbatch jobs cancel <job-id>  # Cancel a managed spot job
 ```
 
 ```bash
-taksha jobs
-taksha jobs cancel 42
+kbatch jobs
+kbatch jobs cancel 42
 ```
 
 ---
 
-## taksha envvar
+## kbatch envvar
 
 Cross-reference environment variables across schedulers.
 
-### taksha envvar lookup
+### kbatch envvar lookup
 
 ```
-taksha envvar lookup <variable> [flags]
+kbatch envvar lookup <variable> [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -267,15 +267,15 @@ taksha envvar lookup <variable> [flags]
 | `--json` | | `false` | Output as JSON |
 
 ```bash
-taksha envvar lookup SLURM_JOB_ID
-taksha envvar lookup SLURM_JOB_ID --target pbs
-taksha envvar lookup PBS_JOBID --json
+kbatch envvar lookup SLURM_JOB_ID
+kbatch envvar lookup SLURM_JOB_ID --target pbs
+kbatch envvar lookup PBS_JOBID --json
 ```
 
-### taksha envvar list
+### kbatch envvar list
 
 ```
-taksha envvar list [flags]
+kbatch envvar list [flags]
 ```
 
 | Flag | Default | Description |
@@ -285,19 +285,19 @@ taksha envvar list [flags]
 | `--json` | `false` | Output as JSON |
 
 ```bash
-taksha envvar list
-taksha envvar list --scheduler slurm
-taksha envvar list --class runtime --json
+kbatch envvar list
+kbatch envvar list --scheduler slurm
+kbatch envvar list --class runtime --json
 ```
 
 ---
 
-## taksha coverage
+## kbatch coverage
 
 Directive coverage reporting.
 
 ```
-taksha coverage [flags]
+kbatch coverage [flags]
 ```
 
 | Flag | Default | Description |
@@ -307,10 +307,10 @@ taksha coverage [flags]
 | `--format` | `markdown` | Output format: `markdown`, `json` |
 | `--verify` | `false` | CI gate: exit non-zero if untested directives exist |
 
-### taksha coverage matrix
+### kbatch coverage matrix
 
 ```
-taksha coverage matrix [flags]
+kbatch coverage matrix [flags]
 ```
 
 | Flag | Default | Description |
@@ -318,21 +318,21 @@ taksha coverage matrix [flags]
 | `--concept` | (all) | Filter by concept name (case-insensitive substring) |
 
 ```bash
-taksha coverage
-taksha coverage --scheduler slurm --format json
-taksha coverage --verify
-taksha coverage matrix
-taksha coverage matrix --concept memory
+kbatch coverage
+kbatch coverage --scheduler slurm --format json
+kbatch coverage --verify
+kbatch coverage matrix
+kbatch coverage matrix --concept memory
 ```
 
 ---
 
-## taksha intelligence
+## kbatch intelligence
 
 Run the full intelligence analysis engine on an HPC script.
 
 ```
-taksha intelligence [file] [flags]
+kbatch intelligence [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -344,20 +344,20 @@ taksha intelligence [file] [flags]
 Available modules: `optimize`, `memory`, `security`, `cost`, `checkpoint`, `elastic`, `data`, `profiling`, `carbon`
 
 ```bash
-taksha intelligence train.sh
-taksha intelligence train.sh --modules security,cost,memory
-taksha intelligence train.sh --type pytorchjob
-cat job.sh | taksha intelligence --modules cost
+kbatch intelligence train.sh
+kbatch intelligence train.sh --modules security,cost,memory
+kbatch intelligence train.sh --type pytorchjob
+cat job.sh | kbatch intelligence --modules cost
 ```
 
 ---
 
-## taksha apply
+## kbatch apply
 
 Translate and deploy an HPC script directly to Kubernetes.
 
 ```
-taksha apply [file] [flags]
+kbatch apply [file] [flags]
 ```
 
 | Flag | Short | Default | Description |
@@ -371,26 +371,26 @@ taksha apply [file] [flags]
 | `--kubeconfig` | | (default) | Path to kubeconfig file |
 
 ```bash
-taksha apply train.sh
-taksha apply train.sh --namespace ml --wait
-taksha apply train.sh --dry-run
-taksha apply train.sh --context prod --type pytorchjob
+kbatch apply train.sh
+kbatch apply train.sh --namespace ml --wait
+kbatch apply train.sh --dry-run
+kbatch apply train.sh --context prod --type pytorchjob
 ```
 
 ---
 
-## taksha completion
+## kbatch completion
 
 Generate shell completion scripts.
 
 ```
-taksha completion [bash|zsh|fish|powershell]
+kbatch completion [bash|zsh|fish|powershell]
 ```
 
 ```bash
-source <(taksha completion bash)
-source <(taksha completion zsh)
-taksha completion fish | source
+source <(kbatch completion bash)
+source <(kbatch completion zsh)
+kbatch completion fish | source
 ```
 
 ---
@@ -414,9 +414,9 @@ All commands follow the convention:
 This means you can safely pipe stdout:
 
 ```bash
-taksha parse job.sh | jq '.resources'
-taksha k8s job.sh | kubectl apply -f -
-taksha convert --to pbs job.sh > job.pbs
+kbatch parse job.sh | jq '.resources'
+kbatch k8s job.sh | kubectl apply -f -
+kbatch convert --to pbs job.sh > job.pbs
 ```
 
 ## Stdin Support
@@ -424,10 +424,10 @@ taksha convert --to pbs job.sh > job.pbs
 All parse-based commands accept stdin:
 
 ```bash
-cat job.sh | taksha parse
-cat job.sh | taksha k8s --type pytorchjob
-cat job.sh | taksha convert --to pbs --from slurm
-cat job.sh | taksha detect
-cat job.sh | taksha validate
-cat job.sh | taksha sky-config -s slurm
+cat job.sh | kbatch parse
+cat job.sh | kbatch k8s --type pytorchjob
+cat job.sh | kbatch convert --to pbs --from slurm
+cat job.sh | kbatch detect
+cat job.sh | kbatch validate
+cat job.sh | kbatch sky-config -s slurm
 ```

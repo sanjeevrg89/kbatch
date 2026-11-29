@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Taksha, please report it responsibly.
+If you discover a security vulnerability in kbatch, please report it responsibly.
 
 **Email:** [sanjeevrg7@gmail.com](mailto:sanjeevrg7@gmail.com)
 **Subject line:** `SECURITY: [brief description]`
@@ -11,7 +11,7 @@ Please include:
 
 - A description of the vulnerability and its potential impact
 - Steps to reproduce or a proof-of-concept
-- The version(s) of Taksha affected
+- The version(s) of kbatch affected
 
 **Response time:** We will acknowledge your report within 48 hours and provide an initial assessment within 5 business days.
 
@@ -26,15 +26,15 @@ Please include:
 
 ## Security Model
 
-Taksha is an HPC-to-Kubernetes job translator. Its security boundaries are intentionally narrow:
+kbatch is an HPC-to-Kubernetes job translator. Its security boundaries are intentionally narrow:
 
-**What Taksha does:**
+**What kbatch does:**
 
 - Parses HPC scheduler scripts (Slurm, PBS, HTCondor, LSF, Grid Engine, LoadLeveler) into a structured intermediate representation
 - Generates SkyPilot YAML or Kubernetes manifests from parsed output
 - Runs entirely locally with no network calls during parsing or translation
 
-**What Taksha does not do:**
+**What kbatch does not do:**
 
 - Execute, eval, or run any content from parsed scripts
 - Handle cloud credentials or secrets (SkyPilot manages cloud authentication independently)

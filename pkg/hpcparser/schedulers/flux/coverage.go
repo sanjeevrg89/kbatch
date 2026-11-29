@@ -1,6 +1,6 @@
 package flux
 
-import "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
+import "github.com/sanjeevrg89/kbatch/pkg/hpcparser/coverage"
 
 type coverageReporter struct{}
 
@@ -114,7 +114,7 @@ var fluxCoverage = []coverage.DirectiveCoverage{
 		Directive: "--cc",
 		Status:    coverage.StatusSupported,
 		MapsTo:    "JobSpec.ArraySpec",
-		Notes:     "Flux uses --cc for carbon-copy job submission, not traditional array jobs",
+		Notes:     "Flux uses --cc for carbon-copy job submission; populates ArraySpec and Extensions.CarbonCopy",
 	},
 
 	// Scheduler-specific

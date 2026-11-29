@@ -3,8 +3,8 @@ package translate
 import (
 	"fmt"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -35,23 +35,23 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "ray",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "ray",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: rayv1.RayJobSpec{
 			RayClusterSpec: &rayv1.RayClusterSpec{
 				HeadGroupSpec: rayv1.HeadGroupSpec{
 					RayStartParams: map[string]string{
-						"dashboard-host":      "0.0.0.0",
-						"num-cpus":            "0", // Head node doesn't schedule tasks
-						"block":               "true",
-						"include-dashboard":   "true",
+						"dashboard-host":    "0.0.0.0",
+						"num-cpus":          "0", // Head node doesn't schedule tasks
+						"block":             "true",
+						"include-dashboard": "true",
 					},
 					Template: corev1.PodTemplateSpec{
 						Spec: corev1.PodSpec{
@@ -122,7 +122,7 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 					},
 				},
 			},
-			Entrypoint: spec.Script,
+			Entrypoint:               spec.Script,
 			ShutdownAfterJobFinishes: true,
 			TTLSecondsAfterFinished:  86400, // 24 hours
 		},
@@ -152,13 +152,13 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "rayserve",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "rayserve",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: rayv1.RayServiceSpec{

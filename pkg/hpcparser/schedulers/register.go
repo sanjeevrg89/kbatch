@@ -3,17 +3,17 @@
 package schedulers
 
 import (
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/flux"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/htcondor"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/loadleveler"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/lsf"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/pbs"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/slurm"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/symphony"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/coverage"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/generator"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/flux"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/gridengine"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/htcondor"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/loadleveler"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/lsf"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/pbs"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/symphony"
 )
 
 // NewDefaultRegistry creates a new Registry with all built-in parsers registered.

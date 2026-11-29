@@ -70,7 +70,7 @@ func TestPBSDependencyType(t *testing.T) {
 		{DepAfterAny, "afterany"},
 		{DepAfterStart, "after"},
 		{DepAfterCorr, "aftercorr"},
-		{DepSingleton, ""},       // PBS has no singleton
+		{DepSingleton, ""}, // PBS has no singleton
 		{DepBefore, "before"},
 		{DepBeforeOK, "beforeok"},
 		{DepBeforeFail, "beforenotok"}, // PBS uses beforenotok instead of beforefail

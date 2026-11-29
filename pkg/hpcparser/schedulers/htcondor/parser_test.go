@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/htcondor"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/htcondor"
 )
 
 func TestParseSubmitFile(t *testing.T) {

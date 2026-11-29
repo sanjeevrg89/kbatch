@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/generator"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // SlurmGenerator produces Slurm job scripts (#SBATCH directives) from
@@ -77,6 +77,9 @@ func (g *SlurmGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.Ge
 	if spec.Resources.NodeCount > 0 {
 		writeDirective(&b, "nodes", fmt.Sprintf("%d", spec.Resources.NodeCount))
 	}
+	if spec.Resources.TasksPerNode > 0 {
+		writeDirective(&b, "ntasks-per-node", fmt.Sprintf("%d", spec.Resources.TasksPerNode))
+	}
 	if spec.Resources.CpuCount > 0 {
 		writeDirective(&b, "cpus-per-task", fmt.Sprintf("%d", spec.Resources.CpuCount))
 	}
@@ -89,11 +92,23 @@ func (g *SlurmGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.Ge
 	if spec.Resources.Walltime > 0 {
 		writeDirective(&b, "time", generator.FormatTime(spec.Resources.Walltime, "slurm"))
 	}
+	sourceForTokens := cfg.SourceScheduler
+	if sourceForTokens == "" {
+		sourceForTokens = spec.SourceScheduler
+	}
 	if spec.OutputFile != "" {
-		writeDirective(&b, "output", spec.OutputFile)
+		outFile := spec.OutputFile
+		if sourceForTokens == "pbs" {
+			outFile = strings.ReplaceAll(outFile, "${PBS_JOBID}", "%j")
+		}
+		writeDirective(&b, "output", outFile)
 	}
 	if spec.ErrorFile != "" {
-		writeDirective(&b, "error", spec.ErrorFile)
+		errFile := spec.ErrorFile
+		if sourceForTokens == "pbs" {
+			errFile = strings.ReplaceAll(errFile, "${PBS_JOBID}", "%j")
+		}
+		writeDirective(&b, "error", errFile)
 	}
 	if spec.WorkingDirectory != "" {
 		writeDirective(&b, "chdir", spec.WorkingDirectory)

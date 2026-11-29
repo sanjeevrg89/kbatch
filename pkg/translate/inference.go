@@ -3,7 +3,7 @@ package translate
 import (
 	"fmt"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -25,11 +25,11 @@ type InferenceServiceSpec struct {
 }
 
 type PredictorSpec struct {
-	MinReplicas     *int32         `json:"minReplicas,omitempty"`
-	MaxReplicas     int32          `json:"maxReplicas,omitempty"`
-	ContainerConcurrency *int64    `json:"containerConcurrency,omitempty"`
-	Containers      []corev1.Container `json:"containers,omitempty"`
-	NodeSelector    map[string]string  `json:"nodeSelector,omitempty"`
+	MinReplicas          *int32             `json:"minReplicas,omitempty"`
+	MaxReplicas          int32              `json:"maxReplicas,omitempty"`
+	ContainerConcurrency *int64             `json:"containerConcurrency,omitempty"`
+	Containers           []corev1.Container `json:"containers,omitempty"`
+	NodeSelector         map[string]string  `json:"nodeSelector,omitempty"`
 }
 
 type InferenceServiceStatus struct {
@@ -67,13 +67,13 @@ func SlurmToInferenceService(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "kserve",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "kserve",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: InferenceServiceSpec{
@@ -120,13 +120,13 @@ func SlurmToVLLMDeployment(spec *slurm.JobSpec) (runtime.Object, error) {
 			Labels: map[string]string{
 				"app":                       spec.Name,
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "vllm",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "vllm",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: appsv1.DeploymentSpec{
@@ -220,13 +220,13 @@ func SlurmToBatchJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "batch",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "batch",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: batchv1.JobSpec{

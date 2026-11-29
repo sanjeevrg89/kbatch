@@ -13,7 +13,7 @@ import (
 // SecurityScan holds the full result of scanning a script.
 type SecurityScan struct {
 	Findings []SecurityFinding
-	Score    int    // 0-100 (100 = clean)
+	Score    int // 0-100 (100 = clean)
 	Summary  string
 }
 
@@ -49,11 +49,16 @@ var severityPenalty = map[SecuritySeverity]int{
 
 // Precompiled regexes for credential detection.
 var (
-	reAWSKey      = regexp.MustCompile(`AKIA[0-9A-Z]{16}`)
-	rePassword    = regexp.MustCompile(`(?i)password\s*=\s*['"][^'"]+['"]`)
-	reAPIKey      = regexp.MustCompile(`(?i)api_key\s*=\s*['"][^'"]+['"]`)
-	reToken       = regexp.MustCompile(`(?i)token\s*=\s*['"][^'"]{11,}['"]`)
-	rePrivateKey  = regexp.MustCompile(`-----BEGIN.*PRIVATE KEY-----`)
+	reAWSKey       = regexp.MustCompile(`AKIA[0-9A-Z]{16}`)
+	reAWSSecret    = regexp.MustCompile(`(?i)aws_secret_access_key\s*=\s*['"]?[A-Za-z0-9/+=]{30,}['"]?`)
+	reHFToken      = regexp.MustCompile(`\bhf_[A-Za-z0-9]{20,}\b`)
+	reGitHubToken  = regexp.MustCompile(`\b(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{20,})\b`)
+	reOpenAIKey    = regexp.MustCompile(`\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}\b`)
+	rePassword     = regexp.MustCompile(`(?i)password\s*=\s*['"][^'"]+['"]`)
+	reAPIKey       = regexp.MustCompile(`(?i)api_key\s*=\s*['"][^'"]+['"]`)
+	reToken        = regexp.MustCompile(`(?i)token\s*=\s*['"][^'"]{11,}['"]`)
+	rePrivateKey   = regexp.MustCompile(`-----BEGIN.*PRIVATE KEY-----`)
+	reCurlPipeBash = regexp.MustCompile(`\b(?:curl|wget)\b[^|\n]*\|\s*(?:sudo\s+)?(?:ba)?sh\b`)
 
 	// Unsafe pip patterns.
 	rePipInstall       = regexp.MustCompile(`pip\s+install\s+`)
@@ -65,10 +70,10 @@ var (
 	rePipRequirements  = regexp.MustCompile(`-r\s+\S*requirements`)
 
 	// Privilege escalation patterns.
-	reSudo       = regexp.MustCompile(`\bsudo\b`)
-	reChmod777   = regexp.MustCompile(`chmod\s+(777|a\+rwx)\b`)
-	reSetuid     = regexp.MustCompile(`\b(setuid|setgid)\b`)
-	reUserRoot   = regexp.MustCompile(`(?i)USER\s+root`)
+	reSudo     = regexp.MustCompile(`\bsudo\b`)
+	reChmod777 = regexp.MustCompile(`chmod\s+(777|a\+rwx)\b`)
+	reSetuid   = regexp.MustCompile(`\b(setuid|setgid)\b`)
+	reUserRoot = regexp.MustCompile(`(?i)USER\s+root`)
 
 	// Code injection patterns.
 	reEvalBash   = regexp.MustCompile(`\beval\b`)
@@ -76,10 +81,10 @@ var (
 	reShellTrue  = regexp.MustCompile(`subprocess\.call\(.*shell\s*=\s*True`)
 
 	// Data exposure patterns.
-	reCurlHTTP      = regexp.MustCompile(`\bcurl\b.*\bhttp://`)
-	reWgetHTTP      = regexp.MustCompile(`\bwget\b.*\bhttp://`)
-	reCurlInsecure  = regexp.MustCompile(`\bcurl\b.*(\s--insecure\b|\s-k\b)`)
-	reTmpSensitive  = regexp.MustCompile(`/tmp/\S*(password|secret|key|token|cred)`)
+	reCurlHTTP     = regexp.MustCompile(`\bcurl\b.*\bhttp://`)
+	reWgetHTTP     = regexp.MustCompile(`\bwget\b.*\bhttp://`)
+	reCurlInsecure = regexp.MustCompile(`\bcurl\b.*(\s--insecure\b|\s-k\b)`)
+	reTmpSensitive = regexp.MustCompile(`/tmp/\S*(password|secret|key|token|cred)`)
 
 	// Dependency risk patterns.
 	reRequirementsNoHash = regexp.MustCompile(`pip\s+install\s+.*-r\s+\S*requirements\S*`)
@@ -120,6 +125,40 @@ func ScanScript(script string) *SecurityScan {
 				"Private key material embedded in script",
 				lineNum, line,
 				"Mount private keys from Kubernetes secrets or a secrets manager; never embed them in scripts")
+		}
+
+		// HuggingFace, GitHub, OpenAI/Anthropic, and AWS secret keys are always flagged.
+		if reAWSSecret.MatchString(line) {
+			scan.addFinding(SeverityCritical, "hardcoded-credentials",
+				"Hardcoded AWS secret access key detected",
+				lineNum, line,
+				"Use IAM roles (IRSA/Workload Identity) or Kubernetes secrets instead of embedding AWS_SECRET_ACCESS_KEY")
+		}
+		if reHFToken.MatchString(line) {
+			scan.addFinding(SeverityCritical, "hardcoded-credentials",
+				"Hardcoded HuggingFace token detected",
+				lineNum, line,
+				"Inject HF_TOKEN via Kubernetes Secret rather than hardcoding in job scripts")
+		}
+		if reGitHubToken.MatchString(line) {
+			scan.addFinding(SeverityCritical, "hardcoded-credentials",
+				"Hardcoded GitHub personal access token detected",
+				lineNum, line,
+				"Store GitHub tokens in a secrets manager or CI secret and inject at runtime")
+		}
+		if reOpenAIKey.MatchString(line) {
+			scan.addFinding(SeverityCritical, "hardcoded-credentials",
+				"Hardcoded API secret key (sk-*) detected",
+				lineNum, line,
+				"Inject model API keys via Kubernetes Secrets or a secrets manager")
+		}
+
+		// Remote code execution via curl|sh or wget|bash (CRITICAL).
+		if !isComment && reCurlPipeBash.MatchString(line) {
+			scan.addFinding(SeverityCritical, "code-injection",
+				"Piping remote download directly into shell (curl/wget | sh)",
+				lineNum, line,
+				"Download the script, verify its SHA-256 checksum, and bake dependencies into the container image")
 		}
 
 		// Password, API key, and token only flagged outside comments.

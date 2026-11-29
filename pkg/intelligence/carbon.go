@@ -5,15 +5,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // CarbonAwareDecision contains the carbon-optimized scheduling recommendation.
 type CarbonAwareDecision struct {
-	CurrentIntensity   float64           // gCO2/kWh at recommended location
-	EstimatedEmissions float64           // total kg CO2 for the job
-	RecommendedRegion  string            // lowest-carbon region
-	RecommendedTime    string            // "now", "delay_2h", "delay_4h", etc.
+	CurrentIntensity   float64 // gCO2/kWh at recommended location
+	EstimatedEmissions float64 // total kg CO2 for the job
+	RecommendedRegion  string  // lowest-carbon region
+	RecommendedTime    string  // "now", "delay_2h", "delay_4h", etc.
 	Alternatives       []CarbonAlternative
 	Recommendations    []string
 	CarbonSavings      float64 // % savings vs worst option
@@ -37,11 +37,27 @@ type RegionCarbonData struct {
 
 // gpuPowerWatts maps normalized GPU type to TDP in watts.
 var gpuPowerWatts = map[string]float64{
+	"t4":   70,
+	"l4":   72,
+	"a10g": 150,
 	"v100": 300,
+	"l40s": 350,
 	"a100": 400,
 	"h100": 700,
+	"h200": 700,
 	"b200": 1000,
 }
+
+// providerPUE maps cloud providers to typical datacenter Power Usage Effectiveness (PUE).
+var providerPUE = map[string]float64{
+	"GCP":       1.10,
+	"AWS":       1.15,
+	"Azure":     1.18,
+	"CoreWeave": 1.20,
+	"Lambda":    1.25,
+}
+
+const defaultPUE = 1.18
 
 // defaultGPUPower is used when the GPU type is unknown.
 const defaultGPUPower = 400.0
@@ -78,7 +94,9 @@ var gpuAvailability = map[string]map[string]bool{
 	"v100": {"AWS": true, "GCP": true, "Azure": true, "Lambda": true},
 	"a100": {"AWS": true, "GCP": true, "Azure": true, "CoreWeave": true, "Lambda": true},
 	"h100": {"AWS": true, "GCP": true, "Azure": true, "CoreWeave": true, "Lambda": true},
+	"h200": {"AWS": true, "GCP": true, "Azure": true, "CoreWeave": true, "Lambda": true},
 	"b200": {"AWS": true, "GCP": true, "Azure": true, "CoreWeave": true, "Lambda": true},
+	"l40s": {"AWS": true, "GCP": true, "Azure": true, "CoreWeave": true},
 	"t4":   {"AWS": true, "GCP": true, "Azure": true},
 	"l4":   {"AWS": true, "GCP": true, "Azure": true},
 	"a10g": {"AWS": true, "Azure": true, "CoreWeave": true},
@@ -114,7 +132,11 @@ func RecommendCarbonAware(spec *slurm.JobSpec, workloadType slurm.WorkloadType) 
 				}
 			}
 		}
-		emissionsKg := energyKWh * rd.Intensity / 1000.0
+		pue := providerPUE[rd.Provider]
+		if pue == 0 {
+			pue = defaultPUE
+		}
+		emissionsKg := energyKWh * pue * rd.Intensity / 1000.0
 		alternatives = append(alternatives, CarbonAlternative{
 			Region:    rd.Region,
 			Intensity: rd.Intensity,

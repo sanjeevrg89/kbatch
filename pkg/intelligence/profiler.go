@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // ProfilingConfig holds the configuration for framework-specific profiling.
@@ -53,9 +53,9 @@ func GenerateProfilingConfig(spec *slurm.JobSpec, workloadType slurm.WorkloadTyp
 		WarmupSteps:  warmupSteps,
 		OutputDir:    "/profiling",
 		EnvVars: map[string]string{
-			"TAKSHA_PROFILE_ENABLED": "1",
-			"TAKSHA_PROFILE_STEPS":   fmt.Sprintf("%d", profileSteps),
-			"TAKSHA_PROFILE_OUTPUT":  "/profiling",
+			"KBATCH_PROFILE_ENABLED": "1",
+			"KBATCH_PROFILE_STEPS":   fmt.Sprintf("%d", profileSteps),
+			"KBATCH_PROFILE_OUTPUT":  "/profiling",
 		},
 	}
 
@@ -119,35 +119,35 @@ func buildProfilingRecommendations(bottleneck string) []ProfilingRecommendation 
 	switch bottleneck {
 	case "dataloader":
 		return []ProfilingRecommendation{
-			{Category: "data", Fix: "Use FFCV or WebDataset for faster data loading", Impact: "high", EnvVar: "TAKSHA_DATALOADER", Value: "ffcv"},
-			{Category: "data", Fix: "Increase num_workers to saturate I/O pipeline", Impact: "high", EnvVar: "TAKSHA_NUM_WORKERS", Value: "8"},
-			{Category: "data", Fix: "Enable pin_memory for faster host-to-device transfers", Impact: "medium", EnvVar: "TAKSHA_PIN_MEMORY", Value: "1"},
-			{Category: "data", Fix: "Increase prefetch_factor to overlap data loading with compute", Impact: "medium", EnvVar: "TAKSHA_PREFETCH_FACTOR", Value: "4"},
+			{Category: "data", Fix: "Use FFCV or WebDataset for faster data loading", Impact: "high", EnvVar: "KBATCH_DATALOADER", Value: "ffcv"},
+			{Category: "data", Fix: "Increase num_workers to saturate I/O pipeline", Impact: "high", EnvVar: "KBATCH_NUM_WORKERS", Value: "8"},
+			{Category: "data", Fix: "Enable pin_memory for faster host-to-device transfers", Impact: "medium", EnvVar: "KBATCH_PIN_MEMORY", Value: "1"},
+			{Category: "data", Fix: "Increase prefetch_factor to overlap data loading with compute", Impact: "medium", EnvVar: "KBATCH_PREFETCH_FACTOR", Value: "4"},
 		}
 	case "communication":
 		return []ProfilingRecommendation{
-			{Category: "network", Fix: "Enable gradient compression to reduce allreduce payload", Impact: "high", EnvVar: "TAKSHA_GRAD_COMPRESSION", Value: "1"},
-			{Category: "network", Fix: "Use sparse allreduce for models with sparse gradients", Impact: "medium", EnvVar: "TAKSHA_SPARSE_ALLREDUCE", Value: "1"},
-			{Category: "network", Fix: "Increase batch size to reduce communication rounds per epoch", Impact: "high", EnvVar: "TAKSHA_BATCH_SCALE", Value: "2x"},
+			{Category: "network", Fix: "Enable gradient compression to reduce allreduce payload", Impact: "high", EnvVar: "KBATCH_GRAD_COMPRESSION", Value: "1"},
+			{Category: "network", Fix: "Use sparse allreduce for models with sparse gradients", Impact: "medium", EnvVar: "KBATCH_SPARSE_ALLREDUCE", Value: "1"},
+			{Category: "network", Fix: "Increase batch size to reduce communication rounds per epoch", Impact: "high", EnvVar: "KBATCH_BATCH_SCALE", Value: "2x"},
 			{Category: "network", Fix: "Use NCCL Tree algorithm for better multi-node bandwidth", Impact: "medium", EnvVar: "NCCL_ALGO", Value: "Tree"},
 		}
 	case "compute":
 		return []ProfilingRecommendation{
-			{Category: "compute", Fix: "Enable torch.compile for graph-level operator fusion", Impact: "high", EnvVar: "TAKSHA_TORCH_COMPILE", Value: "1"},
-			{Category: "compute", Fix: "Use channels_last memory format for convolution speedup", Impact: "medium", EnvVar: "TAKSHA_CHANNELS_LAST", Value: "1"},
-			{Category: "compute", Fix: "Set cudnn.benchmark=True for optimal kernel selection", Impact: "medium", EnvVar: "TAKSHA_CUDNN_BENCHMARK", Value: "1"},
-			{Category: "compute", Fix: "Enable operator fusion to reduce kernel launch overhead", Impact: "low", EnvVar: "TAKSHA_OP_FUSION", Value: "1"},
+			{Category: "compute", Fix: "Enable torch.compile for graph-level operator fusion", Impact: "high", EnvVar: "KBATCH_TORCH_COMPILE", Value: "1"},
+			{Category: "compute", Fix: "Use channels_last memory format for convolution speedup", Impact: "medium", EnvVar: "KBATCH_CHANNELS_LAST", Value: "1"},
+			{Category: "compute", Fix: "Set cudnn.benchmark=True for optimal kernel selection", Impact: "medium", EnvVar: "KBATCH_CUDNN_BENCHMARK", Value: "1"},
+			{Category: "compute", Fix: "Enable operator fusion to reduce kernel launch overhead", Impact: "low", EnvVar: "KBATCH_OP_FUSION", Value: "1"},
 		}
 	case "memory":
 		return []ProfilingRecommendation{
-			{Category: "memory", Fix: "Enable gradient checkpointing to trade compute for memory", Impact: "high", EnvVar: "TAKSHA_GRAD_CHECKPOINT", Value: "1"},
-			{Category: "memory", Fix: "Enable mixed precision (fp16/bf16) to halve memory usage", Impact: "high", EnvVar: "TAKSHA_MIXED_PRECISION", Value: "bf16"},
-			{Category: "memory", Fix: "Reduce batch size to lower peak memory consumption", Impact: "medium", EnvVar: "TAKSHA_BATCH_SCALE", Value: "0.5x"},
-			{Category: "memory", Fix: "Enable activation offload to CPU for large models", Impact: "medium", EnvVar: "TAKSHA_ACTIVATION_OFFLOAD", Value: "1"},
+			{Category: "memory", Fix: "Enable gradient checkpointing to trade compute for memory", Impact: "high", EnvVar: "KBATCH_GRAD_CHECKPOINT", Value: "1"},
+			{Category: "memory", Fix: "Enable mixed precision (fp16/bf16) to halve memory usage", Impact: "high", EnvVar: "KBATCH_MIXED_PRECISION", Value: "bf16"},
+			{Category: "memory", Fix: "Reduce batch size to lower peak memory consumption", Impact: "medium", EnvVar: "KBATCH_BATCH_SCALE", Value: "0.5x"},
+			{Category: "memory", Fix: "Enable activation offload to CPU for large models", Impact: "medium", EnvVar: "KBATCH_ACTIVATION_OFFLOAD", Value: "1"},
 		}
 	default: // balanced
 		return []ProfilingRecommendation{
-			{Category: "compute", Fix: "Well optimized. Consider torch.compile for additional 10-30% speedup", Impact: "low", EnvVar: "TAKSHA_TORCH_COMPILE", Value: "1"},
+			{Category: "compute", Fix: "Well optimized. Consider torch.compile for additional 10-30% speedup", Impact: "low", EnvVar: "KBATCH_TORCH_COMPILE", Value: "1"},
 		}
 	}
 }

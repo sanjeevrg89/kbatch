@@ -1,0 +1,44 @@
+# Copy this file to .github/workflows/kbatch.yml to get started
+#
+# Minimal kbatch workflow for validating HPC scripts in CI.
+# Customize the script_path to match your repository structure.
+
+name: Validate HPC Scripts
+
+on:
+  push:
+    branches: [main, master, develop]
+    paths:
+      - '**.sh'
+  pull_request:
+    paths:
+      - '**.sh'
+
+jobs:
+  validate:
+    name: Validate Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate HPC scripts
+        uses: sanjeevrg89/kbatch/.github/actions/kbatch@main
+        with:
+          script_path: 'scripts/*.sh'  # Adjust this path
+          command: 'validate'
+          fail_on_warning: 'false'
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run security scan
+        uses: sanjeevrg89/kbatch/.github/actions/kbatch@main
+        with:
+          script_path: 'scripts/*.sh'  # Adjust this path
+          command: 'intelligence'
+          modules: 'security'

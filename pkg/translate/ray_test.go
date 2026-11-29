@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -48,12 +48,12 @@ func TestSlurmToRayJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'gpu-queue', got '%s'", rayJob.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if rayJob.Labels["taksha.io/cost-center"] != "ML_TEAM" {
-		t.Errorf("Expected cost-center label 'ML_TEAM', got '%s'", rayJob.Labels["taksha.io/cost-center"])
+	if rayJob.Labels["kbatch.io/cost-center"] != "ML_TEAM" {
+		t.Errorf("Expected cost-center label 'ML_TEAM', got '%s'", rayJob.Labels["kbatch.io/cost-center"])
 	}
 
-	if rayJob.Labels["taksha.io/workload-type"] != "ray" {
-		t.Errorf("Expected workload-type label 'ray', got '%s'", rayJob.Labels["taksha.io/workload-type"])
+	if rayJob.Labels["kbatch.io/workload-type"] != "ray" {
+		t.Errorf("Expected workload-type label 'ray', got '%s'", rayJob.Labels["kbatch.io/workload-type"])
 	}
 
 	// Test entrypoint
@@ -206,8 +206,8 @@ func TestSlurmToRayJob_MultiNode(t *testing.T) {
 	}
 
 	// Test node selector
-	if headGroup.Template.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "p4d.24xlarge" {
-		t.Errorf("Expected p4d.24xlarge instance type, got '%s'",
+	if headGroup.Template.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			headGroup.Template.Spec.NodeSelector["node.kubernetes.io/instance-type"])
 	}
 }
@@ -282,8 +282,8 @@ func TestSlurmToRayJob_CPUOnly(t *testing.T) {
 
 	// Should use CPU instance type
 	nodeSelector := rayJob.Spec.RayClusterSpec.HeadGroupSpec.Template.Spec.NodeSelector
-	if nodeSelector["node.kubernetes.io/instance-type"] != "m5.2xlarge" {
-		t.Errorf("Expected m5.2xlarge for CPU job, got '%s'",
+	if nodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			nodeSelector["node.kubernetes.io/instance-type"])
 	}
 }
@@ -375,9 +375,9 @@ func TestSlurmToRayJob_EnvironmentVariables(t *testing.T) {
 
 func TestSlurmToRayJob_MemoryParsing(t *testing.T) {
 	tests := []struct {
-		name           string
-		memory         string
-		expectedValid  bool
+		name          string
+		memory        string
+		expectedValid bool
 	}{
 		{"64GB format", "64G", true},
 		{"128GB format", "128GB", true},
@@ -486,8 +486,8 @@ func TestSlurmToRayService(t *testing.T) {
 		t.Errorf("Expected service name 'ray-serve-12345', got '%s'", rayService.Name)
 	}
 
-	if rayService.Labels["taksha.io/workload-type"] != "rayserve" {
-		t.Errorf("Expected workload-type 'rayserve', got '%s'", rayService.Labels["taksha.io/workload-type"])
+	if rayService.Labels["kbatch.io/workload-type"] != "rayserve" {
+		t.Errorf("Expected workload-type 'rayserve', got '%s'", rayService.Labels["kbatch.io/workload-type"])
 	}
 
 	// Test cluster spec

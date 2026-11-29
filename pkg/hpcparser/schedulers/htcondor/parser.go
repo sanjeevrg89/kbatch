@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/envvar"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
 )
 
 // htcondorParser implements the parser.Parser and parser.DetailedParser interfaces

@@ -5,10 +5,10 @@ You have Slurm scripts. You need them running on Kubernetes. This guide walks th
 ## The One-Liner
 
 ```bash
-taksha k8s job.sh | kubectl apply -f -
+kbatch k8s job.sh | kubectl apply -f -
 ```
 
-That is the entire workflow. Taksha parses your Slurm script, detects the framework, and generates the correct K8s manifest.
+That is the entire workflow. kbatch parses your Slurm script, detects the framework, and generates the correct K8s manifest.
 
 ## Before/After: PyTorch Training
 
@@ -32,7 +32,7 @@ torchrun --nproc_per_node=8 train.py --model bert-large --lr 1e-5
 **Kubernetes (after)**:
 
 ```bash
-taksha k8s train.sh -o pytorchjob.yaml
+kbatch k8s train.sh -o pytorchjob.yaml
 ```
 
 Generates a `PyTorchJob` with 4 worker replicas, 8 GPUs per worker, resource limits matching the `#SBATCH` directives, and the `torchrun` command.
@@ -60,7 +60,7 @@ srun ./openfoam -parallel -np 512
 **Kubernetes (after)**:
 
 ```bash
-taksha k8s cfd.sh --type mpijob -o mpijob.yaml
+kbatch k8s cfd.sh --type mpijob -o mpijob.yaml
 kubectl apply -f mpijob.yaml
 ```
 
@@ -83,11 +83,11 @@ python preprocess.py --input raw/ --output processed/
 **Kubernetes (after)**:
 
 ```bash
-taksha k8s preprocess.sh -o job.yaml
+kbatch k8s preprocess.sh -o job.yaml
 kubectl apply -f job.yaml
 ```
 
-No framework detected, so Taksha generates a plain Kubernetes `Job`.
+No framework detected, so kbatch generates a plain Kubernetes `Job`.
 
 ## Resource Mapping
 
@@ -104,10 +104,10 @@ No framework detected, so Taksha generates a plain Kubernetes `Job`.
 
 ## Environment Variable Mapping
 
-Slurm injects runtime variables that do not exist in Kubernetes. Taksha detects these in your script body and warns you.
+Slurm injects runtime variables that do not exist in Kubernetes. kbatch detects these in your script body and warns you.
 
 ```bash
-taksha envvar lookup SLURM_JOB_ID --target pbs
+kbatch envvar lookup SLURM_JOB_ID --target pbs
 ```
 
 Common mappings:
@@ -123,13 +123,13 @@ Common mappings:
 To see all detected variables in your script:
 
 ```bash
-taksha parse job.sh --format json | jq '.detected_vars'
+kbatch parse job.sh --format json | jq '.detected_vars'
 ```
 
 ## Common Gotchas
 
 **1. `module load` does not exist on K8s.**
-Replace `module load cuda/12.0` with the correct container image. Taksha preserves the command in the script body but cannot resolve modules.
+Replace `module load cuda/12.0` with the correct container image. kbatch preserves the command in the script body but cannot resolve modules.
 
 **2. `srun` is Slurm-specific.**
 For K8s, the entrypoint command runs directly. Distributed frameworks handle process launching (e.g., `torchrun` for PyTorch, `mpirun` for MPI).
@@ -146,7 +146,7 @@ Slurm clusters typically share `/home` and `/scratch` via NFS or Lustre. On K8s,
 ## Namespace Control
 
 ```bash
-taksha k8s job.sh --namespace ml-training
+kbatch k8s job.sh --namespace ml-training
 ```
 
 ## Dry-Run
@@ -154,11 +154,11 @@ taksha k8s job.sh --namespace ml-training
 See the detection summary without generating YAML:
 
 ```bash
-taksha k8s job.sh --dry-run
+kbatch k8s job.sh --dry-run
 ```
 
 ## Next Steps
 
 - [Workload Types](../concepts/workload-types.md) -- all 12 K8s output types and their operators
-- [CLI Reference](../reference/cli.md) -- full `taksha k8s` flag reference
+- [CLI Reference](../reference/cli.md) -- full `kbatch k8s` flag reference
 - [Cloud Deployment](cloud-deployment.md) -- deploy to AWS/GCP/Azure via SkyPilot

@@ -1,43 +1,43 @@
 # Cross-Scheduler Conversion
 
-Taksha converts job scripts between any pair of its 6 supported schedulers. The conversion is IR-mediated: source script is parsed to a `JobSpec`, then a generator produces the target script.
+kbatch converts job scripts between any pair of its 6 supported schedulers. The conversion is IR-mediated: source script is parsed to a `JobSpec`, then a generator produces the target script.
 
 ## Basic Usage
 
 ```bash
 # Slurm to PBS
-taksha convert --to pbs job.sh
+kbatch convert --to pbs job.sh
 
 # PBS to LSF
-taksha convert --to lsf --from pbs job.pbs
+kbatch convert --to lsf --from pbs job.pbs
 
 # Slurm to Grid Engine
-taksha convert --to gridengine job.sh
+kbatch convert --to gridengine job.sh
 
 # Any scheduler to any other
-taksha convert --to htcondor job.sh
-taksha convert --to loadleveler job.sh
-taksha convert --to slurm job.sub
+kbatch convert --to htcondor job.sh
+kbatch convert --to loadleveler job.sh
+kbatch convert --to slurm job.sub
 ```
 
 Save output to a file:
 
 ```bash
-taksha convert --to pbs job.sh -o job.pbs
+kbatch convert --to pbs job.sh -o job.pbs
 ```
 
 ## Auto-Detection vs Explicit Source
 
-When reading from a file, Taksha auto-detects the source scheduler:
+When reading from a file, kbatch auto-detects the source scheduler:
 
 ```bash
-taksha convert --to pbs job.sh    # auto-detects Slurm from #SBATCH
+kbatch convert --to pbs job.sh    # auto-detects Slurm from #SBATCH
 ```
 
 When reading from stdin, you must specify `--from`:
 
 ```bash
-cat job.sh | taksha convert --to pbs --from slurm
+cat job.sh | kbatch convert --to pbs --from slurm
 ```
 
 ## What Gets Preserved
@@ -76,10 +76,10 @@ Some features are scheduler-specific and cannot be faithfully represented:
 | QoS | Slurm | No standard equivalent |
 | HTCondor ClassAd requirements | HTCondor | Dropped (no directive equivalent) |
 
-Taksha prints warnings to stderr for every lossy translation:
+kbatch prints warnings to stderr for every lossy translation:
 
 ```bash
-taksha convert --to pbs job.sh
+kbatch convert --to pbs job.sh
 ```
 
 ```
@@ -92,7 +92,7 @@ Warning [qos]: QoS has no PBS equivalent (dropped)
 In strict mode, any lossy translation causes a non-zero exit code:
 
 ```bash
-taksha convert --to pbs --strict job.sh
+kbatch convert --to pbs --strict job.sh
 echo $?  # 1 if any information was lost
 ```
 
@@ -116,7 +116,7 @@ cat > slurm-job.sh << 'EOF'
 python run_analysis.py
 EOF
 
-taksha convert --to pbs slurm-job.sh
+kbatch convert --to pbs slurm-job.sh
 ```
 
 Output:
@@ -135,34 +135,34 @@ python run_analysis.py
 ### PBS to LSF
 
 ```bash
-taksha convert --to lsf --from pbs job.pbs
+kbatch convert --to lsf --from pbs job.pbs
 ```
 
 ### Grid Engine to Slurm
 
 ```bash
-taksha convert --to slurm --from gridengine job.sge
+kbatch convert --to slurm --from gridengine job.sge
 ```
 
 ## Environment Variable Translation
 
-Script bodies may contain scheduler-specific variables (`$SLURM_JOB_ID`, `$PBS_JOBID`). Taksha detects these and adds comments noting the equivalent in the target scheduler.
+Script bodies may contain scheduler-specific variables (`$SLURM_JOB_ID`, `$PBS_JOBID`). kbatch detects these and adds comments noting the equivalent in the target scheduler.
 
 To look up variable equivalents directly:
 
 ```bash
-taksha envvar lookup SLURM_JOB_ID --target pbs
+kbatch envvar lookup SLURM_JOB_ID --target pbs
 # SLURM_JOB_ID -> PBS_JOBID (pbs)
 ```
 
 To see all equivalents for a variable:
 
 ```bash
-taksha envvar lookup SLURM_JOB_ID
+kbatch envvar lookup SLURM_JOB_ID
 ```
 
 ## Next Steps
 
 - [Supported Directives](../reference/supported-directives.md) -- per-scheduler directive coverage
 - [Supported Schedulers](../concepts/supported-schedulers.md) -- scheduler-specific details
-- [CLI Reference](../reference/cli.md) -- full `taksha convert` flags
+- [CLI Reference](../reference/cli.md) -- full `kbatch convert` flags

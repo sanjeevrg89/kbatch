@@ -214,7 +214,7 @@ func TestSymphonyCrossSchedulerDetection(t *testing.T) {
 #SYM app_name = test
 #SBATCH --nodes=2
 #SYM slots = 8
-echo "mixed"` 
+echo "mixed"`
 
 	p := NewParser()
 	result, err := p.ParseDetailed(strings.NewReader(input))

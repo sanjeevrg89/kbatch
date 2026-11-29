@@ -1,0 +1,27 @@
+apiVersion: v2
+name: kbatch
+description: |
+  kbatch - The intelligent HPC-to-Kubernetes translation platform.
+  Exposes an HTTP API for converting HPC scheduler scripts (Slurm, PBS, LSF, etc.)
+  to Kubernetes manifests (PyTorchJob, TFJob, MPIJob, etc.) with built-in intelligence
+  for optimization, cost estimation, and security scanning.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - hpc
+  - kubernetes
+  - scheduler
+  - translation
+  - slurm
+  - pbs
+  - pytorch
+  - distributed-training
+  - ml-infrastructure
+home: https://github.com/sanjeevrg89/kbatch
+sources:
+  - https://github.com/sanjeevrg89/kbatch
+maintainers:
+  - name: sanjeevrg89
+    email: sanjeevrg89@users.noreply.github.com
+icon: https://raw.githubusercontent.com/sanjeevrg89/kbatch/main/docs/logo.png

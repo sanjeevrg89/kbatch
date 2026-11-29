@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // CheckpointStrategy contains checkpoint configuration recommendations for a
@@ -25,11 +25,11 @@ type CheckpointStrategy struct {
 
 // Checkpoint backend constants.
 const (
-	BackendFSDP              = "fsdp"
-	BackendDeepSpeed         = "deepspeed"
-	BackendPyTorchLightning  = "pytorch_lightning"
-	BackendHuggingFace       = "huggingface"
-	BackendPyTorch           = "pytorch"
+	BackendFSDP             = "fsdp"
+	BackendDeepSpeed        = "deepspeed"
+	BackendPyTorchLightning = "pytorch_lightning"
+	BackendHuggingFace      = "huggingface"
+	BackendPyTorch          = "pytorch"
 )
 
 // Checkpoint storage defaults.

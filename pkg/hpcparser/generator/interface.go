@@ -5,7 +5,7 @@
 package generator
 
 import (
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // Generator is the core interface that all HPC scheduler generators must implement.

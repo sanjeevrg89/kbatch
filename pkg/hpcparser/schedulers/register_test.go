@@ -9,8 +9,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers"
 )
 
 func TestNewDefaultRegistry(t *testing.T) {

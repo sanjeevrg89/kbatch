@@ -3,7 +3,7 @@ package translate
 import (
 	"fmt"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -18,17 +18,17 @@ type SparkApplication struct {
 }
 
 type SparkApplicationSpec struct {
-	Type                string                 `json:"type"`
-	Mode                string                 `json:"mode"`
-	Image               string                 `json:"image"`
-	MainClass           *string                `json:"mainClass,omitempty"`
-	MainApplicationFile string                 `json:"mainApplicationFile"`
-	SparkVersion        string                 `json:"sparkVersion"`
-	RestartPolicy       RestartPolicy          `json:"restartPolicy"`
-	Driver              DriverSpec             `json:"driver"`
-	Executor            ExecutorSpec           `json:"executor"`
-	Volumes             []corev1.Volume        `json:"volumes,omitempty"`
-	NodeSelector        map[string]string      `json:"nodeSelector,omitempty"`
+	Type                string            `json:"type"`
+	Mode                string            `json:"mode"`
+	Image               string            `json:"image"`
+	MainClass           *string           `json:"mainClass,omitempty"`
+	MainApplicationFile string            `json:"mainApplicationFile"`
+	SparkVersion        string            `json:"sparkVersion"`
+	RestartPolicy       RestartPolicy     `json:"restartPolicy"`
+	Driver              DriverSpec        `json:"driver"`
+	Executor            ExecutorSpec      `json:"executor"`
+	Volumes             []corev1.Volume   `json:"volumes,omitempty"`
+	NodeSelector        map[string]string `json:"nodeSelector,omitempty"`
 }
 
 type RestartPolicy struct {
@@ -36,23 +36,23 @@ type RestartPolicy struct {
 }
 
 type DriverSpec struct {
-	Cores              int32                       `json:"cores"`
-	CoreLimit          string                      `json:"coreLimit,omitempty"`
-	Memory             string                      `json:"memory"`
-	ServiceAccount     string                      `json:"serviceAccount,omitempty"`
-	Labels             map[string]string           `json:"labels,omitempty"`
-	VolumeMounts       []corev1.VolumeMount        `json:"volumeMounts,omitempty"`
-	Env                []corev1.EnvVar             `json:"env,omitempty"`
+	Cores          int32                `json:"cores"`
+	CoreLimit      string               `json:"coreLimit,omitempty"`
+	Memory         string               `json:"memory"`
+	ServiceAccount string               `json:"serviceAccount,omitempty"`
+	Labels         map[string]string    `json:"labels,omitempty"`
+	VolumeMounts   []corev1.VolumeMount `json:"volumeMounts,omitempty"`
+	Env            []corev1.EnvVar      `json:"env,omitempty"`
 }
 
 type ExecutorSpec struct {
-	Cores       int32                `json:"cores"`
-	CoreLimit   string               `json:"coreLimit,omitempty"`
-	Instances   int32                `json:"instances"`
-	Memory      string               `json:"memory"`
-	Labels      map[string]string    `json:"labels,omitempty"`
+	Cores        int32                `json:"cores"`
+	CoreLimit    string               `json:"coreLimit,omitempty"`
+	Instances    int32                `json:"instances"`
+	Memory       string               `json:"memory"`
+	Labels       map[string]string    `json:"labels,omitempty"`
 	VolumeMounts []corev1.VolumeMount `json:"volumeMounts,omitempty"`
-	Env         []corev1.EnvVar      `json:"env,omitempty"`
+	Env          []corev1.EnvVar      `json:"env,omitempty"`
 }
 
 type SparkApplicationStatus struct {
@@ -92,13 +92,13 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "spark",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "spark",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: SparkApplicationSpec{
@@ -115,7 +115,7 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 				CoreLimit: fmt.Sprintf("%d", spec.CPUsPerTask),
 				Memory:    memoryStr,
 				Labels: map[string]string{
-					"taksha.io/role": "driver",
+					"kbatch.io/role": "driver",
 				},
 				VolumeMounts: []corev1.VolumeMount{
 					{
@@ -131,7 +131,7 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 				Instances: executorInstances,
 				Memory:    memoryStr,
 				Labels: map[string]string{
-					"taksha.io/role": "executor",
+					"kbatch.io/role": "executor",
 				},
 				VolumeMounts: []corev1.VolumeMount{
 					{

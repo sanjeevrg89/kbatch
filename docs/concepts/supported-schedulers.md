@@ -1,6 +1,6 @@
 # Supported Schedulers
 
-Taksha parses job scripts from 6 HPC schedulers. Each parser extracts directives, resource requirements, and script body into the common [JobSpec IR](architecture.md).
+kbatch parses job scripts from 6 HPC schedulers. Each parser extracts directives, resource requirements, and script body into the common [JobSpec IR](architecture.md).
 
 ## Slurm
 
@@ -25,7 +25,7 @@ srun python train.py
 ```
 
 ```bash
-taksha parse job.sh --scheduler slurm
+kbatch parse job.sh --scheduler slurm
 ```
 
 ## PBS / PBS Pro
@@ -49,7 +49,7 @@ mpirun ./simulation
 ```
 
 ```bash
-taksha parse job.sh --scheduler pbs
+kbatch parse job.sh --scheduler pbs
 ```
 
 PBS-specific features like heterogeneous chunks (`select=2:ncpus=16+1:ncpus=8:ngpus=4`) and placement directives are preserved in the IR.
@@ -76,7 +76,7 @@ mpirun python train.py
 ```
 
 ```bash
-taksha parse job.sh --scheduler lsf
+kbatch parse job.sh --scheduler lsf
 ```
 
 The `-R` resource requirement string is fully parsed into a structured `ResourceRequirement` with select, order, rusage, span, and same sections.
@@ -104,7 +104,7 @@ python analyze.py
 ```
 
 ```bash
-taksha parse job.sh --scheduler gridengine
+kbatch parse job.sh --scheduler gridengine
 ```
 
 ## HTCondor
@@ -128,7 +128,7 @@ queue 1
 ```
 
 ```bash
-taksha parse job.sub --scheduler htcondor
+kbatch parse job.sub --scheduler htcondor
 ```
 
 HTCondor DAGMan dependencies are preserved in the IR for workflows.
@@ -157,15 +157,15 @@ mpirun ./weather_model
 ```
 
 ```bash
-taksha parse job.sh --scheduler loadleveler
+kbatch parse job.sh --scheduler loadleveler
 ```
 
 ## Detection Confidence
 
-You can check what Taksha detects without parsing:
+You can check what kbatch detects without parsing:
 
 ```bash
-taksha detect job.sh
+kbatch detect job.sh
 ```
 
 Output:

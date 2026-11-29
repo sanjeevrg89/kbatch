@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://taksha.dev/schemas/jobspec-v1.schema.json",
+  "$id": "https://kbatch.dev/schemas/jobspec-v1.schema.json",
   "title": "JobSpec IR v1",
   "description": "Universal HPC Job Description - Scheduler-agnostic intermediate representation for HPC workloads",
   "type": "object",

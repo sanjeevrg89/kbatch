@@ -81,7 +81,7 @@ The translator detects and auto-configures distributed training frameworks:
 
 ### Intelligence Engine
 
-Taksha's intelligence engine analyzes workloads through 10 modules before deployment:
+kbatch's intelligence engine analyzes workloads through 10 modules before deployment:
 
 | Module | What It Does |
 |---|---|
@@ -115,7 +115,7 @@ No other HPC translation tool offers pre-deployment intelligence.
 - Framework auto-detection
 - 12 Kubernetes workload type translators
 - Cross-scheduler conversion
-- `taksha apply` direct deployment
+- `kbatch apply` direct deployment
 
 ### Phase 2: Pre-Flight Intelligence (v1.2) -- Complete
 - GPU memory predictor with OOM risk scoring
@@ -133,7 +133,7 @@ No other HPC translation tool offers pre-deployment intelligence.
 - Multi-cluster workload router
 - Carbon-aware scheduling with 9-region emissions DB
 - Historical learning optimizer
-- `taksha intelligence` CLI command
+- `kbatch intelligence` CLI command
 
 ### Phase 5: Ecosystem (Next)
 - VS Code extension

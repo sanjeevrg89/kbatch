@@ -1,6 +1,6 @@
 #!/bin/bash
 # WARNING: This script intentionally contains security issues
-# for demonstrating Taksha's security scanner.
+# for demonstrating kbatch's security scanner.
 #SBATCH --job-name=quick-train
 #SBATCH --nodes=1
 #SBATCH --gres=gpu:v100:2

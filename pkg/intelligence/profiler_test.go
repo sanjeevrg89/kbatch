@@ -3,7 +3,7 @@ package intelligence
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 func TestGenerateProfilingConfig_PyTorch(t *testing.T) {
@@ -88,14 +88,14 @@ func TestGenerateProfilingConfig_EnvVars(t *testing.T) {
 
 	cfg := GenerateProfilingConfig(spec, slurm.WorkloadTypePyTorch)
 
-	if cfg.EnvVars["TAKSHA_PROFILE_ENABLED"] != "1" {
-		t.Errorf("expected TAKSHA_PROFILE_ENABLED=1, got %s", cfg.EnvVars["TAKSHA_PROFILE_ENABLED"])
+	if cfg.EnvVars["KBATCH_PROFILE_ENABLED"] != "1" {
+		t.Errorf("expected KBATCH_PROFILE_ENABLED=1, got %s", cfg.EnvVars["KBATCH_PROFILE_ENABLED"])
 	}
-	if cfg.EnvVars["TAKSHA_PROFILE_STEPS"] != "20" {
-		t.Errorf("expected TAKSHA_PROFILE_STEPS=20, got %s", cfg.EnvVars["TAKSHA_PROFILE_STEPS"])
+	if cfg.EnvVars["KBATCH_PROFILE_STEPS"] != "20" {
+		t.Errorf("expected KBATCH_PROFILE_STEPS=20, got %s", cfg.EnvVars["KBATCH_PROFILE_STEPS"])
 	}
-	if cfg.EnvVars["TAKSHA_PROFILE_OUTPUT"] != "/profiling" {
-		t.Errorf("expected TAKSHA_PROFILE_OUTPUT=/profiling, got %s", cfg.EnvVars["TAKSHA_PROFILE_OUTPUT"])
+	if cfg.EnvVars["KBATCH_PROFILE_OUTPUT"] != "/profiling" {
+		t.Errorf("expected KBATCH_PROFILE_OUTPUT=/profiling, got %s", cfg.EnvVars["KBATCH_PROFILE_OUTPUT"])
 	}
 	if cfg.OutputDir != "/profiling" {
 		t.Errorf("expected output dir /profiling, got %s", cfg.OutputDir)
@@ -165,7 +165,7 @@ func TestAnalyzeProfile_Balanced(t *testing.T) {
 	if len(analysis.Recommendations) != 1 {
 		t.Errorf("expected 1 balanced recommendation, got %d", len(analysis.Recommendations))
 	}
-	if analysis.Recommendations[0].EnvVar != "TAKSHA_TORCH_COMPILE" {
+	if analysis.Recommendations[0].EnvVar != "KBATCH_TORCH_COMPILE" {
 		t.Errorf("expected torch.compile recommendation, got env var %s", analysis.Recommendations[0].EnvVar)
 	}
 }

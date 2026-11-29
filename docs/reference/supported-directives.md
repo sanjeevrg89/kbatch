@@ -7,25 +7,25 @@ This document summarizes which directives each scheduler parser handles and how 
 Run the interactive coverage report:
 
 ```bash
-taksha coverage
+kbatch coverage
 ```
 
 Filter by scheduler:
 
 ```bash
-taksha coverage --scheduler slurm
+kbatch coverage --scheduler slurm
 ```
 
 Filter by status:
 
 ```bash
-taksha coverage --status partial,unsupported
+kbatch coverage --status partial,unsupported
 ```
 
 JSON output for tooling:
 
 ```bash
-taksha coverage --format json
+kbatch coverage --format json
 ```
 
 ## Cross-Scheduler Equivalence Matrix
@@ -33,14 +33,14 @@ taksha coverage --format json
 See which directives map to the same IR field:
 
 ```bash
-taksha coverage matrix
+kbatch coverage matrix
 ```
 
 Filter by concept:
 
 ```bash
-taksha coverage matrix --concept memory
-taksha coverage matrix --concept gpu
+kbatch coverage matrix --concept memory
+kbatch coverage matrix --concept gpu
 ```
 
 ## Directive-to-IR Mapping
@@ -84,20 +84,20 @@ taksha coverage matrix --concept gpu
 Gate your CI pipeline on directive coverage:
 
 ```bash
-taksha coverage --verify
+kbatch coverage --verify
 ```
 
 Exits non-zero if any `supported` or `partial` directive lacks a test fixture. This prevents regressions when adding new directives.
 
 ## Detailed Per-Scheduler Coverage
 
-For the full per-scheduler directive tables (which the `taksha coverage` command generates dynamically), see the existing [directive-coverage.md](../directive-coverage.md) reference or run the command directly.
+For the full per-scheduler directive tables (which the `kbatch coverage` command generates dynamically), see the existing [directive-coverage.md](../directive-coverage.md) reference or run the command directly.
 
 ```bash
-taksha coverage --scheduler slurm --format markdown
-taksha coverage --scheduler pbs --format markdown
-taksha coverage --scheduler lsf --format markdown
-taksha coverage --scheduler gridengine --format markdown
-taksha coverage --scheduler htcondor --format markdown
-taksha coverage --scheduler loadleveler --format markdown
+kbatch coverage --scheduler slurm --format markdown
+kbatch coverage --scheduler pbs --format markdown
+kbatch coverage --scheduler lsf --format markdown
+kbatch coverage --scheduler gridengine --format markdown
+kbatch coverage --scheduler htcondor --format markdown
+kbatch coverage --scheduler loadleveler --format markdown
 ```

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/constraint"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/constraint"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/envvar"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
 )
 
 // lsfParser implements the parser.Parser and parser.DetailedParser interfaces
@@ -157,8 +157,8 @@ func (p *lsfParser) ParseDetailed(r io.Reader, opts ...parser.ParseOption) (*ir.
 	byteOffset := 0
 	var scriptLines []string
 	pastDirectives := false
-	var rValues []string       // Accumulate raw -R values
-	var rLocs []ir.SourceLoc   // Source locations for -R values
+	var rValues []string     // Accumulate raw -R values
+	var rLocs []ir.SourceLoc // Source locations for -R values
 
 	for scanner.Scan() {
 		lineNum++

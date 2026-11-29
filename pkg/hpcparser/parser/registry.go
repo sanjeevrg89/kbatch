@@ -6,7 +6,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // Registry is the central registry for HPC job script parsers.

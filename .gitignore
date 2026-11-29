@@ -1,34 +1,38 @@
+# Build artifacts & compiled binaries
+bin/
+/kbatch
+/kbatch-playground
+/hpcparser
+sdk/hpcparser/src/hpcparser/bin/hpcparser-*
+!sdk/hpcparser/src/hpcparser/bin/.gitkeep
 
-# Archive - legacy code, not part of active build
-archive/
-node_modules/
-*.pyc
-__pycache__/
-dist/
-build/
-tests.test
+# Go test & coverage outputs
+coverage.out
+coverage_*.out
+coverage.test
 *.test
 
-# Terraform
+# Python
+*.pyc
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+dist/
+build/
+
+# Node / frontend
+node_modules/
+
+# Terraform / secrets
 .terraform/
 *.tfstate
 *.tfstate.*
 tfplan
 .terraform.lock.hcl
-
-# Go binaries
-bin/
-/taksha-playground
-/hpcparser
-quantum
-status-sync
-/hpcparser
-meta-scheduler
-simulation
-symphony2k8s
-api-server
-coverage.out
-coverage_*.out
-coverage.test
-*.test
 terraform.tfvars
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

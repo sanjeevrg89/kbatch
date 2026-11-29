@@ -3,7 +3,7 @@ package intelligence
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 func TestElastic_SingleNode_Disabled(t *testing.T) {
@@ -190,11 +190,11 @@ func TestElastic_EnvVarCorrectness(t *testing.T) {
 
 	// Verify all expected torchrun env vars are present and correct.
 	expected := map[string]string{
-		"TORCH_ELASTIC_MIN_WORKERS":          "4",
-		"TORCH_ELASTIC_MAX_WORKERS":          "16",
-		"TORCH_ELASTIC_RENDEZVOUS_BACKEND":   "etcd",
-		"TORCH_ELASTIC_MAX_RESTARTS":         "3",
-		"TORCHELASTIC_ERROR_FILE":            "/tmp/torch_elastic_error.json",
+		"TORCH_ELASTIC_MIN_WORKERS":        "4",
+		"TORCH_ELASTIC_MAX_WORKERS":        "16",
+		"TORCH_ELASTIC_RENDEZVOUS_BACKEND": "etcd",
+		"TORCH_ELASTIC_MAX_RESTARTS":       "3",
+		"TORCHELASTIC_ERROR_FILE":          "/tmp/torch_elastic_error.json",
 	}
 
 	for key, want := range expected {
@@ -218,4 +218,3 @@ func TestElastic_EnvVarCorrectness(t *testing.T) {
 		t.Errorf("expected etcd rendezvous backend, got %s", cfg.RendezvousBackend)
 	}
 }
-

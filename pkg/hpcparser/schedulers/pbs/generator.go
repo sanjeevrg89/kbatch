@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/generator"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // PBSGenerator produces PBS/Torque job scripts (#PBS directives) from
@@ -90,12 +90,24 @@ func (g *PBSGenerator) GenerateDetailed(spec *ir.JobSpec, opts ...generator.Gene
 		}
 	}
 
-	// Output/Error files
+	// Output/Error files (translate Slurm %j job-id token when converting from slurm)
+	source := cfg.SourceScheduler
+	if source == "" {
+		source = spec.SourceScheduler
+	}
 	if spec.OutputFile != "" {
-		writeDirective(&b, "-o", spec.OutputFile)
+		outFile := spec.OutputFile
+		if source == "slurm" {
+			outFile = strings.ReplaceAll(outFile, "%j", "${PBS_JOBID}")
+		}
+		writeDirective(&b, "-o", outFile)
 	}
 	if spec.ErrorFile != "" {
-		writeDirective(&b, "-e", spec.ErrorFile)
+		errFile := spec.ErrorFile
+		if source == "slurm" {
+			errFile = strings.ReplaceAll(errFile, "%j", "${PBS_JOBID}")
+		}
+		writeDirective(&b, "-e", errFile)
 	}
 
 	// Mail
@@ -265,8 +277,19 @@ func buildSelectLine(spec *ir.JobSpec) string {
 	}
 	parts = append(parts, fmt.Sprintf("select=%d", nodeCount))
 
-	if res.CpuCount > 0 {
-		parts = append(parts, fmt.Sprintf("ncpus=%d", res.CpuCount))
+	effectiveCPUs := res.CpuCount
+	if res.TasksPerNode > 1 {
+		if effectiveCPUs <= 1 {
+			effectiveCPUs = res.TasksPerNode
+		} else {
+			effectiveCPUs = res.TasksPerNode * effectiveCPUs
+		}
+	}
+	if effectiveCPUs > 0 {
+		parts = append(parts, fmt.Sprintf("ncpus=%d", effectiveCPUs))
+	}
+	if res.TasksPerNode > 0 {
+		parts = append(parts, fmt.Sprintf("mpiprocs=%d", res.TasksPerNode))
 	}
 	if res.Memory != "" {
 		parts = append(parts, "mem="+generator.FormatMemory(res.Memory, "pbs"))

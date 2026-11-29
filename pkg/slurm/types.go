@@ -8,56 +8,56 @@ import (
 // JobSpec represents a parsed Slurm job specification
 type JobSpec struct {
 	// Core job parameters
-	Name        string
-	JobName     string
-	Nodes       int
-	GPUsPerNode int
-	CPUsPerTask int
+	Name         string
+	JobName      string
+	Nodes        int
+	GPUsPerNode  int
+	CPUsPerTask  int
 	TasksPerNode int
-	Memory      string // e.g., "64G", "128000M"
+	Memory       string // e.g., "64G", "128000M"
 
 	// Queue and accounting
-	Partition   string // Maps to Kueue LocalQueue
-	Account     string // Maps to cost-center label
-	QOS         string // Quality of Service
+	Partition string // Maps to Kueue LocalQueue
+	Account   string // Maps to cost-center label
+	QOS       string // Quality of Service
 
 	// Time and scheduling
-	TimeLimit   time.Duration
-	BeginTime   time.Time // --begin parameter
+	TimeLimit time.Duration
+	BeginTime time.Time // --begin parameter
 
 	// Job script and execution
-	Script      string            // Actual job script content (after #SBATCH directives)
-	WorkDir     string            // --chdir
-	Env         map[string]string // Environment variables
+	Script  string            // Actual job script content (after #SBATCH directives)
+	WorkDir string            // --chdir
+	Env     map[string]string // Environment variables
 
 	// Output and logging
-	Output      string // --output
-	Error       string // --error
+	Output string // --output
+	Error  string // --error
 
 	// Notifications
-	Email       string // --mail-user
-	MailType    string // --mail-type (BEGIN,END,FAIL,ALL)
+	Email    string // --mail-user
+	MailType string // --mail-type (BEGIN,END,FAIL,ALL)
 
 	// Dependencies
-	Dependency  string // --dependency (e.g., afterok:12345)
+	Dependency string // --dependency (e.g., afterok:12345)
 
 	// Container image override
-	Image       string // --container / --image (user-specified container image)
+	Image string // --container / --image (user-specified container image)
 
 	// Job arrays
-	ArraySpec   string // --array (e.g., "1-100", "1-1000%50")
+	ArraySpec string // --array (e.g., "1-100", "1-1000%50")
 
 	// Module loads detected from script (e.g., ["cuda/12.2", "cudnn/8.9"])
 	ModuleLoads []string
 
 	// Advanced options
-	Exclusive   bool   // --exclusive (whole node allocation)
-	Requeue     bool   // --requeue
-	Constraint  string // --constraint (node features)
-	GRES        string // --gres (GPU resources, e.g., "gpu:h100:4")
+	Exclusive  bool   // --exclusive (whole node allocation)
+	Requeue    bool   // --requeue
+	Constraint string // --constraint (node features)
+	GRES       string // --gres (GPU resources, e.g., "gpu:h100:4")
 
 	// Original file path (for debugging)
-	SourceFile  string
+	SourceFile string
 }
 
 // Helper methods for JobSpec
@@ -116,19 +116,19 @@ const (
 	WorkloadTypeXGBoost
 	WorkloadTypePaddlePaddle
 	// Distributed compute
-	WorkloadTypeRay         // Ray general (jobs, tuning, etc.)
-	WorkloadTypeRayTrain    // Ray Train (distributed training)
-	WorkloadTypeRayServe    // Ray Serve (inference)
-	WorkloadTypeDask        // Dask distributed
-	WorkloadTypeSpark       // Spark on K8s
+	WorkloadTypeRay      // Ray general (jobs, tuning, etc.)
+	WorkloadTypeRayTrain // Ray Train (distributed training)
+	WorkloadTypeRayServe // Ray Serve (inference)
+	WorkloadTypeDask     // Dask distributed
+	WorkloadTypeSpark    // Spark on K8s
 	// Inference
-	WorkloadTypevLLM        // vLLM inference
-	WorkloadTypeKServe      // KServe (model serving)
-	WorkloadTypeTriton      // NVIDIA Triton
+	WorkloadTypevLLM   // vLLM inference
+	WorkloadTypeKServe // KServe (model serving)
+	WorkloadTypeTriton // NVIDIA Triton
 	// HPC simulations
-	WorkloadTypeOpenFOAM    // CFD simulations
-	WorkloadTypeGROMACS     // Molecular dynamics
-	WorkloadTypeLAMMPS      // Molecular dynamics
+	WorkloadTypeOpenFOAM // CFD simulations
+	WorkloadTypeGROMACS  // Molecular dynamics
+	WorkloadTypeLAMMPS   // Molecular dynamics
 	// Generic
 	WorkloadTypeGenericBatch
 )

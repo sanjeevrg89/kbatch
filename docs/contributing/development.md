@@ -9,12 +9,12 @@
 ## Clone and Build
 
 ```bash
-git clone https://github.com/lifeiscrazy/quantumhpc.git
+git clone https://github.com/sanjeevrg89/kbatch.git
 cd quantumhpc
 make build
 ```
 
-The binary is at `bin/taksha`.
+The binary is at `bin/kbatch`.
 
 ## Run Tests
 
@@ -56,22 +56,22 @@ make install   # Installs to $GOPATH/bin
 ## Project Structure
 
 ```
-cmd/hpcparser/              CLI (Cobra commands)
+cmd/kbatch/              CLI (Cobra commands)
   main.go                   Entry point, command registration
-  parse.go                  taksha parse
-  k8s.go                    taksha k8s
-  convert.go                taksha convert
-  detect.go                 taksha detect
-  validate.go               taksha validate
-  deploy.go                 taksha deploy
-  skyconfig.go              taksha sky-config
-  status.go                 taksha status
-  logs.go                   taksha logs
-  cancel.go                 taksha cancel
-  jobs.go                   taksha jobs
-  envvar_cmd.go             taksha envvar
-  coverage_cmd.go           taksha coverage
-  completion.go             taksha completion
+  parse.go                  kbatch parse
+  k8s.go                    kbatch k8s
+  convert.go                kbatch convert
+  detect.go                 kbatch detect
+  validate.go               kbatch validate
+  deploy.go                 kbatch deploy
+  skyconfig.go              kbatch sky-config
+  status.go                 kbatch status
+  logs.go                   kbatch logs
+  cancel.go                 kbatch cancel
+  jobs.go                   kbatch jobs
+  envvar_cmd.go             kbatch envvar
+  coverage_cmd.go           kbatch coverage
+  completion.go             kbatch completion
 
 pkg/hpcparser/
   ir/                       Intermediate representation
@@ -148,13 +148,13 @@ To add a fixture:
 
 1. Create the script in `testdata/<scheduler>/`
 2. Number it sequentially
-3. Test it: `taksha parse testdata/<scheduler>/your-file.sh`
+3. Test it: `kbatch parse testdata/<scheduler>/your-file.sh`
 4. Add a test case in the scheduler's `*_test.go` that parses the fixture and asserts IR field values
 
 ## Running Directive Coverage Verification
 
 ```bash
-taksha coverage --verify
+kbatch coverage --verify
 ```
 
 This exits non-zero if any `supported` or `partial` directive lacks test coverage.

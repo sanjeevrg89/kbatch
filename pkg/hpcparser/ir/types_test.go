@@ -285,13 +285,13 @@ func TestArraySpecValidate(t *testing.T) {
 			spec: &ArraySpec{Ranges: []ArrayRange{{Start: 1, End: 100}}},
 		},
 		{
-			name: "oversized array",
-			spec: &ArraySpec{Ranges: []ArrayRange{{Start: 1, End: 20000}}},
+			name:     "oversized array",
+			spec:     &ArraySpec{Ranges: []ArrayRange{{Start: 1, End: 20000}}},
 			wantMsgs: []string{"20000 indices"},
 		},
 		{
-			name: "step produces one index",
-			spec: &ArraySpec{Ranges: []ArrayRange{{Start: 1, End: 3, Step: 5}}},
+			name:     "step produces one index",
+			spec:     &ArraySpec{Ranges: []ArrayRange{{Start: 1, End: 3, Step: 5}}},
 			wantMsgs: []string{"produces only one index"},
 		},
 		{
@@ -308,8 +308,8 @@ func TestArraySpecValidate(t *testing.T) {
 			wantMsgs: []string{"negative throttle"},
 		},
 		{
-			name: "start > end",
-			spec: &ArraySpec{Ranges: []ArrayRange{{Start: 10, End: 5}}},
+			name:     "start > end",
+			spec:     &ArraySpec{Ranges: []ArrayRange{{Start: 10, End: 5}}},
 			wantMsgs: []string{"start 10 > end 5"},
 		},
 	}

@@ -1,6 +1,6 @@
 # Adding a New Scheduler
 
-This guide walks through adding a new HPC scheduler parser and generator to Taksha.
+This guide walks through adding a new HPC scheduler parser and generator to kbatch.
 
 ## 1. Create the Package
 
@@ -17,8 +17,8 @@ package newscheduler
 import (
     "io"
 
-    hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+    hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+    "github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 type Parser struct{}
@@ -58,8 +58,8 @@ func (p *Parser) Validate(r io.Reader) ([]hpcerrors.ValidationError, error) {
 package newscheduler
 
 import (
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/generator"
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+    "github.com/sanjeevrg89/kbatch/pkg/hpcparser/generator"
+    "github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 type Generator struct{}
@@ -84,7 +84,7 @@ func (g *Generator) Generate(spec *ir.JobSpec, opts ...generator.GenerateOption)
 Edit `pkg/hpcparser/schedulers/register.go`:
 
 ```go
-import "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/newscheduler"
+import "github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/newscheduler"
 
 func RegisterAll(registry *parser.Registry) {
     // ... existing registrations ...
@@ -122,7 +122,7 @@ Your `Detect()` method should:
 Test detection:
 
 ```bash
-taksha detect testdata/newscheduler/001-basic-job.sh
+kbatch detect testdata/newscheduler/001-basic-job.sh
 ```
 
 ## 6. Add Coverage Reporting
@@ -133,7 +133,7 @@ Create a coverage reporter:
 // pkg/hpcparser/schedulers/newscheduler/coverage.go
 package newscheduler
 
-import "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
+import "github.com/sanjeevrg89/kbatch/pkg/hpcparser/coverage"
 
 type CoverageReporter struct{}
 
@@ -189,16 +189,16 @@ go test ./pkg/hpcparser/schedulers/newscheduler/... -v
 
 ```bash
 # Parse
-taksha parse testdata/newscheduler/001-basic-job.sh
+kbatch parse testdata/newscheduler/001-basic-job.sh
 
 # Detect
-taksha detect testdata/newscheduler/001-basic-job.sh
+kbatch detect testdata/newscheduler/001-basic-job.sh
 
 # Convert to another scheduler
-taksha convert --to slurm testdata/newscheduler/001-basic-job.sh
+kbatch convert --to slurm testdata/newscheduler/001-basic-job.sh
 
 # Coverage
-taksha coverage --scheduler newscheduler
+kbatch coverage --scheduler newscheduler
 ```
 
 ## Checklist
@@ -209,5 +209,5 @@ taksha coverage --scheduler newscheduler
 - [ ] Test fixtures in `testdata/newscheduler/`
 - [ ] Unit tests for parsing, detection, and generation
 - [ ] Coverage reporter registered in `RegisterAllCoverage`
-- [ ] `taksha coverage --verify` passes
+- [ ] `kbatch coverage --verify` passes
 - [ ] Detection does not false-positive on other schedulers' scripts

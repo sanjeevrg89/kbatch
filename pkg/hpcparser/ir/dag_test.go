@@ -8,10 +8,10 @@ import (
 
 func TestDAGTopologicalSort(t *testing.T) {
 	tests := []struct {
-		name     string
-		edges    [][2]string
-		wantLen  int
-		wantErr  bool
+		name    string
+		edges   [][2]string
+		wantLen int
+		wantErr bool
 	}{
 		{
 			name:    "linear chain A->B->C->D",

@@ -4,8 +4,8 @@ import (
 	"io"
 	"strings"
 
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // htcondorKeyIndicators are key=value keys that strongly indicate an HTCondor submit file.

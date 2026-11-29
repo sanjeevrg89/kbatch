@@ -13,7 +13,7 @@ Grid Engine (originally Sun Grid Engine, now available as Son of Grid Engine, Un
 This package is part of the `hpcparser` module:
 
 ```
-github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine
+github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/gridengine
 ```
 
 No separate installation is required.
@@ -24,7 +24,7 @@ No separate installation is required.
 import (
     "strings"
 
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine"
+    "github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/gridengine"
 )
 
 // Basic usage

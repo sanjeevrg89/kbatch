@@ -13,7 +13,7 @@ LSF (Load Sharing Facility) is IBM's enterprise HPC scheduler. This parser suppo
 This package is part of the `hpcparser` module:
 
 ```
-github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/lsf
+github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/lsf
 ```
 
 No separate installation is required.
@@ -24,7 +24,7 @@ No separate installation is required.
 import (
     "strings"
 
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/lsf"
+    "github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/lsf"
 )
 
 // Basic usage

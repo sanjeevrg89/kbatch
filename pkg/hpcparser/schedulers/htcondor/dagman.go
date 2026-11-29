@@ -6,8 +6,8 @@ import (
 	"io"
 	"strings"
 
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // dagKeywords are the keywords that indicate a DAGMan workflow file.
@@ -40,17 +40,17 @@ func IsDAGManFile(content string) bool {
 
 // DAGJob represents a single job in a DAGMan workflow.
 type DAGJob struct {
-	Name       string
-	SubmitFile string
-	Dir        string
-	Noop       bool
-	Done       bool
-	Priority   int
-	Category   string
-	Retry      int
+	Name            string
+	SubmitFile      string
+	Dir             string
+	Noop            bool
+	Done            bool
+	Priority        int
+	Category        string
+	Retry           int
 	RetryUnlessExit int
-	Vars       map[string]string
-	Scripts    map[string]string // pre/post scripts
+	Vars            map[string]string
+	Scripts         map[string]string // pre/post scripts
 }
 
 // ParseDAG parses a DAGMan workflow file and returns a JobSpec.

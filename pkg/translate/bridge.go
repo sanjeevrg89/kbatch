@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // IRToSlurmSpec converts an hpcparser ir.JobSpec to the slurm.JobSpec expected by translators.

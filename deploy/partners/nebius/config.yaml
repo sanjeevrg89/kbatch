@@ -5,7 +5,7 @@ partner:
   region: "eu-north-1"
 
 translator:
-  namespace: "quantumhpc"
+  namespace: "kbatch"
   default_queue: "nebius-default"
 
 kubernetes:

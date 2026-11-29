@@ -10,15 +10,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/htcondor"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/loadleveler"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/lsf"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/pbs"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/gridengine"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/htcondor"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/loadleveler"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/lsf"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/pbs"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/slurm"
 )
 
 // ============================================================================
@@ -1466,9 +1466,9 @@ echo "test"`
 
 func TestWorkloadDetection(t *testing.T) {
 	tests := []struct {
-		name              string
-		input             string
-		wantWorkloadType  string
+		name             string
+		input            string
+		wantWorkloadType string
 	}{
 		{
 			name: "pytorch workload",

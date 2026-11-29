@@ -1,4 +1,4 @@
-// Package intelligence is Taksha's optimization brain — ten modules that
+// Package intelligence is kbatch's optimization brain — ten modules that
 // analyze HPC-to-Kubernetes workloads and generate actionable recommendations
 // for performance, cost, safety, and sustainability.
 //

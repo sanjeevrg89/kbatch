@@ -3,9 +3,9 @@ package translate
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
-	"github.com/stretchr/testify/assert"
 	tfjobv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
+	"github.com/stretchr/testify/assert"
 )
 
 // TestSlurmToTensorFlowJob tests the SlurmToTensorFlowJob function
@@ -48,8 +48,8 @@ func TestSlurmToTensorFlowJob(t *testing.T) {
 
 	t.Run("large TensorFlow job with parameter servers", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:  "tf-large",
-			Nodes: 12, // Should trigger PS creation
+			Name:   "tf-large",
+			Nodes:  12, // Should trigger PS creation
 			Memory: "128G",
 		}
 
@@ -67,10 +67,10 @@ func TestSlurmToTensorFlowJob(t *testing.T) {
 func TestSlurmToJAXJob(t *testing.T) {
 	t.Run("single node JAX job", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:    "jax-job",
-			Nodes:   1,
-			Memory:  "32G",
-			Script:  "python train.py",
+			Name:   "jax-job",
+			Nodes:  1,
+			Memory: "32G",
+			Script: "python train.py",
 		}
 
 		obj, err := SlurmToJAXJob(spec)
@@ -84,10 +84,10 @@ func TestSlurmToJAXJob(t *testing.T) {
 
 	t.Run("multi-node JAX job", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:    "jax-distributed",
-			Nodes:   8,
-			Memory:  "256G",
-			Script:  "python jax_train.py --parallel",
+			Name:   "jax-distributed",
+			Nodes:  8,
+			Memory: "256G",
+			Script: "python jax_train.py --parallel",
 		}
 
 		obj, err := SlurmToJAXJob(spec)
@@ -104,10 +104,10 @@ func TestSlurmToJAXJob(t *testing.T) {
 func TestSlurmToXGBoostJob(t *testing.T) {
 	t.Run("single node XGBoost job", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:    "xgb-job",
-			Nodes:   1,
-			Memory:  "16G",
-			Script:  "python xgb_train.py",
+			Name:   "xgb-job",
+			Nodes:  1,
+			Memory: "16G",
+			Script: "python xgb_train.py",
 		}
 
 		obj, err := SlurmToXGBoostJob(spec)
@@ -121,10 +121,10 @@ func TestSlurmToXGBoostJob(t *testing.T) {
 
 	t.Run("distributed XGBoost job", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:    "xgb-distributed",
-			Nodes:   4,
-			Memory:  "64G",
-			Script:  "python xgb_distributed.py",
+			Name:   "xgb-distributed",
+			Nodes:  4,
+			Memory: "64G",
+			Script: "python xgb_distributed.py",
 		}
 
 		obj, err := SlurmToXGBoostJob(spec)

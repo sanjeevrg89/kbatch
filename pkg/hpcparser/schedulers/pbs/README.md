@@ -13,7 +13,7 @@ PBS (Portable Batch System) and PBS Pro are widely used HPC schedulers. This par
 This package is part of the `hpcparser` module:
 
 ```
-github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/pbs
+github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/pbs
 ```
 
 No separate installation is required.
@@ -24,7 +24,7 @@ No separate installation is required.
 import (
     "strings"
 
-    "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/pbs"
+    "github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/pbs"
 )
 
 // Basic usage

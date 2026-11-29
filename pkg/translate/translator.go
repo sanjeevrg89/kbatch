@@ -5,7 +5,7 @@ import (
 
 	pytorchv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -27,47 +27,62 @@ type Translator interface {
 
 // TranslateJob routes to the appropriate translator based on workload type
 func TranslateJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtime.Object, error) {
+	var (
+		obj runtime.Object
+		err error
+	)
 	switch workloadType {
 	case slurm.WorkloadTypePyTorch:
-		return SlurmToPyTorchJob(spec)
+		obj, err = SlurmToPyTorchJob(spec)
 
 	case slurm.WorkloadTypeTensorFlow:
-		return SlurmToTensorFlowJob(spec)
+		obj, err = SlurmToTensorFlowJob(spec)
 
 	case slurm.WorkloadTypeJAX:
-		return SlurmToJAXJob(spec)
+		obj, err = SlurmToJAXJob(spec)
 
 	case slurm.WorkloadTypeXGBoost:
-		return SlurmToXGBoostJob(spec)
+		obj, err = SlurmToXGBoostJob(spec)
 
 	case slurm.WorkloadTypeMPI:
-		return SlurmToMPIJob(spec)
+		obj, err = SlurmToMPIJob(spec)
 
 	case slurm.WorkloadTypeRay, slurm.WorkloadTypeRayTrain:
-		return SlurmToRayJob(spec, workloadType)
+		obj, err = SlurmToRayJob(spec, workloadType)
 
 	case slurm.WorkloadTypeRayServe:
-		return SlurmToRayService(spec)
+		obj, err = SlurmToRayService(spec)
 
 	case slurm.WorkloadTypeDask:
-		return SlurmToDaskJob(spec)
+		obj, err = SlurmToDaskJob(spec)
 
 	case slurm.WorkloadTypeSpark:
-		return SlurmToSparkJob(spec)
+		obj, err = SlurmToSparkJob(spec)
 
 	case slurm.WorkloadTypevLLM:
-		return SlurmToVLLMDeployment(spec)
+		obj, err = SlurmToVLLMDeployment(spec)
 
 	case slurm.WorkloadTypeKServe:
-		return SlurmToInferenceService(spec)
+		obj, err = SlurmToInferenceService(spec)
 
 	case slurm.WorkloadTypeGenericBatch:
-		return SlurmToBatchJob(spec)
+		obj, err = SlurmToBatchJob(spec)
 
 	default:
 		// Fallback to generic batch job
-		return SlurmToBatchJob(spec)
+		obj, err = SlurmToBatchJob(spec)
 	}
+	if err != nil || obj == nil {
+		return obj, err
+	}
+
+	// Ensure configured namespace is applied uniformly across all 12 K8s resource types.
+	if ns := DefaultFrameworkConfig().Namespace; ns != "" {
+		if accessor, ok := obj.(metav1.ObjectMetaAccessor); ok {
+			accessor.GetObjectMeta().SetNamespace(ns)
+		}
+	}
+	return obj, nil
 }
 
 // ToYAML serializes a Kubernetes runtime.Object to YAML format.
@@ -99,14 +114,25 @@ func ToYAMLBytes(obj runtime.Object) ([]byte, error) {
 // frameworkConfig holds the global framework configuration.
 var frameworkConfig *FrameworkConfig
 
-// DefaultFrameworkConfig returns the current framework config (or sensible defaults).
+// DefaultFrameworkConfig returns a copy of the current framework config (or sensible defaults).
 func DefaultFrameworkConfig() *FrameworkConfig {
 	if frameworkConfig != nil {
-		return frameworkConfig
+		cp := *frameworkConfig
+		if cp.Namespace == "" {
+			cp.Namespace = "default"
+		}
+		if cp.SharedMemorySize == "" {
+			cp.SharedMemorySize = "64Gi"
+		}
+		if cp.CloudProfile == "" {
+			cp.CloudProfile = "generic"
+		}
+		return &cp
 	}
 	return &FrameworkConfig{
 		Namespace:        "default",
 		SharedMemorySize: "64Gi",
+		CloudProfile:     "generic",
 	}
 }
 
@@ -119,6 +145,14 @@ func SetFrameworkConfig(cfg *FrameworkConfig) {
 type FrameworkConfig struct {
 	Namespace        string
 	SharedMemorySize string
+	// CloudProfile controls cloud-specific nodeSelectors, tolerations, networking,
+	// and storage defaults. Valid values: "generic" (default, portable K8s),
+	// "aws", "gcp", "azure", "coreweave".
+	CloudProfile string
+	// Image optionally overrides the default container image.
+	Image string
+	// StoragePVC optionally mounts a PersistentVolumeClaim at /scratch.
+	StoragePVC string
 }
 
 // injectEnvVars adds env vars to all containers in all pod templates of the runtime object.

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/envvar"
 )
 
 // SubstituteEnvVars replaces scheduler-specific environment variables in

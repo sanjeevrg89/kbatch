@@ -7,14 +7,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/gridengine"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/htcondor"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/loadleveler"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/lsf"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/pbs"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/gridengine"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/htcondor"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/loadleveler"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/lsf"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/pbs"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers/slurm"
 )
 
 // allParsers returns all 6 parsers as DetailedParser with their names and minimal valid scripts.
@@ -153,11 +153,11 @@ func TestAllParsersCoverageTracking(t *testing.T) {
 // on malformed input rather than failing completely.
 func TestAllParsersErrorRecovery(t *testing.T) {
 	malformedScripts := map[string]string{
-		"slurm": "#!/bin/bash\n#SBATCH --job-name=test\n#SBATCH --nodes=not_a_number\n#SBATCH --time=01:00:00\necho hello",
-		"pbs":   "#!/bin/bash\n#PBS -N test\n#PBS -l nodes=not_a_number\n#PBS -l walltime=01:00:00\necho hello",
-		"lsf":   "#!/bin/bash\n#BSUB -J test\n#BSUB -n not_a_number\n#BSUB -W 1:00\necho hello",
-		"gridengine": "#!/bin/bash\n#$ -N test\n#$ -pe smp not_a_number\n#$ -l h_rt=01:00:00\necho hello",
-		"htcondor":   "executable = /bin/echo\nrequest_cpus = not_a_number\nqueue",
+		"slurm":       "#!/bin/bash\n#SBATCH --job-name=test\n#SBATCH --nodes=not_a_number\n#SBATCH --time=01:00:00\necho hello",
+		"pbs":         "#!/bin/bash\n#PBS -N test\n#PBS -l nodes=not_a_number\n#PBS -l walltime=01:00:00\necho hello",
+		"lsf":         "#!/bin/bash\n#BSUB -J test\n#BSUB -n not_a_number\n#BSUB -W 1:00\necho hello",
+		"gridengine":  "#!/bin/bash\n#$ -N test\n#$ -pe smp not_a_number\n#$ -l h_rt=01:00:00\necho hello",
+		"htcondor":    "executable = /bin/echo\nrequest_cpus = not_a_number\nqueue",
 		"loadleveler": "#!/bin/bash\n# @ job_name = test\n# @ node = not_a_number\n# @ wall_clock_limit = 01:00:00\n# @ queue\necho hello",
 	}
 
@@ -204,27 +204,27 @@ func TestAllParsersParseBackwardCompat(t *testing.T) {
 func TestAllParsersCrossSchedulerDetection(t *testing.T) {
 	// Only test parsers that use comment-prefix directives (not HTCondor)
 	crossScripts := map[string]struct {
-		script  string
+		script         string
 		otherScheduler string
 	}{
 		"slurm": {
-			script:  "#!/bin/bash\n#SBATCH --job-name=test\n#PBS -N other\n#SBATCH --time=01:00:00\necho hello",
+			script:         "#!/bin/bash\n#SBATCH --job-name=test\n#PBS -N other\n#SBATCH --time=01:00:00\necho hello",
 			otherScheduler: "PBS",
 		},
 		"pbs": {
-			script:  "#!/bin/bash\n#PBS -N test\n#SBATCH --job-name=other\n#PBS -l walltime=01:00:00\necho hello",
+			script:         "#!/bin/bash\n#PBS -N test\n#SBATCH --job-name=other\n#PBS -l walltime=01:00:00\necho hello",
 			otherScheduler: "Slurm",
 		},
 		"lsf": {
-			script:  "#!/bin/bash\n#BSUB -J test\n#PBS -N other\n#BSUB -W 1:00\necho hello",
+			script:         "#!/bin/bash\n#BSUB -J test\n#PBS -N other\n#BSUB -W 1:00\necho hello",
 			otherScheduler: "PBS",
 		},
 		"gridengine": {
-			script:  "#!/bin/bash\n#$ -N test\n#SBATCH --job-name=other\n#$ -l h_rt=01:00:00\necho hello",
+			script:         "#!/bin/bash\n#$ -N test\n#SBATCH --job-name=other\n#$ -l h_rt=01:00:00\necho hello",
 			otherScheduler: "Slurm",
 		},
 		"loadleveler": {
-			script:  "#!/bin/bash\n# @ job_name = test\n#SBATCH --job-name=other\n# @ wall_clock_limit = 01:00:00\n# @ queue\necho hello",
+			script:         "#!/bin/bash\n# @ job_name = test\n#SBATCH --job-name=other\n# @ wall_clock_limit = 01:00:00\n# @ queue\necho hello",
 			otherScheduler: "Slurm",
 		},
 	}

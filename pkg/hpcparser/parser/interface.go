@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"io"
 
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 // Parser is the core interface that all HPC scheduler parsers must implement.

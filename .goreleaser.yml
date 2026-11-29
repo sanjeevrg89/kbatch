@@ -1,9 +1,9 @@
 version: 2
 
 builds:
-  - id: hpcparser
-    main: ./cmd/hpcparser
-    binary: taksha
+  - id: kbatch
+    main: ./cmd/kbatch
+    binary: kbatch
     env:
       - CGO_ENABLED=0
     goos:
@@ -19,11 +19,11 @@ builds:
       - -trimpath
 
 archives:
-  - id: hpcparser
+  - id: kbatch
     builds:
-      - hpcparser
+      - kbatch
     format: tar.gz
-    name_template: "taksha_{{.Version}}_{{.Os}}_{{.Arch}}"
+    name_template: "kbatch_{{.Version}}_{{.Os}}_{{.Arch}}"
     files:
       - LICENSE*
       - README*
@@ -37,64 +37,64 @@ changelog:
 release:
   github:
     owner: sanjeevrg89
-    name: taksha
+    name: kbatch
   draft: false
   prerelease: auto
 
 brews:
-  - name: taksha
+  - name: kbatch
     repository:
       owner: sanjeevrg89
       name: homebrew-tap
       branch: main
       token: "{{.Env.HOMEBREW_TAP_TOKEN}}"
     directory: Formula
-    homepage: "https://github.com/sanjeevrg89/taksha"
-    description: "Taksha — Translate any HPC script to Kubernetes and Cloud"
+    homepage: "https://github.com/sanjeevrg89/kbatch"
+    description: "kbatch — Translate any HPC script to Kubernetes and Cloud"
     license: "Apache-2.0"
     install: |
-      bin.install "taksha"
+      bin.install "kbatch"
     test: |
-      system "#{bin}/taksha", "--version"
+      system "#{bin}/kbatch", "--version"
     skip_upload: auto
-    commit_msg_template: "chore: update taksha to {{.Tag}}"
+    commit_msg_template: "chore: update kbatch to {{.Tag}}"
 
 dockers:
   - image_templates:
-      - "ghcr.io/sanjeevrg89/taksha:{{.Version}}-amd64"
-      - "ghcr.io/sanjeevrg89/taksha:latest-amd64"
+      - "ghcr.io/sanjeevrg89/kbatch:{{.Version}}-amd64"
+      - "ghcr.io/sanjeevrg89/kbatch:latest-amd64"
     use: buildx
     dockerfile: Dockerfile.release
     build_flag_templates:
       - "--platform=linux/amd64"
-      - "--label=org.opencontainers.image.title=taksha"
+      - "--label=org.opencontainers.image.title=kbatch"
       - "--label=org.opencontainers.image.version={{.Version}}"
-      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/taksha"
+      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/kbatch"
       - "--label=org.opencontainers.image.created={{.CommitDate}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
     goarch: amd64
 
   - image_templates:
-      - "ghcr.io/sanjeevrg89/taksha:{{.Version}}-arm64"
-      - "ghcr.io/sanjeevrg89/taksha:latest-arm64"
+      - "ghcr.io/sanjeevrg89/kbatch:{{.Version}}-arm64"
+      - "ghcr.io/sanjeevrg89/kbatch:latest-arm64"
     use: buildx
     dockerfile: Dockerfile.release
     build_flag_templates:
       - "--platform=linux/arm64"
-      - "--label=org.opencontainers.image.title=taksha"
+      - "--label=org.opencontainers.image.title=kbatch"
       - "--label=org.opencontainers.image.version={{.Version}}"
-      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/taksha"
+      - "--label=org.opencontainers.image.source=https://github.com/sanjeevrg89/kbatch"
       - "--label=org.opencontainers.image.created={{.CommitDate}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
     goarch: arm64
 
 docker_manifests:
-  - name_template: "ghcr.io/sanjeevrg89/taksha:{{.Version}}"
+  - name_template: "ghcr.io/sanjeevrg89/kbatch:{{.Version}}"
     image_templates:
-      - "ghcr.io/sanjeevrg89/taksha:{{.Version}}-amd64"
-      - "ghcr.io/sanjeevrg89/taksha:{{.Version}}-arm64"
+      - "ghcr.io/sanjeevrg89/kbatch:{{.Version}}-amd64"
+      - "ghcr.io/sanjeevrg89/kbatch:{{.Version}}-arm64"
 
-  - name_template: "ghcr.io/sanjeevrg89/taksha:latest"
+  - name_template: "ghcr.io/sanjeevrg89/kbatch:latest"
     image_templates:
-      - "ghcr.io/sanjeevrg89/taksha:latest-amd64"
-      - "ghcr.io/sanjeevrg89/taksha:latest-arm64"
+      - "ghcr.io/sanjeevrg89/kbatch:latest-amd64"
+      - "ghcr.io/sanjeevrg89/kbatch:latest-arm64"

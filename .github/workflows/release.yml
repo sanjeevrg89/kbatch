@@ -75,7 +75,7 @@ jobs:
       - name: Build Go binary for linux/amd64
         run: |
           mkdir -p sdk/hpcparser/src/hpcparser/bin
-          cd cmd/hpcparser
+          cd cmd/kbatch
           GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build \
             -ldflags="-s -w" \
             -o ../../sdk/hpcparser/src/hpcparser/bin/hpcparser-linux-amd64

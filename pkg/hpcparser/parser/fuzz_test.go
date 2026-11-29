@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers"
 )
 
 // FuzzParseSlurm tests the Slurm parser against malformed input.
@@ -373,10 +373,10 @@ queue`))
 echo "loadleveler"`))
 
 	// Add edge cases
-	f.Add([]byte(""))                          // Empty input
-	f.Add([]byte("#!/bin/bash\necho hello"))   // No directives
-	f.Add([]byte("#SBATCH\n#PBS\n#BSUB\n#$"))  // Malformed directives
-	f.Add([]byte("\x00\x01\x02\x03"))          // Binary garbage
+	f.Add([]byte(""))                                      // Empty input
+	f.Add([]byte("#!/bin/bash\necho hello"))               // No directives
+	f.Add([]byte("#SBATCH\n#PBS\n#BSUB\n#$"))              // Malformed directives
+	f.Add([]byte("\x00\x01\x02\x03"))                      // Binary garbage
 	f.Add([]byte("#SBATCH " + strings.Repeat("A", 10000))) // Very long line
 
 	f.Fuzz(func(t *testing.T, data []byte) {

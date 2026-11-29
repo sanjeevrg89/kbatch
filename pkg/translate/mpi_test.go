@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	tfjobv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -49,12 +49,12 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'hpc-queue', got '%s'", mpiJob.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if mpiJob.Labels["taksha.io/cost-center"] != "HPC_TEAM" {
-		t.Errorf("Expected cost-center label 'HPC_TEAM', got '%s'", mpiJob.Labels["taksha.io/cost-center"])
+	if mpiJob.Labels["kbatch.io/cost-center"] != "HPC_TEAM" {
+		t.Errorf("Expected cost-center label 'HPC_TEAM', got '%s'", mpiJob.Labels["kbatch.io/cost-center"])
 	}
 
-	if mpiJob.Labels["taksha.io/workload-type"] != "mpi" {
-		t.Errorf("Expected workload-type label 'mpi', got '%s'", mpiJob.Labels["taksha.io/workload-type"])
+	if mpiJob.Labels["kbatch.io/workload-type"] != "mpi" {
+		t.Errorf("Expected workload-type label 'mpi', got '%s'", mpiJob.Labels["kbatch.io/workload-type"])
 	}
 
 	// Test SlotsPerWorker
@@ -235,8 +235,8 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 	}
 
 	// Test node selector
-	if launcherSpec.Template.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "p4d.24xlarge" {
-		t.Errorf("Expected p4d.24xlarge instance type, got '%s'",
+	if launcherSpec.Template.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			launcherSpec.Template.Spec.NodeSelector["node.kubernetes.io/instance-type"])
 	}
 
@@ -288,8 +288,8 @@ func TestSlurmToMPIJob_CPUOnly(t *testing.T) {
 
 	// Should use CPU instance type
 	nodeSelector := mpiJob.Spec.MPIReplicaSpecs["Launcher"].Template.Spec.NodeSelector
-	if nodeSelector["node.kubernetes.io/instance-type"] != "m5.2xlarge" {
-		t.Errorf("Expected m5.2xlarge for CPU job, got '%s'",
+	if nodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			nodeSelector["node.kubernetes.io/instance-type"])
 	}
 
@@ -373,9 +373,9 @@ func TestSlurmToMPIJob_LargeCluster(t *testing.T) {
 
 func TestSlurmToMPIJob_SlotsPerWorker(t *testing.T) {
 	tests := []struct {
-		name             string
-		gpusPerNode      int
-		expectedSlots    int32
+		name          string
+		gpusPerNode   int
+		expectedSlots int32
 	}{
 		{"No GPUs", 0, 0},
 		{"2 GPUs per node", 2, 2},
@@ -688,24 +688,24 @@ func TestSlurmToMPIJob_Labels(t *testing.T) {
 		t.Error("Missing or incorrect queue label")
 	}
 
-	if mpiJob.Labels["taksha.io/cost-center"] != "HPC_TEAM" {
+	if mpiJob.Labels["kbatch.io/cost-center"] != "HPC_TEAM" {
 		t.Error("Missing or incorrect cost-center label")
 	}
 
-	if mpiJob.Labels["taksha.io/workload-type"] != "mpi" {
+	if mpiJob.Labels["kbatch.io/workload-type"] != "mpi" {
 		t.Error("Missing or incorrect workload-type label")
 	}
 
-	if mpiJob.Labels["taksha.io/user"] == "" {
+	if mpiJob.Labels["kbatch.io/user"] == "" {
 		t.Error("Missing user label")
 	}
 
 	// Test annotations
-	if mpiJob.Annotations["taksha.io/original-script"] != spec.Script {
+	if mpiJob.Annotations["kbatch.io/original-script"] != spec.Script {
 		t.Error("Missing or incorrect original-script annotation")
 	}
 
-	if mpiJob.Annotations["taksha.io/submission-time"] == "" {
+	if mpiJob.Annotations["kbatch.io/submission-time"] == "" {
 		t.Error("Missing submission-time annotation")
 	}
 }

@@ -14,7 +14,7 @@ type mockReporter struct {
 	coverage []DirectiveCoverage
 }
 
-func (m *mockReporter) Name() string                 { return m.name }
+func (m *mockReporter) Name() string                  { return m.name }
 func (m *mockReporter) Coverage() []DirectiveCoverage { return m.coverage }
 
 func newMockReporter(name string, directives ...DirectiveCoverage) *mockReporter {
@@ -23,11 +23,11 @@ func newMockReporter(name string, directives ...DirectiveCoverage) *mockReporter
 
 func TestRegistry_RegisterAndGet(t *testing.T) {
 	tests := []struct {
-		name       string
-		register   string
-		lookup     string
-		wantFound  bool
-		wantName   string
+		name      string
+		register  string
+		lookup    string
+		wantFound bool
+		wantName  string
 	}{
 		{
 			name:      "exact match",

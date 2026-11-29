@@ -1,6 +1,6 @@
 package symphony
 
-import "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
+import "github.com/sanjeevrg89/kbatch/pkg/hpcparser/coverage"
 
 type coverageReporter struct{}
 

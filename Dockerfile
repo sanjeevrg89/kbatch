@@ -1,7 +1,7 @@
-# Multi-stage build for Taksha
-FROM golang:1.22-alpine AS builder
+# Multi-stage build for kbatch CLI and Playground Server
+FROM golang:1.25-alpine AS builder
 
-RUN apk add --no-cache git
+RUN apk add --no-cache git ca-certificates
 
 WORKDIR /app
 COPY go.mod go.sum ./
@@ -9,20 +9,21 @@ RUN go mod download
 
 COPY . .
 
-# Build CLI
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /taksha ./cmd/hpcparser/
+# Build CLI and playground server
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /kbatch ./cmd/kbatch/
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /kbatch-playground ./cmd/kbatch-playground/
 
-# Build playground server
-RUN CGO_ENABLED=0 go build -ldflags="-s -w" -o /taksha-playground ./cmd/taksha-playground/
+# Minimal non-root runtime image
+FROM alpine:3.21
 
-# Runtime image
-FROM alpine:3.19
+RUN apk add --no-cache ca-certificates \
+    && addgroup -S -g 1000 kbatch \
+    && adduser -S -u 1000 -G kbatch kbatch
 
-RUN apk add --no-cache ca-certificates
+COPY --from=builder /kbatch /usr/local/bin/kbatch
+COPY --from=builder /kbatch-playground /usr/local/bin/kbatch-playground
 
-COPY --from=builder /taksha /usr/local/bin/taksha
-COPY --from=builder /taksha-playground /usr/local/bin/taksha-playground
-
+USER 1000:1000
 EXPOSE 3000 8080
 
-ENTRYPOINT ["taksha"]
+ENTRYPOINT ["kbatch"]

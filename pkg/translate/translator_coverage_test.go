@@ -3,7 +3,7 @@ package translate
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	"github.com/stretchr/testify/assert"
 	"k8s.io/apimachinery/pkg/runtime"
 )
@@ -124,10 +124,10 @@ func TestTranslateJob(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			spec := &slurm.JobSpec{
-				Name:    "test-job",
-				Nodes:   2,
-				Memory:  "32G",
-				Script:  "python train.py",
+				Name:   "test-job",
+				Nodes:  2,
+				Memory: "32G",
+				Script: "python train.py",
 			}
 			obj, err := TranslateJob(spec, tt.workloadType)
 			tt.validate(t, obj, err)

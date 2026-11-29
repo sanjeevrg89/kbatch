@@ -3,7 +3,7 @@ package constraint
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 func TestParseLSFResourceReq(t *testing.T) {
@@ -32,23 +32,23 @@ func TestParseLSFResourceReq(t *testing.T) {
 			},
 		},
 		{
-			name:       "multiple rusage resources",
-			input:      "rusage[mem=4000:tmp=2000]",
+			name:  "multiple rusage resources",
+			input: "rusage[mem=4000:tmp=2000]",
 			wantRusage: []ir.RusageEntry{
 				{Resource: "mem", Value: "4000"},
 				{Resource: "tmp", Value: "2000"},
 			},
 		},
 		{
-			name:       "rusage with duration and decay",
-			input:      "rusage[mem=4000:duration=10:decay=1]",
+			name:  "rusage with duration and decay",
+			input: "rusage[mem=4000:duration=10:decay=1]",
 			wantRusage: []ir.RusageEntry{
 				{Resource: "mem", Value: "4000", Duration: 10, Decay: 1},
 			},
 		},
 		{
-			name:       "rusage multiple resources with duration",
-			input:      "rusage[mem=4000:duration=5:tmp=1000:duration=10]",
+			name:  "rusage multiple resources with duration",
+			input: "rusage[mem=4000:duration=5:tmp=1000:duration=10]",
 			wantRusage: []ir.RusageEntry{
 				{Resource: "mem", Value: "4000", Duration: 5},
 				{Resource: "tmp", Value: "1000", Duration: 10},
@@ -86,9 +86,9 @@ func TestParseLSFResourceReq(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:       "span only",
-			input:      "span[ptile=4]",
-			wantSpan:   "ptile=4",
+			name:     "span only",
+			input:    "span[ptile=4]",
+			wantSpan: "ptile=4",
 		},
 	}
 

@@ -3,7 +3,7 @@ package intelligence
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 func TestPredictMemory_ResNet50OnA100_Safe(t *testing.T) {
@@ -102,25 +102,72 @@ func TestPredictMemory_LLaMA7B_BF16_GradCheckpoint_OnA100_Safe(t *testing.T) {
 }
 
 func TestPredictMemory_LLaMA7B_BF16_GradCheckpoint_OnA100_80G_Safe(t *testing.T) {
-	spec := &slurm.JobSpec{
+	// Single A100-80GB with full-parameter BF16 + FP32 AdamW requires ~16B/param
+	// (112 GB static state), so it OOMs on 1x80GB unless sharded across >=2 GPUs
+	// with FSDP/ZeRO-3 or using LoRA/8-bit Adam.
+	singleGPU := &slurm.JobSpec{
 		GRES:        "gpu:a100-80g:1",
 		GPUsPerNode: 1,
 		Nodes:       1,
-		Script: `python train.py --model llama-7b \
-			--bf16 \
-			--gradient_checkpointing true`,
+		Script:      "python train.py --model llama-7b --bf16 --gradient_checkpointing true",
+	}
+	singlePred := PredictMemory(singleGPU, slurm.WorkloadTypePyTorch)
+	if singlePred.AvailableVRAMGB != 80 {
+		t.Errorf("expected 80GB VRAM for A100-80G, got %v", singlePred.AvailableVRAMGB)
+	}
+	if singlePred.Risk != MemoryRiskCritical {
+		t.Errorf("expected critical risk for unsharded 7B full AdamW on 1xA100-80G, got %v (util=%.1f%%)",
+			singlePred.Risk, singlePred.UtilizationPercent)
+	}
+
+	// With 2x A100-80GB + FSDP sharding, static state halves to ~56GB/GPU -> fits safely.
+	fsdpSpec := &slurm.JobSpec{
+		GRES:        "gpu:a100-80g:2",
+		GPUsPerNode: 2,
+		Nodes:       1,
+		Script:      "torchrun --nproc_per_node=2 train.py --model llama-7b --bf16 --fsdp full_shard --gradient_checkpointing",
+	}
+	fsdpPred := PredictMemory(fsdpSpec, slurm.WorkloadTypePyTorch)
+	if fsdpPred.Risk == MemoryRiskCritical {
+		t.Errorf("expected non-critical risk for 7B FSDP on 2xA100-80G, got %v (util=%.1f%%)",
+			fsdpPred.Risk, fsdpPred.UtilizationPercent)
+	}
+}
+
+func TestPredictMemory_Llama2_70B_MultiNode_FSDP(t *testing.T) {
+	spec := &slurm.JobSpec{
+		GRES:        "gpu:a100-80g:8",
+		GPUsPerNode: 8,
+		Nodes:       4,
+		Script: `torchrun --nproc_per_node=8 --nnodes=4 train.py \
+			--model_name_or_path meta-llama/Llama-2-70b-hf \
+			--per_device_train_batch_size 2 \
+			--gradient_checkpointing --bf16`,
 	}
 	pred := PredictMemory(spec, slurm.WorkloadTypePyTorch)
-
-	if pred.AvailableVRAMGB != 80 {
-		t.Errorf("expected 80GB VRAM for A100-80G, got %v", pred.AvailableVRAMGB)
+	if pred.ModelParamsB != 70 {
+		t.Errorf("expected 70B params detected from Llama-2-70b-hf, got %.2fB", pred.ModelParamsB)
 	}
-	// llama-7b bf16 + grad checkpoint on 80GB A100:
-	// model = 14GB, optimizer = 28GB, gradients = 14GB, activations = 14*sqrt(2) ≈ 19.8GB
-	// Total ≈ 75.8GB / 80GB ≈ 94.8% → high (just under critical)
-	// Hmm, this is borderline. Let's verify the logic handles it correctly.
 	if pred.Risk == MemoryRiskCritical {
-		t.Errorf("expected non-critical risk for llama-7b bf16+grad_checkpoint on A100-80G, got %v (util=%.1f%%)", pred.Risk, pred.UtilizationPercent)
+		t.Errorf("expected 70B across 32x A100-80G (FSDP) to fit, got %v (%.1f GB / %.1f GB)",
+			pred.Risk, pred.EstimatedVRAMGB, pred.AvailableVRAMGB)
+	}
+}
+
+func TestPredictMemory_MixtralMoE_And_vLLMInference(t *testing.T) {
+	spec := &slurm.JobSpec{
+		GRES:        "gpu:h100:4",
+		GPUsPerNode: 4,
+		Nodes:       1,
+		Script:      "vllm serve mistralai/Mixtral-8x7B-Instruct-v0.1 --tensor-parallel-size 4",
+	}
+	pred := PredictMemory(spec, slurm.WorkloadTypevLLM)
+	if pred.ModelParamsB < 45 || pred.ModelParamsB > 48 {
+		t.Errorf("expected ~46.5B params for Mixtral-8x7B, got %.2fB", pred.ModelParamsB)
+	}
+	if pred.Risk != MemoryRiskSafe {
+		t.Errorf("expected safe risk for Mixtral-8x7B TP=4 on 4xH100, got %v (%.1f GB / %.1f GB)",
+			pred.Risk, pred.EstimatedVRAMGB, pred.AvailableVRAMGB)
 	}
 }
 

@@ -1,6 +1,6 @@
-# Taksha Helm Chart - Deployment Summary
+# kbatch Helm Chart - Deployment Summary
 
-Complete Helm chart for deploying Taksha as a Kubernetes service.
+Complete Helm chart for deploying kbatch as a Kubernetes service.
 
 ## Files Created
 
@@ -8,7 +8,7 @@ Complete Helm chart for deploying Taksha as a Kubernetes service.
 deploy/helm/
 ├── INSTALL.md                                  # Installation guide
 ├── DEPLOYMENT_SUMMARY.md                       # This file
-└── taksha/
+└── kbatch/
     ├── Chart.yaml                              # Chart metadata
     ├── QUICKSTART.md                           # 30-second quick start
     ├── README.md                               # Full documentation (367 lines)
@@ -33,8 +33,8 @@ deploy/helm/
 ## Chart Features
 
 ### Core Functionality
-- Deploys Taksha as HTTP API service on port 8080
-- Supports all Taksha CLI commands via REST API
+- Deploys kbatch as HTTP API service on port 8080
+- Supports all kbatch CLI commands via REST API
 - Health and readiness probes configured
 - Non-root container with read-only root filesystem
 
@@ -59,7 +59,7 @@ deploy/helm/
 - Structured logging configuration
 
 ### RBAC Permissions
-When `rbac.create=true`, Taksha can create:
+When `rbac.create=true`, kbatch can create:
 - **Kubeflow:** PyTorchJob, TFJob, MPIJob, XGBoostJob
 - **Ray:** RayJob, RayCluster, RayService
 - **Spark:** SparkApplication
@@ -86,31 +86,31 @@ When `rbac.create=true`, Taksha can create:
 
 ### Quick Start (30 seconds)
 ```bash
-cd deploy/helm/taksha
-helm install taksha . --namespace taksha --create-namespace
-kubectl port-forward -n taksha svc/taksha 8080:8080
+cd deploy/helm/kbatch
+helm install kbatch . --namespace kbatch --create-namespace
+kubectl port-forward -n kbatch svc/kbatch 8080:8080
 curl http://localhost:8080/health
 ```
 
 ### Development
 ```bash
-helm install taksha . -f values-development.yaml -n taksha --create-namespace
+helm install kbatch . -f values-development.yaml -n kbatch --create-namespace
 ```
 
 ### Production
 ```bash
 # Edit values-production.yaml first (domain, image tag, etc.)
-helm install taksha . -f values-production.yaml -n taksha --create-namespace
+helm install kbatch . -f values-production.yaml -n kbatch --create-namespace
 ```
 
 ### Custom Configuration
 ```bash
-helm install taksha . \
+helm install kbatch . \
   --set image.tag=v1.2.3 \
   --set replicaCount=5 \
   --set ingress.enabled=true \
-  --set ingress.hosts[0].host=taksha.example.com \
-  -n taksha --create-namespace
+  --set ingress.hosts[0].host=kbatch.example.com \
+  -n kbatch --create-namespace
 ```
 
 ## Validation
@@ -147,7 +147,7 @@ helm template test . --set ingress.enabled=true --set autoscaling.enabled=true
 
 ### Port-forward for local access
 ```bash
-kubectl port-forward -n taksha svc/taksha 8080:8080
+kubectl port-forward -n kbatch svc/kbatch 8080:8080
 ```
 
 ### Translate Slurm to PyTorchJob
@@ -193,10 +193,10 @@ curl -X POST http://localhost:8080/api/v1/apply \
 | `ingress.enabled` | false | true | Enable ingress |
 | `rbac.create` | true | true | Enable RBAC |
 
-### Taksha Environment Variables
+### kbatch Environment Variables
 
 ```yaml
-taksha:
+kbatch:
   env:
     LOG_LEVEL: info                    # debug, info, warn, error
     ENABLE_INTELLIGENCE: "true"        # Enable intelligence modules
@@ -209,35 +209,35 @@ taksha:
 
 ```bash
 # Upgrade with new values
-helm upgrade taksha . -n taksha
+helm upgrade kbatch . -n kbatch
 
 # Upgrade with specific version
-helm upgrade taksha . --set image.tag=v1.3.0 -n taksha
+helm upgrade kbatch . --set image.tag=v1.3.0 -n kbatch
 
 # Upgrade to production config
-helm upgrade taksha . -f values-production.yaml -n taksha
+helm upgrade kbatch . -f values-production.yaml -n kbatch
 ```
 
 ## Uninstalling
 
 ```bash
-helm uninstall taksha -n taksha
-kubectl delete namespace taksha
+helm uninstall kbatch -n kbatch
+kubectl delete namespace kbatch
 ```
 
 ## Troubleshooting
 
 ### Pods not starting
 ```bash
-kubectl describe pod -n taksha -l app.kubernetes.io/name=taksha
-kubectl logs -n taksha -l app.kubernetes.io/name=taksha
+kubectl describe pod -n kbatch -l app.kubernetes.io/name=kbatch
+kubectl logs -n kbatch -l app.kubernetes.io/name=kbatch
 ```
 
 ### RBAC issues
 ```bash
-kubectl get clusterrole taksha
-kubectl get clusterrolebinding taksha
-kubectl auth can-i create pytorchjobs --as=system:serviceaccount:taksha:taksha
+kubectl get clusterrole kbatch
+kubectl get clusterrolebinding kbatch
+kubectl auth can-i create pytorchjobs --as=system:serviceaccount:kbatch:kbatch
 ```
 
 ### Check operators installed
@@ -247,10 +247,10 @@ kubectl get crd | grep -E "pytorchjobs|rayjobs|sparkapplications"
 
 ## Documentation
 
-- **Quick Start:** [taksha/QUICKSTART.md](taksha/QUICKSTART.md)
-- **Full Guide:** [taksha/README.md](taksha/README.md)
+- **Quick Start:** [kbatch/QUICKSTART.md](kbatch/QUICKSTART.md)
+- **Full Guide:** [kbatch/README.md](kbatch/README.md)
 - **Installation:** [INSTALL.md](INSTALL.md)
-- **Configuration:** [taksha/values.yaml](taksha/values.yaml)
+- **Configuration:** [kbatch/values.yaml](kbatch/values.yaml)
 
 ## Next Steps
 
@@ -268,14 +268,14 @@ kubectl get crd | grep -E "pytorchjobs|rayjobs|sparkapplications"
    helm install spark-operator spark-operator/spark-operator
    ```
 
-2. Deploy Taksha:
+2. Deploy kbatch:
    ```bash
-   helm install taksha deploy/helm/taksha -n taksha --create-namespace
+   helm install kbatch deploy/helm/kbatch -n kbatch --create-namespace
    ```
 
 3. Test the deployment:
    ```bash
-   kubectl port-forward -n taksha svc/taksha 8080:8080
+   kubectl port-forward -n kbatch svc/kbatch 8080:8080
    curl http://localhost:8080/health
    ```
 
@@ -283,6 +283,6 @@ kubectl get crd | grep -E "pytorchjobs|rayjobs|sparkapplications"
 
 ## Support
 
-- **Issues:** https://github.com/lifeiscrazy/quantumhpc/issues
-- **Documentation:** https://github.com/lifeiscrazy/quantumhpc/tree/main/docs
+- **Issues:** https://github.com/sanjeevrg89/kbatch/issues
+- **Documentation:** https://github.com/sanjeevrg89/kbatch/tree/main/docs
 - **License:** Apache 2.0

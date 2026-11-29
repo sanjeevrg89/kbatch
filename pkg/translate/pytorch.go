@@ -3,10 +3,12 @@ package translate
 import (
 	"fmt"
 	"os"
+	"sort"
+	"strings"
 	"time"
 
 	pytorchv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -43,15 +45,15 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 		},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      spec.Name,
-			Namespace: "default", // TODO: Make configurable
+			Namespace: DefaultFrameworkConfig().Namespace,
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/workload-type":  "pytorch",
+				"kbatch.io/workload-type":   "pytorch",
 			},
 			Annotations: map[string]string{
-				"taksha.io/original-script": spec.Script,
-				"taksha.io/submission-time": time.Now().Format(time.RFC3339),
-				"taksha.io/source-file":     spec.SourceFile,
+				"kbatch.io/original-script": spec.Script,
+				"kbatch.io/submission-time": time.Now().Format(time.RFC3339),
+				"kbatch.io/source-file":     spec.SourceFile,
 			},
 		},
 		Spec: pytorchv1.PyTorchJobSpec{
@@ -66,10 +68,10 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 
 	// Add cost tracking labels
 	if spec.Account != "" {
-		job.Labels["taksha.io/cost-center"] = spec.Account
+		job.Labels["kbatch.io/cost-center"] = spec.Account
 	}
 	if user := os.Getenv("USER"); user != "" {
-		job.Labels["taksha.io/user"] = user
+		job.Labels["kbatch.io/user"] = user
 	}
 
 	// Add worker replicas if multi-node
@@ -85,8 +87,8 @@ func SlurmToPyTorchJob(spec *slurm.JobSpec) (*pytorchv1.PyTorchJob, error) {
 
 // createPodTemplate creates a pod template for master or worker
 func createPodTemplate(spec *slurm.JobSpec, isMaster bool) corev1.PodTemplateSpec {
-	// Determine container image (could be auto-detected or from config)
-	image := DefaultPyTorchImage
+	// Determine container image (FrameworkConfig.Image -> spec.Image -> framework default)
+	image := getContainerImage(spec, "pytorch", spec.GPUsPerNode > 0)
 
 	// Build environment variables
 	envVars := buildEnvironmentVariables(spec)
@@ -100,33 +102,38 @@ func createPodTemplate(spec *slurm.JobSpec, isMaster bool) corev1.PodTemplateSpe
 	// Build volumes
 	volumes := buildVolumes(spec)
 
-	// Node selector for instance type
+	// Node selector for instance type / cloud profile
 	nodeSelector := buildNodeSelector(spec)
 
-	// Tolerations for GPU nodes
-	tolerations := buildTolerations()
+	// Tolerations for GPU nodes (only when GPUs requested)
+	var tolerations []corev1.Toleration
+	if spec.GPUsPerNode > 0 {
+		tolerations = buildTolerations()
+	}
+
+	containerScript := sanitizeScriptForContainer(spec.Script)
 
 	template := corev1.PodTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
 			Labels: map[string]string{
-				"taksha.io/workload-type": "pytorch",
+				"kbatch.io/workload-type": "pytorch",
 			},
 		},
 		Spec: corev1.PodSpec{
 			Containers: []corev1.Container{
 				{
-					Name:    "pytorch",
-					Image:   image,
-					Command: []string{"/bin/bash", "-c"},
-					Args:    []string{spec.Script},
-					Resources: resources,
-					Env:       envVars,
+					Name:         "pytorch",
+					Image:        image,
+					Command:      []string{"/bin/bash", "-c"},
+					Args:         []string{containerScript},
+					Resources:    resources,
+					Env:          envVars,
 					VolumeMounts: volumeMounts,
 				},
 			},
-			Volumes:      volumes,
-			NodeSelector: nodeSelector,
-			Tolerations:  tolerations,
+			Volumes:       volumes,
+			NodeSelector:  nodeSelector,
+			Tolerations:   tolerations,
 			RestartPolicy: corev1.RestartPolicyOnFailure,
 		},
 	}
@@ -141,46 +148,60 @@ func createPodTemplate(spec *slurm.JobSpec, isMaster bool) corev1.PodTemplateSpe
 
 // buildEnvironmentVariables creates environment variables for distributed training
 func buildEnvironmentVariables(spec *slurm.JobSpec) []corev1.EnvVar {
+	profile := strings.ToLower(DefaultFrameworkConfig().CloudProfile)
+
 	envVars := []corev1.EnvVar{
-		// NCCL configuration for EFA networking
-		{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
-		{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
+		// Standard NCCL / PyTorch distributed configuration
 		{Name: "NCCL_DEBUG", Value: "INFO"},
-		{Name: "NCCL_ALGO", Value: "Ring"},
-		{Name: "NCCL_PROTO", Value: "Simple"},
-
-		// AWS EFA configuration
-		{Name: "FI_PROVIDER", Value: "efa"},
-		{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
-		{Name: "FI_EFA_FORK_SAFE", Value: "1"},
-
-		// PyTorch distributed training
 		{Name: "TORCH_DISTRIBUTED_DEBUG", Value: "INFO"},
 		{Name: "PYTHONUNBUFFERED", Value: "1"},
-
-		// CUDA configuration
 		{Name: "CUDA_DEVICE_ORDER", Value: "PCI_BUS_ID"},
 	}
 
-	// Add user-defined environment variables
-	for k, v := range spec.Env {
-		envVars = append(envVars, corev1.EnvVar{Name: k, Value: v})
+	// Cloud-specific RDMA / high-speed fabric tuning
+	switch profile {
+	case "aws":
+		envVars = append(envVars,
+			corev1.EnvVar{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
+			corev1.EnvVar{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
+			corev1.EnvVar{Name: "NCCL_ALGO", Value: "Ring"},
+			corev1.EnvVar{Name: "NCCL_PROTO", Value: "Simple"},
+			corev1.EnvVar{Name: "FI_PROVIDER", Value: "efa"},
+			corev1.EnvVar{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
+			corev1.EnvVar{Name: "FI_EFA_FORK_SAFE", Value: "1"},
+		)
+	case "gcp":
+		envVars = append(envVars,
+			corev1.EnvVar{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
+			corev1.EnvVar{Name: "NCCL_CROSS_NIC", Value: "0"},
+		)
+	}
+
+	// Add user-defined environment variables in deterministic sorted order
+	if len(spec.Env) > 0 {
+		keys := make([]string, 0, len(spec.Env))
+		for k := range spec.Env {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		for _, k := range keys {
+			envVars = append(envVars, corev1.EnvVar{Name: k, Value: spec.Env[k]})
+		}
 	}
 
 	// Add Slurm-compatible environment variables
 	// (for scripts that reference $SLURM_* variables)
-	envVars = append(envVars, corev1.EnvVar{
-		Name:  "SLURM_JOB_NAME",
-		Value: spec.JobName,
-	})
-	envVars = append(envVars, corev1.EnvVar{
-		Name:  "SLURM_JOB_ID",
-		Value: spec.Name,
-	})
-	envVars = append(envVars, corev1.EnvVar{
-		Name:  "SLURM_NNODES",
-		Value: fmt.Sprintf("%d", spec.Nodes),
-	})
+	envVars = append(envVars,
+		corev1.EnvVar{Name: "SLURM_JOB_NAME", Value: spec.JobName},
+		corev1.EnvVar{Name: "SLURM_JOB_ID", Value: spec.Name},
+		corev1.EnvVar{Name: "SLURM_NNODES", Value: fmt.Sprintf("%d", spec.Nodes)},
+	)
+	if spec.TasksPerNode > 0 {
+		envVars = append(envVars, corev1.EnvVar{
+			Name:  "SLURM_NTASKS_PER_NODE",
+			Value: fmt.Sprintf("%d", spec.TasksPerNode),
+		})
+	}
 	if spec.Account != "" {
 		envVars = append(envVars, corev1.EnvVar{
 			Name:  "SLURM_ACCOUNT",
@@ -195,6 +216,7 @@ func buildEnvironmentVariables(spec *slurm.JobSpec) []corev1.EnvVar {
 func buildResourceRequirements(spec *slurm.JobSpec) corev1.ResourceRequirements {
 	requests := corev1.ResourceList{}
 	limits := corev1.ResourceList{}
+	profile := strings.ToLower(DefaultFrameworkConfig().CloudProfile)
 
 	// GPUs
 	if spec.GPUsPerNode > 0 {
@@ -202,19 +224,27 @@ func buildResourceRequirements(spec *slurm.JobSpec) corev1.ResourceRequirements 
 		requests["nvidia.com/gpu"] = gpuQuantity
 		limits["nvidia.com/gpu"] = gpuQuantity
 
-		// Request EFA interfaces (1 per GPU for optimal performance)
-		efaQuantity := resource.MustParse("1")
-		requests["vpc.amazonaws.com/efa"] = efaQuantity
-		limits["vpc.amazonaws.com/efa"] = efaQuantity
+		// Request AWS EFA interfaces only when targeting AWS cloud profile
+		if profile == "aws" {
+			efaQuantity := resource.MustParse("1")
+			requests["vpc.amazonaws.com/efa"] = efaQuantity
+			limits["vpc.amazonaws.com/efa"] = efaQuantity
+		}
 	}
 
-	// CPUs
-	if spec.CPUsPerTask > 0 {
-		cpuQuantity := resource.MustParse(fmt.Sprintf("%d", spec.CPUsPerTask))
-		requests["cpu"] = cpuQuantity
+	// CPUs: respect TasksPerNode * CPUsPerTask when both are set
+	effectiveCPUs := spec.CPUsPerTask
+	if spec.TasksPerNode > 1 {
+		if effectiveCPUs <= 1 {
+			effectiveCPUs = spec.TasksPerNode
+		} else {
+			effectiveCPUs = spec.TasksPerNode * effectiveCPUs
+		}
+	}
+	if effectiveCPUs > 0 {
+		requests["cpu"] = resource.MustParse(fmt.Sprintf("%d", effectiveCPUs))
 	} else {
-		// Default: 16 CPUs
-		requests["cpu"] = resource.MustParse("16")
+		requests["cpu"] = resource.MustParse("4")
 	}
 
 	// Memory
@@ -223,10 +253,13 @@ func buildResourceRequirements(spec *slurm.JobSpec) corev1.ResourceRequirements 
 		if err == nil {
 			requests["memory"] = memQuantity
 			limits["memory"] = memQuantity
+		} else {
+			q := parseMemory(spec.Memory)
+			requests["memory"] = q
+			limits["memory"] = q
 		}
 	} else {
-		// Default: 128Gi
-		requests["memory"] = resource.MustParse("128Gi")
+		requests["memory"] = resource.MustParse("16Gi")
 	}
 
 	return corev1.ResourceRequirements{
@@ -235,27 +268,42 @@ func buildResourceRequirements(spec *slurm.JobSpec) corev1.ResourceRequirements 
 	}
 }
 
+// resolveStoragePVC returns the PVC claim name to mount, or "" if none is configured.
+func resolveStoragePVC() string {
+	cfg := DefaultFrameworkConfig()
+	if cfg.StoragePVC != "" {
+		return cfg.StoragePVC
+	}
+	if strings.EqualFold(cfg.CloudProfile, "aws") {
+		return FSxLustrePVCName
+	}
+	return ""
+}
+
 // buildVolumeMounts creates volume mounts for the container
 func buildVolumeMounts(spec *slurm.JobSpec) []corev1.VolumeMount {
 	mounts := []corev1.VolumeMount{
-		{
-			Name:      "shared-scratch",
-			MountPath: "/scratch",
-		},
 		{
 			Name:      "dshm",
 			MountPath: "/dev/shm",
 		},
 	}
 
-	// Add working directory mount if specified
-	if spec.WorkDir != "" && spec.WorkDir != "/scratch" {
-		// Map working directory to shared storage
-		mounts = append(mounts, corev1.VolumeMount{
-			Name:      "shared-scratch",
-			MountPath: spec.WorkDir,
-			SubPath:   "workdirs/" + spec.Name,
-		})
+	if pvc := resolveStoragePVC(); pvc != "" {
+		mounts = append([]corev1.VolumeMount{
+			{
+				Name:      "shared-scratch",
+				MountPath: "/scratch",
+			},
+		}, mounts...)
+
+		if spec.WorkDir != "" && spec.WorkDir != "/scratch" {
+			mounts = append(mounts, corev1.VolumeMount{
+				Name:      "shared-scratch",
+				MountPath: spec.WorkDir,
+				SubPath:   "workdirs/" + spec.Name,
+			})
+		}
 	}
 
 	return mounts
@@ -263,24 +311,30 @@ func buildVolumeMounts(spec *slurm.JobSpec) []corev1.VolumeMount {
 
 // buildVolumes creates volumes for the pod
 func buildVolumes(spec *slurm.JobSpec) []corev1.Volume {
+	shmSize := resource.MustParse(DefaultFrameworkConfig().SharedMemorySize)
 	volumes := []corev1.Volume{
-		{
-			Name: "shared-scratch",
-			VolumeSource: corev1.VolumeSource{
-				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: FSxLustrePVCName,
-				},
-			},
-		},
 		{
 			Name: "dshm",
 			VolumeSource: corev1.VolumeSource{
 				EmptyDir: &corev1.EmptyDirVolumeSource{
 					Medium:    corev1.StorageMediumMemory,
-					SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI), // 64Gi
+					SizeLimit: &shmSize,
 				},
 			},
 		},
+	}
+
+	if pvc := resolveStoragePVC(); pvc != "" {
+		volumes = append([]corev1.Volume{
+			{
+				Name: "shared-scratch",
+				VolumeSource: corev1.VolumeSource{
+					PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+						ClaimName: pvc,
+					},
+				},
+			},
+		}, volumes...)
 	}
 
 	return volumes

@@ -1,10 +1,10 @@
-# GitHub Action for Taksha
+# GitHub Action for kbatch
 
-Run Taksha validation and intelligence analysis in your CI/CD pipelines with zero configuration.
+Run kbatch validation and intelligence analysis in your CI/CD pipelines with zero configuration.
 
 ## Quick Start
 
-Add this to `.github/workflows/taksha.yml`:
+Add this to `.github/workflows/kbatch.yml`:
 
 ```yaml
 name: Validate HPC Scripts
@@ -15,13 +15,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+      - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
         with:
           script_path: 'scripts/*.sh'
           command: 'validate'
 ```
 
-That's it. Taksha will:
+That's it. kbatch will:
 1. Auto-install the latest binary
 2. Detect scheduler types
 3. Validate all matched scripts
@@ -37,7 +37,7 @@ That's it. Taksha will:
 | `command` | No | `validate` | Command: `validate`, `intelligence`, `detect`, `k8s`, `parse` |
 | `fail_on_warning` | No | `false` | Fail CI on warnings (validate only) |
 | `output_format` | No | `text` | Output format: `text`, `json`, `yaml` (detect/parse) |
-| `version` | No | `latest` | Taksha version to install |
+| `version` | No | `latest` | kbatch version to install |
 | `scheduler` | No | - | Source scheduler (overrides auto-detection) |
 | `workload_type` | No | - | Target K8s workload type (overrides auto-detection) |
 | `modules` | No | - | Comma-separated intelligence modules |
@@ -56,7 +56,7 @@ That's it. Taksha will:
 ### 1. Validate Only
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'hpc/*.sh'
     command: 'validate'
@@ -67,7 +67,7 @@ Validates all `.sh` files in `hpc/` directory.
 ### 2. Full Intelligence Analysis
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'train.sh'
     command: 'intelligence'
@@ -87,7 +87,7 @@ Runs all 9 intelligence modules:
 ### 3. Security Scan Only
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'scripts/*.sh'
     command: 'intelligence'
@@ -102,7 +102,7 @@ Runs only the security module to detect:
 ### 4. Cost & Memory Analysis
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'train.sh'
     command: 'intelligence'
@@ -118,7 +118,7 @@ Focus on cost optimization:
 ### 5. Generate K8s Manifests
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'jobs/*.sh'
     command: 'k8s'
@@ -135,7 +135,7 @@ Converts HPC scripts to Kubernetes manifests and saves as artifacts.
 ### 6. Strict Validation (Warnings as Errors)
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'scripts/*.sh'
     command: 'validate'
@@ -147,7 +147,7 @@ Fails CI if any warnings are found (recommended for production).
 ### 7. Detect Scheduler Types
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'legacy/*.sh'
     command: 'detect'
@@ -171,7 +171,7 @@ strategy:
         script: 'examples/lsf.sh'
 
 steps:
-  - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+  - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
     with:
       script_path: ${{ matrix.script }}
       command: 'validate'
@@ -183,7 +183,7 @@ Test scripts for multiple schedulers in parallel.
 ### 9. Override Auto-Detection
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'train.sh'
     command: 'k8s'
@@ -196,14 +196,14 @@ Force specific scheduler parser and K8s workload type.
 ### 10. Pin Version
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'jobs/*.sh'
     command: 'validate'
     version: 'v2.0.0'
 ```
 
-Use a specific Taksha version instead of latest.
+Use a specific kbatch version instead of latest.
 
 ## Complete Workflow
 
@@ -223,7 +223,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+      - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
         with:
           script_path: 'scripts/*.sh'
           command: 'validate'
@@ -233,7 +233,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+      - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
         with:
           script_path: 'scripts/*.sh'
           command: 'intelligence'
@@ -245,7 +245,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
-      - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+      - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
         with:
           script_path: 'scripts/train.sh'
           command: 'intelligence'
@@ -256,7 +256,7 @@ jobs:
     needs: validate
     steps:
       - uses: actions/checkout@v4
-      - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+      - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
         with:
           script_path: 'scripts/*.sh'
           command: 'k8s'
@@ -272,7 +272,7 @@ jobs:
     if: github.event_name == 'pull_request'
     steps:
       - uses: actions/checkout@v4
-      - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+      - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
         with:
           script_path: 'scripts/*.sh'
           command: 'validate'
@@ -284,7 +284,7 @@ jobs:
 Add a status badge to your README:
 
 ```markdown
-[![Taksha Validation](https://github.com/<owner>/<repo>/actions/workflows/taksha.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/taksha.yml)
+[![kbatch Validation](https://github.com/<owner>/<repo>/actions/workflows/kbatch.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/kbatch.yml)
 ```
 
 Replace `<owner>` and `<repo>` with your GitHub username and repository name.
@@ -296,7 +296,7 @@ The action automatically detects OS and architecture:
 - **OS**: Linux, macOS, Windows
 - **Architecture**: amd64, arm64
 
-Binary is downloaded from [GitHub Releases](https://github.com/lifeiscrazy/quantumhpc/releases).
+Binary is downloaded from [GitHub Releases](https://github.com/sanjeevrg89/kbatch/releases).
 
 ## Intelligence Modules
 
@@ -366,7 +366,7 @@ script_path: 'scripts/'      # Wrong - not a glob pattern
 
 ### Download failed
 
-Check that the version exists in [releases](https://github.com/lifeiscrazy/quantumhpc/releases):
+Check that the version exists in [releases](https://github.com/sanjeevrg89/kbatch/releases):
 
 ```yaml
 version: 'v2.0.0'  # Correct - include 'v' prefix
@@ -388,7 +388,7 @@ The action automatically makes the binary executable. If you see permission erro
 Run full intelligence only on main branch:
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   if: github.ref == 'refs/heads/main'
   with:
     script_path: 'train.sh'
@@ -400,7 +400,7 @@ Run full intelligence only on main branch:
 Capture the intelligence report as an artifact:
 
 ```yaml
-- uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+- uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
   with:
     script_path: 'train.sh'
     command: 'intelligence'
@@ -416,14 +416,14 @@ Capture the intelligence report as an artifact:
 
 ### Use in Composite Actions
 
-You can use the Taksha action inside your own composite actions:
+You can use the kbatch action inside your own composite actions:
 
 ```yaml
 # .github/actions/my-action/action.yml
 runs:
   using: 'composite'
   steps:
-    - uses: lifeiscrazy/quantumhpc/.github/actions/taksha@main
+    - uses: lifeiscrazy/quantumhpc/.github/actions/kbatch@main
       with:
         script_path: ${{ inputs.path }}
         command: 'validate'
@@ -439,7 +439,7 @@ The action uses standard exit codes:
 
 ## Contributing
 
-Found a bug or want a feature? [Open an issue](https://github.com/lifeiscrazy/quantumhpc/issues/new).
+Found a bug or want a feature? [Open an issue](https://github.com/sanjeevrg89/kbatch/issues/new).
 
 ## License
 

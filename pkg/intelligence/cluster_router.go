@@ -6,19 +6,19 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // ClusterInfo describes a Kubernetes cluster that can accept workloads.
 type ClusterInfo struct {
 	Name          string
-	Provider      string         // "aws", "gcp", "azure", "coreweave", "lambda", "on-prem"
+	Provider      string // "aws", "gcp", "azure", "coreweave", "lambda", "on-prem"
 	Region        string
 	AvailableGPUs map[string]int // gpu_type → count available
 	GPUPricePerHr float64
 	SpotAvailable bool
 	SpotPrice     float64
-	Latency       string   // "local", "regional", "cross-region"
+	Latency       string // "local", "regional", "cross-region"
 	KueueEnabled  bool
 	Features      []string // "nvlink", "infiniband", "rdma", "efa"
 }

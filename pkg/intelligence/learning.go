@@ -1,12 +1,15 @@
 package intelligence
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 // JobRecord stores the outcome of a past job for learning.
@@ -139,6 +142,55 @@ func (lo *LearningOptimizer) Stats() map[string]int {
 		counts[r.WorkloadType]++
 	}
 	return counts
+}
+
+// DefaultHistoryPath returns the default on-disk path for persisted job history
+// (~/.kbatch/history.json).
+func DefaultHistoryPath() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".kbatch", "history.json")
+}
+
+// LoadHistory loads historical job records from a JSON file. If the file does
+// not exist, an empty LearningOptimizer is returned with no error.
+func LoadHistory(path string) (*LearningOptimizer, error) {
+	lo := NewLearningOptimizer()
+	if path == "" {
+		return lo, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return lo, nil
+		}
+		return lo, err
+	}
+	if len(strings.TrimSpace(string(data))) == 0 {
+		return lo, nil
+	}
+	if err := json.Unmarshal(data, &lo.Records); err != nil {
+		return lo, err
+	}
+	return lo, nil
+}
+
+// SaveHistory persists recorded job outcomes to a JSON file, creating parent
+// directories if needed.
+func (lo *LearningOptimizer) SaveHistory(path string) error {
+	if path == "" {
+		return fmt.Errorf("empty history path")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0750); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(lo.Records, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(path, data, 0600)
 }
 
 // similarGPUCount returns true if the counts are within +-50% of each other.

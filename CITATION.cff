@@ -1,25 +1,29 @@
 cff-version: 1.2.0
-title: hpcparser
+title: kbatch
 message: "If you use this software, please cite it as below."
 type: software
 authors:
   - given-names: Sanjeev
     family-names: Ganjihal
-repository-code: "https://github.com/sanjeevrg89/taksha"
-url: "https://github.com/sanjeevrg89/taksha"
+repository-code: "https://github.com/sanjeevrg89/kbatch"
+url: "https://github.com/sanjeevrg89/kbatch"
 abstract: >-
-  A universal HPC job script parser supporting Slurm, PBS, LSF,
-  Grid Engine, HTCondor, and LoadLeveler. Parses scheduler directives
-  into a unified JobSpec and optionally deploys to any cloud via
-  Sky Pilot. Ships as a Go library, CLI tool, and Python SDK.
+  kbatch is the Kubernetes Batch & HPC Compiler. It parses job scripts across
+  8 HPC schedulers (Slurm, PBS, LSF, Grid Engine, HTCondor, LoadLeveler,
+  Symphony, Flux) into a unified JobSpec IR, runs 10 pre-flight workload
+  intelligence modules, and compiles to 12 Kubernetes workload CRDs,
+  cross-scheduler scripts, or multi-cloud SkyPilot deployments.
 keywords:
+  - kubernetes
   - hpc
   - slurm
   - pbs
+  - lsf
+  - flux
   - job-scheduler
-  - parser
-  - cloud-deployment
+  - compiler
+  - ml-infrastructure
   - sky-pilot
 license: Apache-2.0
-version: "1.1.0"
+version: "2.0.0"
 date-released: "2026-03-09"

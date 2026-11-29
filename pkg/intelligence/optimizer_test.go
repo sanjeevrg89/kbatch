@@ -3,7 +3,7 @@ package intelligence
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 func TestOptimize_SingleGPU(t *testing.T) {

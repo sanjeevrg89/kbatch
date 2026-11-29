@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 )
 
@@ -47,12 +47,12 @@ func TestSlurmToDaskJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected queue label 'analytics-queue', got '%s'", daskCluster.Labels["kueue.x-k8s.io/queue-name"])
 	}
 
-	if daskCluster.Labels["taksha.io/cost-center"] != "DATA_TEAM" {
-		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", daskCluster.Labels["taksha.io/cost-center"])
+	if daskCluster.Labels["kbatch.io/cost-center"] != "DATA_TEAM" {
+		t.Errorf("Expected cost-center label 'DATA_TEAM', got '%s'", daskCluster.Labels["kbatch.io/cost-center"])
 	}
 
-	if daskCluster.Labels["taksha.io/workload-type"] != "dask" {
-		t.Errorf("Expected workload-type label 'dask', got '%s'", daskCluster.Labels["taksha.io/workload-type"])
+	if daskCluster.Labels["kbatch.io/workload-type"] != "dask" {
+		t.Errorf("Expected workload-type label 'dask', got '%s'", daskCluster.Labels["kbatch.io/workload-type"])
 	}
 
 	// Test API version and kind
@@ -239,8 +239,8 @@ func TestSlurmToDaskJob_MultiNode(t *testing.T) {
 	}
 
 	// Test node selector
-	if daskCluster.Spec.Scheduler.Spec.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "m5.2xlarge" {
-		t.Errorf("Expected m5.2xlarge instance type, got '%s'",
+	if daskCluster.Spec.Scheduler.Spec.Spec.NodeSelector["node.kubernetes.io/instance-type"] != "" {
+		t.Errorf("Expected no hardcoded instance-type in generic profile, got '%s'",
 			daskCluster.Spec.Scheduler.Spec.Spec.NodeSelector["node.kubernetes.io/instance-type"])
 	}
 }
@@ -568,24 +568,24 @@ func TestSlurmToDaskJob_Labels(t *testing.T) {
 		t.Error("Missing or incorrect queue label")
 	}
 
-	if daskCluster.Labels["taksha.io/cost-center"] != "ANALYTICS_TEAM" {
+	if daskCluster.Labels["kbatch.io/cost-center"] != "ANALYTICS_TEAM" {
 		t.Error("Missing or incorrect cost-center label")
 	}
 
-	if daskCluster.Labels["taksha.io/workload-type"] != "dask" {
+	if daskCluster.Labels["kbatch.io/workload-type"] != "dask" {
 		t.Error("Missing or incorrect workload-type label")
 	}
 
-	if daskCluster.Labels["taksha.io/user"] == "" {
+	if daskCluster.Labels["kbatch.io/user"] == "" {
 		t.Error("Missing user label")
 	}
 
 	// Test annotations
-	if daskCluster.Annotations["taksha.io/original-script"] != spec.Script {
+	if daskCluster.Annotations["kbatch.io/original-script"] != spec.Script {
 		t.Error("Missing or incorrect original-script annotation")
 	}
 
-	if daskCluster.Annotations["taksha.io/submission-time"] == "" {
+	if daskCluster.Annotations["kbatch.io/submission-time"] == "" {
 		t.Error("Missing submission-time annotation")
 	}
 }

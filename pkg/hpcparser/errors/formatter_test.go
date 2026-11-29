@@ -5,18 +5,18 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 func makeTestResult() *ir.ParseResult {
 	return &ir.ParseResult{
 		Diagnostics: []ir.ParseDiagnostic{
 			{
-				Severity: ir.SeverityError,
-				Location: ir.SourceLoc{Line: 5, Column: 10, EndColumn: 15},
-				Field:    "Resources.Memory",
-				RawValue: "--mem 4G",
-				Message:  "invalid memory format",
+				Severity:   ir.SeverityError,
+				Location:   ir.SourceLoc{Line: 5, Column: 10, EndColumn: 15},
+				Field:      "Resources.Memory",
+				RawValue:   "--mem 4G",
+				Message:    "invalid memory format",
 				Suggestion: "use --mem=4G",
 			},
 			{

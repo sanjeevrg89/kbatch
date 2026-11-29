@@ -1,4 +1,4 @@
-# Taksha: The Missing HPC Intelligence Layer for Kubernetes
+# kbatch: The Missing HPC Intelligence Layer for Kubernetes
 
 **Internal Proposal — Google Cloud**
 **Date:** 2026-04-24
@@ -9,7 +9,7 @@
 
 ## TL;DR
 
-AWS and Morgan Stanley just launched ORB through FINOS — a thin adapter connecting IBM Symphony to Kubernetes pods. Taksha is a complete HPC-to-Kubernetes intelligence platform that already supports 7 schedulers, 12 workload types, and 10 optimization modules. Google should sponsor Taksha as a CNCF project, making GKE the default destination for the $50B+ HPC cloud migration.
+AWS and Morgan Stanley just launched ORB through FINOS — a thin adapter connecting IBM Symphony to Kubernetes pods. kbatch is a complete HPC-to-Kubernetes intelligence platform that already supports 7 schedulers, 12 workload types, and 10 optimization modules. Google should sponsor kbatch as a CNCF project, making GKE the default destination for the $50B+ HPC cloud migration.
 
 ---
 
@@ -36,15 +36,15 @@ On April 21, 2026, FINOS announced the **Open Resource Broker (ORB)** — contri
 ### Why This Is Google's Fight to Win
 
 - **Google created Kubernetes** — every HPC job that runs on K8s can run on GKE
-- **Google leads Kubeflow** — Taksha generates PyTorchJob, TFJob, JAXJob, all Kubeflow operators
-- **AI/ML training is our strategic priority** — Taksha optimizes exactly these workloads
-- **GKE already has HPC initiatives** — Taksha accelerates every HPC deal
+- **Google leads Kubeflow** — kbatch generates PyTorchJob, TFJob, JAXJob, all Kubeflow operators
+- **AI/ML training is our strategic priority** — kbatch optimizes exactly these workloads
+- **GKE already has HPC initiatives** — kbatch accelerates every HPC deal
 
 ---
 
-## Taksha vs ORB: Technical Comparison
+## kbatch vs ORB: Technical Comparison
 
-| Capability | ORB (FINOS/AWS) | Taksha |
+| Capability | ORB (FINOS/AWS) | kbatch |
 |------------|-----------------|--------|
 | **Schedulers supported** | 1 (IBM Symphony) | **7** (Slurm, PBS, LSF, SGE, HTCondor, LoadLeveler, Symphony) |
 | **Cloud providers** | K8s pods only | **9** (AWS, GCP, Azure, CoreWeave, Lambda, RunPod, OCI, IBM, generic K8s) |
@@ -58,20 +58,20 @@ On April 21, 2026, FINOS announced the **Open Resource Broker (ORB)** — contri
 | **Test coverage** | Unknown | **700+ unit tests**, fuzz tests |
 | **Maturity** | FINOS Incubating | Production-ready, Python SDK available |
 
-**Bottom line:** ORB is plumbing. Taksha is plumbing + brains.
+**Bottom line:** ORB is plumbing. kbatch is plumbing + brains.
 
 ---
 
 ## The Proposal
 
-### Option A: Google Cloud Adopts Taksha as Official HPC Migration Tool
+### Option A: Google Cloud Adopts kbatch as Official HPC Migration Tool
 
 - Integrate with GKE documentation and migration guides
 - Bundle with Cloud HPC Toolkit
 - Offer as part of GKE Enterprise
 - Customer Engineering uses it in HPC migration engagements
 
-### Option B: Google Sponsors Taksha as CNCF Sandbox Project
+### Option B: Google Sponsors kbatch as CNCF Sandbox Project
 
 - Google sponsors CNCF Sandbox submission
 - Positions Google as the HPC+K8s thought leader
@@ -96,21 +96,21 @@ GKE already positions for HPC workloads with:
 - Cluster autoscaler for HPC
 - NCCL/GPUDirect RDMA support
 
-Taksha is the **missing migration accelerator**. Today, customers must manually rewrite HPC scripts for K8s. Taksha automates this.
+kbatch is the **missing migration accelerator**. Today, customers must manually rewrite HPC scripts for K8s. kbatch automates this.
 
 ### Kubeflow Ecosystem Synergy
 
-Taksha generates workload manifests for Kubeflow operators that Google maintains:
+kbatch generates workload manifests for Kubeflow operators that Google maintains:
 - `PyTorchJob` → Training Operator
 - `TFJob` → Training Operator
 - `JAXJob` → Training Operator
 - `MPIJob` → MPI Operator
 
-Every Taksha translation creates a Kubeflow user.
+Every kbatch translation creates a Kubeflow user.
 
 ### Cloud AI/ML Platform Story
 
-Taksha's intelligence engine directly supports Google Cloud AI:
+kbatch's intelligence engine directly supports Google Cloud AI:
 - **GPU memory prediction** → right-size A3 instances
 - **Cost estimation** → show GCP savings vs on-prem
 - **Framework optimization** → recommend FSDP/DDP for distributed training
@@ -118,7 +118,7 @@ Taksha's intelligence engine directly supports Google Cloud AI:
 
 ### Customer Migration Pipeline
 
-Every enterprise with Slurm/PBS/LSF clusters is a potential GKE customer. Taksha makes migration frictionless:
+Every enterprise with Slurm/PBS/LSF clusters is a potential GKE customer. kbatch makes migration frictionless:
 
 ```bash
 # Customer's existing Slurm script
@@ -131,11 +131,11 @@ $ cat train.sh
 torchrun --nproc_per_node=8 train.py
 
 # One command → GKE-ready
-$ taksha k8s train.sh
+$ kbatch k8s train.sh
 # Generates a PyTorchJob manifest optimized for GKE
 
 # Intelligence before deployment
-$ taksha intelligence train.sh
+$ kbatch intelligence train.sh
 # → GPU Memory: 74.2GB per device, recommend A100 80GB (A3)
 # → Cost: GCP $108/hr vs AWS $104/hr vs Lambda $79/hr
 # → Security: 0 issues
@@ -148,7 +148,7 @@ $ taksha intelligence train.sh
 
 ### What It Is
 
-Taksha's **JobSpec Intermediate Representation** is a 200-field, scheduler-agnostic data model for describing HPC workloads. It preserves all semantics from any scheduler format losslessly.
+kbatch's **JobSpec Intermediate Representation** is a 200-field, scheduler-agnostic data model for describing HPC workloads. It preserves all semantics from any scheduler format losslessly.
 
 ### Why It Matters
 
@@ -181,7 +181,7 @@ JobSpec IR (8 sections, ~200 fields)
 | **Sponsor** | Staff+ engineer or PM from GKE or Cloud AI team |
 | **Engineering** | 2-3 engineers for GKE-specific integration (Batch API, autoscaler hooks) |
 | **KubeCon slot** | Presentation: "The Missing HPC Layer for Kubernetes" (KubeCon NA 2026) |
-| **CNCF submission** | Google sponsors Sandbox proposal with Taksha team |
+| **CNCF submission** | Google sponsors Sandbox proposal with kbatch team |
 | **Customer pilots** | 2-3 GKE HPC customers for validation (finance, life sciences, energy) |
 
 ### Timeline
@@ -245,7 +245,7 @@ Parser (scheduler-specific → JobSpec IR)
 
 | Risk | Mitigation |
 |------|------------|
-| ORB gains momentum first | Taksha is technically superior today; speed of CNCF submission matters |
+| ORB gains momentum first | kbatch is technically superior today; speed of CNCF submission matters |
 | FINOS ecosystem network effects | CNCF is 9x larger than FINOS; broader reach |
 | SkyPilot dependency | Planned direct GKE integration removes this dependency |
 | Adoption resistance | Customer pilots prove value before broader rollout |
@@ -254,6 +254,6 @@ Parser (scheduler-specific → JobSpec IR)
 
 ## Conclusion
 
-The HPC-to-cloud migration is happening. The question is whether it happens on AWS's terms (ORB) or on Kubernetes's terms (Taksha on GKE). Google created Kubernetes. Google leads Kubeflow. Google should lead HPC migration too.
+The HPC-to-cloud migration is happening. The question is whether it happens on AWS's terms (ORB) or on Kubernetes's terms (kbatch on GKE). Google created Kubernetes. Google leads Kubeflow. Google should lead HPC migration too.
 
-Taksha is built, tested, and ready. It needs a home. Google Cloud is that home.
+kbatch is built, tested, and ready. It needs a home. Google Cloud is that home.

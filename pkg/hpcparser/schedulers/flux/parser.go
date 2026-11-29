@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/envvar"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
 )
 
 // fluxParser implements the parser.Parser and parser.DetailedParser interfaces
@@ -411,6 +411,12 @@ func (p *fluxParser) applyMappingDetailed(result *ir.ParseResult, mapping Direct
 				result.RecordSuccess(mapping.JobSpecField, loc)
 			default:
 				spec.Extensions[extKey] = value
+				if extKey == "CarbonCopy" {
+					spec.ArrayIndex = value
+					if parsed, err := ir.ParseArraySpec(value); err == nil {
+						spec.ArraySpec = parsed
+					}
+				}
 				result.RecordSuccess(mapping.JobSpecField, loc)
 			}
 		}

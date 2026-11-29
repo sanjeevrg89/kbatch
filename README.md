@@ -1,22 +1,21 @@
 <div align="center">
 
-# Taksha
+# kbatch
 
-**The intelligent HPC-to-Kubernetes platform.**
+**The Kubernetes Batch & HPC Compiler.**
 
-*Named after [Takshashila](https://en.wikipedia.org/wiki/Taxila) -- the world's first university,
-where civilizations shared knowledge across boundaries.*
+*Compile any HPC batch script (Slurm, PBS, LSF, Grid Engine, HTCondor, LoadLeveler, Symphony, Flux) into a unified JobSpec IR, run 10 pre-flight intelligence passes, and emit portable Kubernetes CRDs, cloud configs, or cross-scheduler scripts.*
 
-Taksha doesn't just translate your Slurm scripts. It understands them --
+kbatch doesn't just translate your Slurm scripts. It understands them --
 predicting memory failures, optimizing parallel strategies, scanning for
 vulnerabilities, estimating costs across clouds, and scheduling for minimal
 carbon footprint. All before your workload touches a GPU.
 
 [![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-700%2B_passing-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-730%2B_passing-brightgreen)]()
 [![Intelligence](https://img.shields.io/badge/Intelligence-10_modules-blueviolet)]()
-[![Schedulers](https://img.shields.io/badge/Schedulers-6_supported-blue)]()
+[![Schedulers](https://img.shields.io/badge/Schedulers-8_supported-blue)]()
 [![K8s Targets](https://img.shields.io/badge/K8s_Targets-12_types-green)]()
 
 [Quick Start](#quick-start) · [Intelligence](#intelligence-engine) · [K8s Translation](#kubernetes-translation) · [CLI Commands](#all-commands) · [Architecture](#architecture)
@@ -25,25 +24,25 @@ carbon footprint. All before your workload touches a GPU.
 
 ---
 
-## Why Taksha
+## Why kbatch
 
-Other tools translate HPC scripts. Taksha is the only platform that **thinks about your workload** -- analyzing it through 10 intelligence modules before generating a single line of YAML.
+Other tools translate HPC scripts. kbatch is the only platform that **thinks about your workload** -- analyzing it through 10 intelligence modules before generating a single line of YAML.
 
-| Capability | Others | Taksha |
+| Capability | Others | kbatch |
 |---|---|---|
-| Parse HPC directives | Yes | Yes -- 6 schedulers, 12 K8s targets |
+| Parse HPC directives | Yes | Yes -- 8 schedulers, 12 K8s targets |
 | Detect framework | Basic | Deep -- inspects imports, model size, data patterns |
 | Optimize parallel strategy | No | FSDP/DDP/ZeRO/Pipeline/Tensor selection |
-| Predict GPU memory | No | VRAM estimation with OOM risk scoring |
-| Security scanning | No | Credential detection, injection, dependency analysis |
-| Cost estimation | No | 5-cloud comparison with spot pricing |
+| Predict GPU memory | No | Sharding-aware VRAM estimation (FSDP/ZeRO/TP/LoRA) with OOM risk |
+| Security scanning | No | Credential detection (AWS/HF/GitHub/API keys), `curl\|sh`, deps |
+| Cost estimation | No | 5-cloud comparison (A100/H100/H200/B200/L40S) with spot pricing |
 | Checkpoint tuning | No | Backend selection, interval, sharding, async |
 | Elastic training | No | Auto-scaling with rendezvous configuration |
 | Data pipeline optimization | No | Bottleneck detection, format recommendations |
 | Profiling injection | No | PyTorch/TF/JAX profiler code generation |
-| Carbon-aware scheduling | No | 9-region emissions DB, temporal shifting |
-| Historical learning | No | Recommends from best past runs |
-| Cross-scheduler env vars | No | Full variable equivalence mapping across 6 schedulers |
+| Carbon-aware scheduling | No | PUE-adjusted 9-region emissions DB, temporal shifting |
+| Historical learning | No | Persistent JSON run history (`~/.kbatch/history.json`) |
+| Cross-scheduler env vars | No | Full variable equivalence mapping across schedulers |
 | Directive coverage CI gate | No | `--verify` exits non-zero if untested directives exist |
 
 ---
@@ -52,119 +51,112 @@ Other tools translate HPC scripts. Taksha is the only platform that **thinks abo
 
 ```bash
 # Install
-brew install sanjeevrg89/tap/taksha       # macOS/Linux
-# or: go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
+brew install sanjeevrg89/tap/kbatch       # macOS/Linux
+# or: go install github.com/sanjeevrg89/kbatch/cmd/kbatch@latest
 
 # Validate -- check your script for errors
-taksha validate train.sh
+kbatch validate examples/scripts/llama-finetune.sh
 
-# Translate -- Slurm to Kubernetes
-taksha k8s train.sh > job.yaml
+# Translate -- Slurm to portable Kubernetes YAML (or --cloud aws|gcp|azure|coreweave)
+kbatch k8s examples/scripts/llama-finetune.sh --namespace ml > job.yaml
 
-# Analyze -- full intelligence report before you run
-taksha intelligence train.sh
+# Analyze -- full 10-module intelligence report before you run
+kbatch intelligence examples/scripts/llama-finetune.sh
 
 # Apply -- deploy directly to your cluster
-taksha apply train.sh --namespace ml --wait
+kbatch apply examples/scripts/llama-finetune.sh --namespace ml --wait
 ```
 
 ---
 
 ## Intelligence Engine
 
-One command runs your script through 10 optimization modules:
+One command runs your script through all 10 optimization modules:
 
 ```bash
-$ taksha intelligence train.sh
+$ kbatch intelligence examples/scripts/llama-finetune.sh
 ```
 
 ```
   ============================================================
-               TAKSHA INTELLIGENCE REPORT
+                   KBATCH INTELLIGENCE REPORT
   ============================================================
-  Source:        train.sh
-  Workload:      PyTorch (detected: torchrun in script)
+  Source:        examples/scripts/llama-finetune.sh
+  Workload:      PyTorch (extension hint: PyTorch)
   GPUs:          32
   Nodes:         4
+  Walltime:      24h0m0s
 
   --- 1. FRAMEWORK OPTIMIZATION ---
-  Strategy:        FSDP
+  Strategy:        fsdp
   Mixed Precision: bf16
-  Batch Size:      64
-  Est. Speedup:    2.8x
-  Recommendations:
-    [high] Use FSDP with activation checkpointing for 70B+ models
-    [high] Enable bf16 mixed precision -- H100 native support
+  Batch Size:      1024
+  Est. Speedup:    24.0x
 
   --- 2. GPU MEMORY PREDICTION ---
-  Estimated VRAM:  62.4 GB
-  Available VRAM:  80.0 GB
-  Utilization:     78%
-  Risk:            MODERATE
+  Model:           Llama-2-70b (~70.00B params)
+  Sharding:        fsdp/zero-3 (32 GPUs)
+  Estimated VRAM:  62.0 GB / GPU
+  Available VRAM:  40.0 GB / GPU
+  Utilization:     155%
+  Risk:            CRITICAL
   Warnings:
-    - Large model detected (70B params) -- monitor peak memory
+    - large model (70B params) across 32 GPUs assumes FSDP/ZeRO-3 sharding
+    - predicted OOM: estimated per-GPU VRAM exceeds available GPU memory
 
   --- 3. SECURITY SCAN ---
   Score:           85/100
-  Findings:        2
-    [MEDIUM] dependency: Unpinned pip install detected (line 12)
-    [LOW] dependency: pip install without --require-hashes (line 12)
+  Findings:        1
+    [HIGH] unsafe-pip-install (line 16): pip install without version pinning: transformers
 
   --- 4. MULTI-CLOUD COST ESTIMATE ---
   Cheapest:        Lambda
-  Hourly:          $79.68/hr
-  Total:           $1,912.32
+  Hourly:          $35.20/hr
+  Total:           $844.80
   Providers:
-    Lambda       $79.68/hr   gpu_1x_h100_sxm5
-    CoreWeave    $95.52/hr   h100_80gb_sxm (spot: $62.09)
-    AWS          $104.67/hr  p5.48xlarge
-    GCP          $108.40/hr  a3-highgpu-8g
-    Azure        $110.82/hr  ND96isr_H100_v5
+    Lambda       $35.20/hr  gpu_8x_a100
+    CoreWeave    $65.92/hr  A100_NVLINK_80GB
+    GCP          $94.40/hr  a2-highgpu-8g (spot: $33.04)
+    AWS          $97.92/hr  p4d.24xlarge (spot: $34.27)
+    Azure        $108.80/hr  Standard_NC96ads_A100_v4 (spot: $38.08)
 
   --- 5. CHECKPOINT STRATEGY ---
-  Backend:         fsdp
-  Interval:        60m
-  Sharded:         true
-  Async:           true
+  Backend:         huggingface   Interval: 60m   Sharded: true   Async: true
 
   --- 6. ELASTIC TRAINING ---
-  Workers:         2 -- 8
-  Rendezvous:      c10d
+  Framework:       torchrun      Workers: 2 -- 8   Rendezvous: c10d
 
   --- 7. DATA PIPELINE ---
-  Bottleneck:      dataloader
-  Est. Speedup:    1.3x
-    [high] Increase num_workers to saturate I/O pipeline
+  Est. Speedup:    2.1x          Recommendations: pin_memory, prefetch_factor, /dev/shm
 
   --- 8. PROFILING CONFIG ---
-  Framework:       pytorch
-  Profile Steps:   20 (warmup: 5)
-  Stack Traces:    true
+  Framework:       pytorch       Profile Steps: 20 (warmup: 5)   Stack Traces: true
 
   --- 9. CARBON FOOTPRINT ---
-  Best Region:     swedencentral (Azure)
-  Emissions:       12.480 kg CO2
-  Carbon Savings:  95.6% vs worst region
-  Schedule:        delay_4h
+  Best Region:     swedencentral (Azure, 20 gCO2/kWh)
+  Emissions:       7.273 kg CO2  (95.4% savings vs worst region, schedule: delay_4h)
+
+  --- 10. HISTORICAL LEARNING ---
+  Matching Runs:   0             Confidence: 0%
 
   ============================================================
-            ANALYSIS COMPLETE -- 9 modules
+                ANALYSIS COMPLETE — 10 modules
   ============================================================
 ```
 
 Run specific modules:
 
 ```bash
-taksha intelligence train.sh --modules security,cost,memory
+kbatch intelligence train.sh --modules security,cost,memory
 ```
 
 See the [Intelligence Guide](docs/guides/intelligence.md) for detailed documentation of each module.
 
 ---
 
-## What Taksha Understands
+## What kbatch Understands
 
-### Input: 6 HPC Schedulers
+### Input: 8 HPC Schedulers
 
 | Scheduler | Directive | Example |
 |-----------|-----------|---------|
@@ -174,12 +166,17 @@ See the [Intelligence Guide](docs/guides/intelligence.md) for detailed documenta
 | **Grid Engine** | `#$` | `#$ -pe mpi 16` |
 | **HTCondor** | `key = value` | `request_gpus = 4` |
 | **LoadLeveler** | `#@` | `#@ node = 4` |
+| **IBM Symphony** | `#SYM` | `#SYM slots = 16` |
+| **Flux Framework** | `#flux:` | `#flux: --nodes=4 --ntasks=32` |
 
-Auto-detection runs all 6 parsers and picks the highest confidence match:
+Auto-detection runs all 8 parsers and picks the highest confidence match:
 
 ```bash
-$ taksha detect train.sh
-Scheduler: slurm (confidence: 98%)
+$ kbatch detect examples/scripts/llama-finetune.sh
+{
+  "scheduler": "slurm",
+  "confidence": 0.9
+}
 ```
 
 ### Output: 12 Kubernetes Workload Types
@@ -206,7 +203,7 @@ Scheduler: slurm (confidence: 98%)
 ### Before / After
 
 ```bash
-# train.sh                              # taksha k8s train.sh
+# train.sh                              # kbatch k8s train.sh
 #!/bin/bash                              apiVersion: kubeflow.org/v1
 #SBATCH --job-name=ml-training           kind: PyTorchJob
 #SBATCH --nodes=2                        metadata:
@@ -223,16 +220,17 @@ srun python train.py --distributed                 containers:
 ```
 
 ```bash
-taksha k8s train.sh                      # Auto-detect framework, generate YAML
-taksha k8s train.sh --type mpijob        # Override workload type
-taksha k8s train.sh -o manifest.yaml     # Write to file
-taksha k8s train.sh --namespace ml       # Set namespace
+kbatch k8s train.sh                                    # Auto-detect framework, portable K8s YAML
+kbatch k8s train.sh --cloud aws --namespace ml         # AWS profile (EFA, FSx Lustre, Karpenter)
+kbatch k8s train.sh --cloud gcp --pvc training-data    # GKE profile with custom PVC
+kbatch k8s train.sh --type mpijob --image my/mpi:v1    # Override workload type & image
+kbatch k8s train.sh -o manifest.yaml                   # Write to file
 ```
 
 ### One-Command Deploy
 
 ```bash
-$ taksha apply train.sh --namespace ml --wait
+$ kbatch apply train.sh --namespace ml --wait
 ```
 
 Parses, translates, applies via `kubectl`, and waits for completion. Supports `--dry-run`, `--context`, and `--kubeconfig`.
@@ -241,10 +239,10 @@ Parses, translates, applies via `kubectl`, and waits for completion. Supports `-
 
 ## Cross-Scheduler Conversion
 
-Translate between any of the 6 supported schedulers:
+Translate between any of the 8 supported schedulers:
 
 ```bash
-$ taksha convert --from slurm --to pbs train.sh
+$ kbatch convert --from slurm --to pbs train.sh
 ```
 
 ```bash
@@ -258,9 +256,9 @@ srun python train.py --distributed
 ```
 
 ```bash
-$ taksha convert --from slurm --to lsf train.sh
-$ taksha convert --from pbs --to slurm sim.pbs
-$ taksha convert --to gridengine job.sh         # Auto-detect source
+$ kbatch convert --from slurm --to lsf train.sh
+$ kbatch convert --from pbs --to slurm sim.pbs
+$ kbatch convert --to gridengine job.sh         # Auto-detect source
 ```
 
 ### Environment Variable Cross-Reference
@@ -268,7 +266,7 @@ $ taksha convert --to gridengine job.sh         # Auto-detect source
 Map environment variables across schedulers:
 
 ```bash
-$ taksha envvar lookup SLURM_JOB_ID
+$ kbatch envvar lookup SLURM_JOB_ID
 SLURM_JOB_ID (Slurm) equivalents:
   PBS:          PBS_JOBID
   LSF:          LSB_JOBID
@@ -276,8 +274,8 @@ SLURM_JOB_ID (Slurm) equivalents:
   HTCondor:     ClusterId
   LoadLeveler:  LOADL_STEP_ID
 
-$ taksha envvar lookup SLURM_JOB_ID --target pbs --json
-$ taksha envvar list --scheduler slurm --class runtime
+$ kbatch envvar lookup SLURM_JOB_ID --target pbs --json
+$ kbatch envvar list --scheduler slurm --class runtime
 ```
 
 ---
@@ -287,21 +285,21 @@ $ taksha envvar list --scheduler slurm --class runtime
 Deploy to any cloud via [SkyPilot](https://skypilot.readthedocs.io/):
 
 ```bash
-$ taksha deploy train.sh                 # Launch on cheapest cloud
-$ taksha deploy train.sh --spot          # Use spot/preemptible instances
-$ taksha deploy train.sh --max-cost 2.50 # Cap hourly cost
-$ taksha deploy train.sh --infra aws     # Target specific cloud
+$ kbatch deploy train.sh                 # Launch on cheapest cloud
+$ kbatch deploy train.sh --spot          # Use spot/preemptible instances
+$ kbatch deploy train.sh --max-cost 2.50 # Cap hourly cost
+$ kbatch deploy train.sh --infra aws     # Target specific cloud
 
-$ taksha status                          # Check cluster status
-$ taksha logs mycluster -f               # Stream logs
-$ taksha cancel mycluster                # Tear down
-$ taksha jobs                            # Managed spot job queue
+$ kbatch status                          # Check cluster status
+$ kbatch logs mycluster -f               # Stream logs
+$ kbatch cancel mycluster                # Tear down
+$ kbatch jobs                            # Managed spot job queue
 ```
 
 Generate SkyPilot YAML without launching:
 
 ```bash
-$ taksha sky-config train.sh > task.yaml
+$ kbatch sky-config train.sh > task.yaml
 ```
 
 ---
@@ -311,11 +309,11 @@ $ taksha sky-config train.sh > task.yaml
 Check scripts for syntax errors without generating output:
 
 ```bash
-$ taksha validate train.sh
+$ kbatch validate train.sh
 OK: valid (slurm, 0 warnings)
 
-$ taksha validate train.sh --strict      # Fail on any warning
-$ taksha validate train.sh -s slurm      # Explicit scheduler
+$ kbatch validate train.sh --strict      # Fail on any warning
+$ kbatch validate train.sh -s slurm      # Explicit scheduler
 ```
 
 ---
@@ -325,11 +323,11 @@ $ taksha validate train.sh -s slurm      # Explicit scheduler
 Report which directives each parser supports -- useful for CI gates:
 
 ```bash
-$ taksha coverage --scheduler slurm
-$ taksha coverage --status partial,unsupported   # Filter by status
-$ taksha coverage --verify                       # CI gate: exit non-zero if untested
-$ taksha coverage matrix                         # Cross-scheduler equivalence grid
-$ taksha coverage matrix --concept memory        # Filter by concept
+$ kbatch coverage --scheduler slurm
+$ kbatch coverage --status partial,unsupported   # Filter by status
+$ kbatch coverage --verify                       # CI gate: exit non-zero if untested
+$ kbatch coverage matrix                         # Cross-scheduler equivalence grid
+$ kbatch coverage matrix --concept memory        # Filter by concept
 ```
 
 ---
@@ -374,24 +372,25 @@ spec = asyncio.run(parse_async(script))
 
 | Command | Description |
 |---|---|
-| `taksha parse` | Parse any HPC script to structured JSON/YAML |
-| `taksha k8s` | Generate Kubernetes manifest (12 workload types) |
-| `taksha apply` | Translate and deploy directly to Kubernetes |
-| `taksha intelligence` | Run 10-module intelligence analysis |
-| `taksha convert` | Cross-scheduler translation (6 schedulers) |
-| `taksha deploy` | Deploy to cloud via SkyPilot |
-| `taksha detect` | Identify scheduler type with confidence score |
-| `taksha validate` | Check script syntax without translation |
-| `taksha envvar lookup` | Cross-reference environment variables |
-| `taksha envvar list` | List known scheduler variables |
-| `taksha coverage` | Directive coverage reporting |
-| `taksha coverage matrix` | Cross-scheduler equivalence grid |
-| `taksha sky-config` | Generate SkyPilot YAML |
-| `taksha status` | Check SkyPilot cluster status |
-| `taksha logs` | Stream SkyPilot cluster logs |
-| `taksha cancel` | Cancel jobs / tear down clusters |
-| `taksha jobs` | Manage spot job queue |
-| `taksha completion` | Shell completion (bash/zsh/fish) |
+| `kbatch parse` | Parse any HPC script to structured JSON/YAML |
+| `kbatch k8s` | Generate Kubernetes manifest (12 workload types) |
+| `kbatch apply` | Translate and deploy directly to Kubernetes |
+| `kbatch intelligence` | Run 10-module intelligence analysis |
+| `kbatch convert` | Cross-scheduler translation (8 schedulers) |
+| `kbatch demo` | 30-second live demo of the full kbatch pipeline |
+| `kbatch deploy` | Deploy to cloud via SkyPilot |
+| `kbatch detect` | Identify scheduler type with confidence score |
+| `kbatch validate` | Check script syntax without translation |
+| `kbatch envvar lookup` | Cross-reference environment variables |
+| `kbatch envvar list` | List known scheduler variables |
+| `kbatch coverage` | Directive coverage reporting |
+| `kbatch coverage matrix` | Cross-scheduler equivalence grid |
+| `kbatch sky-config` | Generate SkyPilot YAML |
+| `kbatch status` | Check SkyPilot cluster status |
+| `kbatch logs` | Stream SkyPilot cluster logs |
+| `kbatch cancel` | Cancel jobs / tear down clusters |
+| `kbatch jobs` | Manage spot job queue |
+| `kbatch completion` | Shell completion (bash/zsh/fish) |
 
 Every command supports stdin piping and follows stdout/stderr conventions
 (data to stdout, diagnostics to stderr).
@@ -405,20 +404,20 @@ See the full [CLI Reference](docs/reference/cli.md) for all flags and options.
 **Homebrew** (macOS / Linux):
 
 ```bash
-brew install sanjeevrg89/tap/taksha
+brew install sanjeevrg89/tap/kbatch
 ```
 
 **Go install**:
 
 ```bash
-go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
+go install github.com/sanjeevrg89/kbatch/cmd/kbatch@latest
 ```
 
 **From source**:
 
 ```bash
-git clone https://github.com/sanjeevrg89/taksha.git
-cd quantumhpc && make build
+git clone https://github.com/sanjeevrg89/kbatch.git
+cd kbatch && make build
 ```
 
 **Python SDK**:
@@ -430,15 +429,15 @@ pip install hpcparser
 **Docker**:
 
 ```bash
-docker run --rm -v $(pwd):/scripts ghcr.io/sanjeevrg89/taksha intelligence /scripts/train.sh
+docker run --rm -v $(pwd):/scripts ghcr.io/sanjeevrg89/kbatch intelligence /scripts/train.sh
 ```
 
 **Shell completion**:
 
 ```bash
-source <(taksha completion bash)
-source <(taksha completion zsh)
-taksha completion fish | source
+source <(kbatch completion bash)
+source <(kbatch completion zsh)
+kbatch completion fish | source
 ```
 
 ---
@@ -456,7 +455,7 @@ Interactive diagrams: [High-Level](https://excalidraw.com/#json=dHm7BJ8lvHBkuL5Q
                                │
                         ┌──────▼───────┐
                         │    Parse     │  Auto-detect scheduler,
-                        │   6 parsers  │  extract directives
+                        │   8 parsers  │  extract directives
                         └──────┬───────┘
                                │
                         ┌──────▼───────┐
@@ -486,7 +485,7 @@ The intelligence engine operates on the same IR as the translators. Every module
 is stateless, independently testable, and follows the same contract: accept a
 `JobSpec` + `WorkloadType`, return a typed decision with recommendations.
 
-**700+ tests. 10 intelligence modules. 6 schedulers. 12 K8s targets. 18 CLI commands. Zero external dependencies at runtime.**
+**730+ tests. 10 intelligence modules. 8 schedulers. 12 K8s targets. 19 CLI commands. Single static binary.**
 
 ---
 
@@ -495,15 +494,15 @@ is stateless, independently testable, and follows the same contract: accept a
 | Guide | Description |
 |---|---|
 | [Getting Started](docs/getting-started.md) | Install, parse, translate in 5 minutes |
-| [How Taksha Works](docs/guides/how-taksha-works.md) | End-to-end walkthrough with architecture diagrams |
+| [How kbatch Works](docs/guides/how-kbatch-works.md) | End-to-end walkthrough with architecture diagrams |
 | [Intelligence Guide](docs/guides/intelligence.md) | Deep dive into all 10 modules |
 | [Slurm to Kubernetes](docs/guides/slurm-to-kubernetes.md) | The most common migration path |
-| [Cross-Scheduler Conversion](docs/guides/cross-scheduler-conversion.md) | Convert between any 6 schedulers |
+| [Cross-Scheduler Conversion](docs/guides/cross-scheduler-conversion.md) | Convert between any 8 schedulers |
 | [Cloud Deployment](docs/guides/cloud-deployment.md) | Deploy via SkyPilot |
 | [CLI Reference](docs/reference/cli.md) | Every command and flag |
 | [Architecture](docs/concepts/architecture.md) | Pipeline design, IR format, intelligence engine |
 | [Workload Types](docs/concepts/workload-types.md) | All 12 K8s output types |
-| [Supported Schedulers](docs/concepts/supported-schedulers.md) | All 6 input formats |
+| [Supported Schedulers](docs/concepts/supported-schedulers.md) | All 8 input formats |
 | [Supported Directives](docs/reference/supported-directives.md) | Directive coverage per scheduler |
 | [IR Spec](docs/reference/ir-spec.md) | JobSpec intermediate representation |
 | [FAQ](docs/faq.md) | Common questions |

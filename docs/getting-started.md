@@ -1,23 +1,23 @@
-# Getting Started with Taksha
+# Getting Started with kbatch
 
 Parse any HPC job script. Get a Kubernetes manifest. Five minutes.
 
 ## 1. Install
 
 ```bash
-brew install taksha
+brew install kbatch
 ```
 
 No Homebrew? Use Go directly:
 
 ```bash
-go install github.com/lifeiscrazy/quantumhpc/cmd/hpcparser@latest
+go install github.com/sanjeevrg89/kbatch/cmd/kbatch@latest
 ```
 
 Verify the install:
 
 ```bash
-taksha --version
+kbatch --version
 ```
 
 ## 2. Parse Your First Script
@@ -40,27 +40,27 @@ EOF
 Parse it:
 
 ```bash
-taksha parse job.sh
+kbatch parse job.sh
 ```
 
-Taksha auto-detects the scheduler (Slurm, PBS, LSF, Grid Engine, HTCondor, or LoadLeveler) and outputs a structured JobSpec as JSON.
+kbatch auto-detects the scheduler (Slurm, PBS, LSF, Grid Engine, HTCondor, or LoadLeveler) and outputs a structured JobSpec as JSON.
 
 ## 3. Generate a Kubernetes Manifest
 
 ```bash
-taksha k8s job.sh
+kbatch k8s job.sh
 ```
 
-Taksha detects `torch.distributed` in the script body and generates a `PyTorchJob` manifest. To force a specific workload type:
+kbatch detects `torch.distributed` in the script body and generates a `PyTorchJob` manifest. To force a specific workload type:
 
 ```bash
-taksha k8s job.sh --type mpijob
+kbatch k8s job.sh --type mpijob
 ```
 
 Save to file:
 
 ```bash
-taksha k8s job.sh -o manifest.yaml
+kbatch k8s job.sh -o manifest.yaml
 ```
 
 ## 4. Run Intelligence Analysis
@@ -68,15 +68,15 @@ taksha k8s job.sh -o manifest.yaml
 Before deploying, analyze your workload:
 
 ```bash
-taksha intelligence job.sh
+kbatch intelligence job.sh
 ```
 
-Taksha runs 10 optimization modules -- framework strategy, memory prediction, security scan, cost estimation, checkpoint tuning, elastic scaling, data pipeline, profiling, and carbon footprint. The report tells you what to optimize before your workload touches a GPU.
+kbatch runs 10 optimization modules -- framework strategy, memory prediction, security scan, cost estimation, checkpoint tuning, elastic scaling, data pipeline, profiling, and carbon footprint. The report tells you what to optimize before your workload touches a GPU.
 
 Run specific modules:
 
 ```bash
-taksha intelligence job.sh --modules security,cost
+kbatch intelligence job.sh --modules security,cost
 ```
 
 ## 5. Apply to Your Cluster
@@ -94,7 +94,7 @@ kubectl get pytorchjobs
 ## What's Next
 
 - [Installation](installation.md) -- all install methods including Docker and Python SDK
-- [How Taksha Works](guides/how-taksha-works.md) -- end-to-end walkthrough with architecture diagrams
+- [How kbatch Works](guides/how-kbatch-works.md) -- end-to-end walkthrough with architecture diagrams
 - [Architecture](concepts/architecture.md) -- how the parser pipeline works
 - [CLI Reference](reference/cli.md) -- every command and flag
 - [Intelligence Guide](guides/intelligence.md) -- deep dive into all 10 optimization modules

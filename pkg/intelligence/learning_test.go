@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 )
 
 func makeRecord(id, gpuType, workloadType string, gpuCount int, succeeded bool, throughput float64, strategy ParallelStrategy, batchSize int, mixedPrec string, settings map[string]string) JobRecord {
@@ -209,8 +209,8 @@ func TestRecommend_SimilarGPUCount(t *testing.T) {
 func TestRecommend_SettingsPropagation(t *testing.T) {
 	lo := NewLearningOptimizer()
 	settings := map[string]string{
-		"NCCL_ALGO":           "Tree",
-		"NCCL_IB_DISABLE":     "0",
+		"NCCL_ALGO":            "Tree",
+		"NCCL_IB_DISABLE":      "0",
 		"CUDA_VISIBLE_DEVICES": "0,1,2,3",
 	}
 	lo.RecordJob(makeRecord("j1", "a100", "PyTorch", 4, true, 150.0, StrategyFSDP, 128, "bf16", settings))

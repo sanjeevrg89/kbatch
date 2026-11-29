@@ -1,0 +1,147 @@
+name: kbatch HPC Validation
+
+on:
+  push:
+    paths:
+      - '**.sh'
+      - 'examples/scripts/**'
+      - '.github/workflows/kbatch-ci.yml'
+  pull_request:
+    paths:
+      - '**.sh'
+      - 'examples/scripts/**'
+      - '.github/workflows/kbatch-ci.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Validate HPC Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate all HPC scripts
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/*.sh'
+          command: 'validate'
+          fail_on_warning: 'false'
+
+  detect:
+    name: Detect Scheduler Types
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Detect schedulers
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/*.sh'
+          command: 'detect'
+          output_format: 'json'
+
+  intelligence:
+    name: Intelligence Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run full intelligence analysis
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/llama-finetune.sh'
+          command: 'intelligence'
+
+  intelligence-security-only:
+    name: Security Scan Only
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run security scan
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/*.sh'
+          command: 'intelligence'
+          modules: 'security'
+
+  intelligence-cost-memory:
+    name: Cost & Memory Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Run cost and memory analysis
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/llama-finetune.sh'
+          command: 'intelligence'
+          modules: 'cost,memory,carbon'
+
+  generate-k8s-manifests:
+    name: Generate K8s Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Generate Kubernetes manifests
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/*.sh'
+          command: 'k8s'
+          namespace: 'ml-workloads'
+
+      - name: Upload K8s manifests
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: k8s-manifests
+          path: 'examples/scripts/*.yaml'
+          retention-days: 30
+
+  validate-strict:
+    name: Strict Validation (PR only)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Strict validation with warnings as errors
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: 'examples/scripts/*.sh'
+          command: 'validate'
+          fail_on_warning: 'true'
+
+  matrix-test:
+    name: Test Multiple Schedulers
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        scheduler: [slurm, pbs, lsf]
+        include:
+          - scheduler: slurm
+            script: 'examples/scripts/llama-finetune.sh'
+          - scheduler: pbs
+            script: 'examples/scripts/pbs-gromacs.sh'
+          - scheduler: lsf
+            script: 'examples/scripts/lsf-weather.sh'
+      fail-fast: false
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate ${{ matrix.scheduler }} script
+        uses: ./.github/actions/kbatch
+        with:
+          script_path: ${{ matrix.script }}
+          command: 'validate'
+          scheduler: ${{ matrix.scheduler }}
+        continue-on-error: true

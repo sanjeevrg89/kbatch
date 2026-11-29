@@ -5,8 +5,8 @@ package coverage_test
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/coverage"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/schedulers"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/coverage"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/schedulers"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

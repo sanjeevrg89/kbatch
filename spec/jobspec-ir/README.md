@@ -2,7 +2,7 @@
 
 **Version:** 1.0.0-draft
 **Status:** Draft
-**Authors:** Taksha Contributors
+**Authors:** kbatch Contributors
 
 ---
 
@@ -61,7 +61,7 @@ A JobSpec IR document is a JSON or YAML object with the following sections:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `source_scheduler` | string | **Required.** Which scheduler originally defined this job. One of: `slurm`, `pbs`, `lsf`, `gridengine`, `htcondor`, `loadleveler`, `symphony` |
+| `source_scheduler` | string | **Required.** Which scheduler originally defined this job. One of: `slurm`, `pbs`, `lsf`, `gridengine`, `htcondor`, `loadleveler`, `symphony`, `flux` |
 | `job_name` | string | User-assigned job name |
 
 #### Resources

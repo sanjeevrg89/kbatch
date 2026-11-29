@@ -3,8 +3,8 @@ package translate
 import (
 	"fmt"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
 	tfjobv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -43,13 +43,13 @@ func SlurmToTensorFlowJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "tensorflow",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "tensorflow",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.TFJobSpec{
@@ -104,13 +104,13 @@ func SlurmToJAXJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "jax",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "jax",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.JAXJobSpec{
@@ -156,13 +156,13 @@ func SlurmToXGBoostJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "xgboost",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "xgboost",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.XGBoostJobSpec{
@@ -204,13 +204,13 @@ func SlurmToMPIJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Namespace: "default",
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
-				"taksha.io/cost-center":    spec.Account,
-				"taksha.io/user":           getCurrentUser(),
-				"taksha.io/workload-type":  "mpi",
+				"kbatch.io/cost-center":     spec.Account,
+				"kbatch.io/user":            getCurrentUser(),
+				"kbatch.io/workload-type":   "mpi",
 			},
 			Annotations: map[string]string{
-				"taksha.io/submission-time": getCurrentTime(),
-				"taksha.io/original-script": spec.Script,
+				"kbatch.io/submission-time": getCurrentTime(),
+				"kbatch.io/original-script": spec.Script,
 			},
 		},
 		Spec: tfjobv1.MPIJobSpec{
@@ -436,11 +436,11 @@ func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, res
 	// Annotate GPU pods for DCGM exporter sidecar (Prometheus scraping)
 	if spec.GPUsPerNode > 0 {
 		tmpl.ObjectMeta.Annotations = map[string]string{
-			"taksha.io/dcgm-exporter":     "true",
-			"taksha.io/dcgm-metrics-port": "9400",
-			"prometheus.io/scrape":         "true",
-			"prometheus.io/port":           "9400",
-			"prometheus.io/path":           "/metrics",
+			"kbatch.io/dcgm-exporter":     "true",
+			"kbatch.io/dcgm-metrics-port": "9400",
+			"prometheus.io/scrape":        "true",
+			"prometheus.io/port":          "9400",
+			"prometheus.io/path":          "/metrics",
 		}
 	}
 

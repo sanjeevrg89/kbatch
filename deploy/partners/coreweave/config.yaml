@@ -5,7 +5,7 @@ partner:
   region: "us-east-1"
 
 translator:
-  namespace: "quantumhpc"
+  namespace: "kbatch"
   default_queue: "coreweave-default"
 
 kubernetes:

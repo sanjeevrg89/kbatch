@@ -3,7 +3,7 @@ package translate
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/slurm"
+	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -50,10 +50,10 @@ func TestSparkApplicationDeepCopyObject(t *testing.T) {
 func TestSlurmToSparkJob(t *testing.T) {
 	t.Run("single node Spark job", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:    "spark-pi",
-			Nodes:   1,
-			Memory:  "2G",
-			Script:  "spark-submit --class org.apache.spark.examples.SparkPi",
+			Name:   "spark-pi",
+			Nodes:  1,
+			Memory: "2G",
+			Script: "spark-submit --class org.apache.spark.examples.SparkPi",
 		}
 
 		obj, err := SlurmToSparkJob(spec)
@@ -68,10 +68,10 @@ func TestSlurmToSparkJob(t *testing.T) {
 
 	t.Run("multi-node Spark job", func(t *testing.T) {
 		spec := &slurm.JobSpec{
-			Name:    "spark-analytics",
-			Nodes:   5,
-			Memory:  "8G",
-			Script:  "spark-submit analytics.py",
+			Name:   "spark-analytics",
+			Nodes:  5,
+			Memory: "8G",
+			Script: "spark-submit analytics.py",
 		}
 
 		obj, err := SlurmToSparkJob(spec)

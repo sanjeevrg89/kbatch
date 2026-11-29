@@ -3,15 +3,15 @@ package constraint
 import (
 	"testing"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 )
 
 func TestParseSlurmConstraint(t *testing.T) {
 	tests := []struct {
-		name     string
-		input    string
-		wantErr  bool
-		check    func(t *testing.T, expr *ir.ConstraintExpr)
+		name    string
+		input   string
+		wantErr bool
+		check   func(t *testing.T, expr *ir.ConstraintExpr)
 	}{
 		// ---------- Basic features ----------
 		{
@@ -329,9 +329,9 @@ func TestParseSlurmConstraint(t *testing.T) {
 
 func TestFlatFeatures(t *testing.T) {
 	tests := []struct {
-		input    string
-		wantOK   bool
-		wantLen  int
+		input   string
+		wantOK  bool
+		wantLen int
 	}{
 		{"gpu", true, 1},
 		{"haswell&avx2", true, 2},

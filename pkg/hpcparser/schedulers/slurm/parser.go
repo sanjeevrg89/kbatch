@@ -13,11 +13,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/constraint"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/envvar"
-	hpcerrors "github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/errors"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/ir"
-	"github.com/lifeiscrazy/quantumhpc/pkg/hpcparser/parser"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/constraint"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/envvar"
+	hpcerrors "github.com/sanjeevrg89/kbatch/pkg/hpcparser/errors"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/parser"
 )
 
 // slurmParser implements the parser.Parser and parser.DetailedParser interfaces
@@ -344,9 +344,35 @@ func (p *slurmParser) applyMappingDetailed(result *ir.ParseResult, mapping Direc
 			result.RecordError(loc, "Resources.CpuCount", value,
 				fmt.Sprintf("invalid integer for CPU count: %q", value))
 		}
+	case "Resources.NTasks":
+		if v, err := strconv.Atoi(value); err == nil {
+			spec.Extensions["ntasks"] = v
+			if spec.Resources.TasksPerNode == 0 {
+				if spec.Resources.NodeCount > 1 && v >= spec.Resources.NodeCount {
+					spec.Resources.TasksPerNode = v / spec.Resources.NodeCount
+				} else {
+					spec.Resources.TasksPerNode = v
+				}
+			}
+			result.RecordSuccess("Resources.TasksPerNode", loc)
+		} else {
+			result.RecordError(loc, "Resources.TasksPerNode", value,
+				fmt.Sprintf("invalid integer for ntasks: %q", value))
+		}
+	case "Resources.TasksPerNode":
+		if v, err := strconv.Atoi(value); err == nil {
+			spec.Resources.TasksPerNode = v
+			result.RecordSuccess("Resources.TasksPerNode", loc)
+		} else {
+			result.RecordError(loc, "Resources.TasksPerNode", value,
+				fmt.Sprintf("invalid integer for ntasks-per-node: %q", value))
+		}
 	case "Resources.Memory":
 		spec.Resources.Memory = value
 		result.RecordSuccess("Resources.Memory", loc)
+	case "Extensions.MemPerCPU":
+		spec.Extensions["memPerCpu"] = value
+		result.RecordSuccess("Extensions.MemPerCPU", loc)
 	case "Resources.GpuCount":
 		count, gpuErr := parseGPUDetailed(value, spec)
 		spec.Resources.GpuCount = count
@@ -355,6 +381,20 @@ func (p *slurmParser) applyMappingDetailed(result *ir.ParseResult, mapping Direc
 		} else {
 			result.RecordSuccess("Resources.GpuCount", loc)
 		}
+	case "Resources.GpuFlag":
+		count, gpuErr := parseGPUFlagDetailed(value, spec)
+		spec.Resources.GpuCount = count
+		if gpuErr != "" {
+			result.RecordError(loc, "Resources.GpuCount", value, gpuErr)
+		} else {
+			result.RecordSuccess("Resources.GpuCount", loc)
+		}
+	case "Environment":
+		parseExportDirective(value, spec)
+		result.RecordSuccess("Environment", loc)
+	case "Extensions.Signal":
+		spec.Extensions["signal"] = value
+		result.RecordSuccess("Extensions.Signal", loc)
 	case "Resources.Walltime":
 		dur, ok := parseTimeLimitDetailed(value)
 		spec.Resources.Walltime = dur
@@ -481,6 +521,57 @@ func parseGPUDetailed(value string, spec *ir.JobSpec) (int, string) {
 		return 1, fmt.Sprintf("invalid GPU count in gres value: %q", value)
 	default:
 		return 1, fmt.Sprintf("invalid gres format: %q", value)
+	}
+}
+
+// parseGPUFlagDetailed parses --gpus and --gpus-per-node values such as
+// "4", "a100:4", or "gpu:a100:4".
+func parseGPUFlagDetailed(value string, spec *ir.JobSpec) (int, string) {
+	v := strings.TrimSpace(value)
+	if v == "" {
+		return 0, "empty GPU specification"
+	}
+	if n, err := strconv.Atoi(v); err == nil {
+		if n < 0 {
+			return 0, fmt.Sprintf("invalid negative GPU count: %q", value)
+		}
+		return n, ""
+	}
+	parts := strings.Split(v, ":")
+	switch len(parts) {
+	case 2:
+		if strings.EqualFold(parts[0], "gpu") {
+			return parseGPUDetailed(v, spec)
+		}
+		if n, err := strconv.Atoi(parts[1]); err == nil && n >= 0 {
+			spec.Resources.GpuType = parts[0]
+			return n, ""
+		}
+		return 0, fmt.Sprintf("invalid GPU count in %q", value)
+	case 3:
+		return parseGPUDetailed(v, spec)
+	default:
+		return 0, fmt.Sprintf("invalid GPU format: %q", value)
+	}
+}
+
+// parseExportDirective parses #SBATCH --export=ALL,FOO=bar,BAZ=qux.
+func parseExportDirective(value string, spec *ir.JobSpec) {
+	if spec.Environment == nil {
+		spec.Environment = make(map[string]string)
+	}
+	spec.Extensions["export"] = value
+	for _, item := range strings.Split(value, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" || strings.EqualFold(item, "ALL") || strings.EqualFold(item, "NONE") {
+			continue
+		}
+		if k, v, ok := strings.Cut(item, "="); ok {
+			k = strings.TrimSpace(k)
+			if k != "" {
+				spec.Environment[k] = strings.TrimSpace(v)
+			}
+		}
 	}
 }
 
