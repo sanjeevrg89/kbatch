@@ -127,19 +127,9 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected SPARK_CUSTOM_VAR='value', got '%s'", envMap["SPARK_CUSTOM_VAR"])
 	}
 
-	// Test driver volume mounts
-	if len(sparkApp.Spec.Driver.VolumeMounts) < 1 {
-		t.Errorf("Expected at least 1 volume mount, got %d", len(sparkApp.Spec.Driver.VolumeMounts))
-	}
-
-	foundScratch := false
-	for _, mount := range sparkApp.Spec.Driver.VolumeMounts {
-		if mount.Name == "shared-scratch" && mount.MountPath == "/scratch" {
-			foundScratch = true
-		}
-	}
-	if !foundScratch {
-		t.Error("Expected shared-scratch volume mount")
+	// Generic profile omits hardcoded AWS PVCs unless --pvc or --cloud aws is set
+	if len(sparkApp.Spec.Driver.VolumeMounts) != 0 {
+		t.Errorf("Expected 0 driver volume mounts in generic profile without --pvc, got %d", len(sparkApp.Spec.Driver.VolumeMounts))
 	}
 
 	// Test executor configuration (5 nodes - 1 driver = 4 executors)
@@ -159,21 +149,8 @@ func TestSlurmToSparkJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected executor role label, got '%s'", sparkApp.Spec.Executor.Labels["kbatch.io/role"])
 	}
 
-	// Test volumes
-	if len(sparkApp.Spec.Volumes) < 1 {
-		t.Fatalf("Expected at least 1 volume, got %d", len(sparkApp.Spec.Volumes))
-	}
-
-	foundPVC := false
-	for _, vol := range sparkApp.Spec.Volumes {
-		if vol.Name == "shared-scratch" {
-			if vol.PersistentVolumeClaim != nil && vol.PersistentVolumeClaim.ClaimName == "fsx-lustre-claim" {
-				foundPVC = true
-			}
-		}
-	}
-	if !foundPVC {
-		t.Error("Expected shared-scratch PVC volume")
+	if len(sparkApp.Spec.Volumes) != 0 {
+		t.Errorf("Expected 0 volumes in generic profile without --pvc, got %d", len(sparkApp.Spec.Volumes))
 	}
 
 	// Test node selector

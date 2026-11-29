@@ -147,7 +147,7 @@ func SlurmToVLLMDeployment(spec *slurm.JobSpec) (runtime.Object, error) {
 					Containers: []corev1.Container{
 						{
 							Name:  "vllm-server",
-							Image: "vllm/vllm-openai:latest",
+							Image: getContainerImage(spec, "vllm", true),
 							Ports: []corev1.ContainerPort{
 								{
 									Name:          "http",
@@ -159,38 +159,11 @@ func SlurmToVLLMDeployment(spec *slurm.JobSpec) (runtime.Object, error) {
 								Requests: resources,
 								Limits:   resources,
 							},
-							Env: envVars,
-							VolumeMounts: []corev1.VolumeMount{
-								{
-									Name:      "shared-scratch",
-									MountPath: "/scratch",
-								},
-								{
-									Name:      "dshm",
-									MountPath: "/dev/shm",
-								},
-							},
+							Env:          envVars,
+							VolumeMounts: buildVolumeMounts(spec),
 						},
 					},
-					Volumes: []corev1.Volume{
-						{
-							Name: "shared-scratch",
-							VolumeSource: corev1.VolumeSource{
-								PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "fsx-lustre-claim",
-								},
-							},
-						},
-						{
-							Name: "dshm",
-							VolumeSource: corev1.VolumeSource{
-								EmptyDir: &corev1.EmptyDirVolumeSource{
-									Medium:    corev1.StorageMediumMemory,
-									SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI),
-								},
-							},
-						},
-					},
+					Volumes:      buildVolumes(spec),
 					NodeSelector: buildNodeSelector(spec),
 				},
 			},

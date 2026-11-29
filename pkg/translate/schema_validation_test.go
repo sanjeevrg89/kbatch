@@ -84,11 +84,23 @@ func TestAll15KubernetesTargetsSchemaIntegrity(t *testing.T) {
 			name, _ := meta["name"].(string)
 			assert.Regexp(t, reRFC1123, name, "metadata.name must be valid RFC-1123")
 
+			// Never emit server-managed status field (breaks strict CRD decoding, e.g. KubeRay v1.3+)
+			assert.NotContains(t, parsed, "status", "generated manifest must not contain server-managed status field")
+			assert.NotContains(t, meta, "creationTimestamp", "metadata.creationTimestamp must be omitted")
+			if labels, ok := meta["labels"].(map[string]interface{}); ok {
+				for lk, lv := range labels {
+					assert.NotEmpty(t, lv, "label %q must not have empty value", lk)
+				}
+			}
+
 			// Verify zero hardcoded AWS lock-in in generic profile
 			yamlStr := string(yamlBytes)
 			assert.NotContains(t, yamlStr, "p4d.24xlarge")
 			assert.NotContains(t, yamlStr, "karpenter.sh/capacity-type")
 			assert.NotContains(t, yamlStr, "vpc.amazonaws.com/efa")
+			assert.NotContains(t, yamlStr, "fsx-lustre-claim")
+			assert.NotContains(t, yamlStr, "FI_PROVIDER")
+			assert.NotContains(t, yamlStr, "efa0,efa1")
 		})
 	}
 }

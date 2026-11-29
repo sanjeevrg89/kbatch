@@ -137,8 +137,8 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 		t.Error("Expected NCCL_DEBUG for GPU job")
 	}
 
-	if envMap["FI_PROVIDER"] != "efa" {
-		t.Error("Expected FI_PROVIDER to be 'efa'")
+	if envMap["FI_PROVIDER"] != "" {
+		t.Errorf("Expected no AWS FI_PROVIDER in generic profile, got '%s'", envMap["FI_PROVIDER"])
 	}
 
 	if envMap["SLURM_JOB_ID"] != "mpi-job-12345" {
@@ -158,23 +158,16 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected CUSTOM_VAR='value', got '%s'", envMap["CUSTOM_VAR"])
 	}
 
-	// Test launcher volume mounts
+	// Test launcher volume mounts (dshm + checkpoint; no hardcoded AWS PVC in generic profile)
 	if len(launcherContainer.VolumeMounts) < 2 {
 		t.Errorf("Expected at least 2 volume mounts, got %d", len(launcherContainer.VolumeMounts))
 	}
 
-	foundScratch := false
 	foundShm := false
 	for _, mount := range launcherContainer.VolumeMounts {
-		if mount.Name == "shared-scratch" && mount.MountPath == "/scratch" {
-			foundScratch = true
-		}
 		if mount.Name == "dshm" && mount.MountPath == "/dev/shm" {
 			foundShm = true
 		}
-	}
-	if !foundScratch {
-		t.Error("Expected shared-scratch volume mount")
 	}
 	if !foundShm {
 		t.Error("Expected /dev/shm volume mount")
@@ -206,28 +199,19 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected 8 GPUs per worker, got %d", workerGPU.Value())
 	}
 
-	// Test volumes
+	// Test volumes (dshm + checkpoint in generic profile)
 	volumes := launcherSpec.Template.Spec.Volumes
 	if len(volumes) < 2 {
 		t.Fatalf("Expected at least 2 volumes, got %d", len(volumes))
 	}
 
-	foundPVC := false
 	foundShmVol := false
 	for _, vol := range volumes {
-		if vol.Name == "shared-scratch" {
-			if vol.PersistentVolumeClaim != nil && vol.PersistentVolumeClaim.ClaimName == "fsx-lustre-claim" {
-				foundPVC = true
-			}
-		}
 		if vol.Name == "dshm" {
 			if vol.EmptyDir != nil && vol.EmptyDir.Medium == corev1.StorageMediumMemory {
 				foundShmVol = true
 			}
 		}
-	}
-	if !foundPVC {
-		t.Error("Expected shared-scratch PVC volume")
 	}
 	if !foundShmVol {
 		t.Error("Expected dshm emptyDir volume with memory medium")
@@ -413,6 +397,9 @@ func TestSlurmToMPIJob_SlotsPerWorker(t *testing.T) {
 }
 
 func TestSlurmToMPIJob_EnvironmentVariables(t *testing.T) {
+	SetFrameworkConfig(&FrameworkConfig{CloudProfile: "aws"})
+	defer SetFrameworkConfig(nil)
+
 	spec := &slurm.JobSpec{
 		Name:         "mpi-env-12345",
 		Nodes:        2,
@@ -556,6 +543,9 @@ func TestSlurmToMPIJob_TasksPerNode(t *testing.T) {
 }
 
 func TestSlurmToMPIJob_Volumes(t *testing.T) {
+	SetFrameworkConfig(&FrameworkConfig{CloudProfile: "aws"})
+	defer SetFrameworkConfig(nil)
+
 	spec := &slurm.JobSpec{
 		Name:        "mpi-volumes-test",
 		Nodes:       2,

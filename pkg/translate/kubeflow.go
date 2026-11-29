@@ -261,16 +261,10 @@ func buildTensorFlowEnvironment(spec *slurm.JobSpec) []corev1.EnvVar {
 	}
 
 	if spec.GPUsPerNode > 0 {
-		envVars = append(envVars, []corev1.EnvVar{
-			// NCCL configuration
-			{Name: "NCCL_DEBUG", Value: "INFO"},
-			{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
-			{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
-			{Name: "FI_PROVIDER", Value: "efa"},
-			{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
-			// TensorFlow GPU options
-			{Name: "TF_GPU_ALLOCATOR", Value: "cuda_malloc_async"},
-		}...)
+		envVars = append(envVars, getNCCLEnvVars()...)
+		envVars = append(envVars, corev1.EnvVar{
+			Name: "TF_GPU_ALLOCATOR", Value: "cuda_malloc_async",
+		})
 	}
 
 	for k, v := range spec.Env {
@@ -293,17 +287,11 @@ func buildJAXEnvironment(spec *slurm.JobSpec) []corev1.EnvVar {
 	}
 
 	if spec.GPUsPerNode > 0 {
-		envVars = append(envVars, []corev1.EnvVar{
-			// NCCL for JAX
-			{Name: "NCCL_DEBUG", Value: "INFO"},
-			{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
-			{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
-			{Name: "FI_PROVIDER", Value: "efa"},
-			{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
-			// JAX GPU options
-			{Name: "XLA_PYTHON_CLIENT_PREALLOCATE", Value: "false"},
-			{Name: "XLA_PYTHON_CLIENT_ALLOCATOR", Value: "platform"},
-		}...)
+		envVars = append(envVars, getNCCLEnvVars()...)
+		envVars = append(envVars,
+			corev1.EnvVar{Name: "XLA_PYTHON_CLIENT_PREALLOCATE", Value: "false"},
+			corev1.EnvVar{Name: "XLA_PYTHON_CLIENT_ALLOCATOR", Value: "platform"},
+		)
 	}
 
 	for k, v := range spec.Env {
@@ -343,13 +331,7 @@ func buildMPIEnvironment(spec *slurm.JobSpec) []corev1.EnvVar {
 	}
 
 	if spec.GPUsPerNode > 0 {
-		envVars = append(envVars, []corev1.EnvVar{
-			{Name: "NCCL_DEBUG", Value: "INFO"},
-			{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
-			{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
-			{Name: "FI_PROVIDER", Value: "efa"},
-			{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
-		}...)
+		envVars = append(envVars, getNCCLEnvVars()...)
 	}
 
 	for k, v := range spec.Env {
@@ -371,59 +353,33 @@ func createKubeflowPodTemplate(spec *slurm.JobSpec, envVars []corev1.EnvVar, res
 	// Graceful preemption: give pods 120s to checkpoint before SIGKILL
 	gracePeriod := int64(120)
 
+	volumeMounts := append(buildVolumeMounts(spec), corev1.VolumeMount{
+		Name:      "checkpoint",
+		MountPath: "/checkpoints",
+	})
+	volumes := append(buildVolumes(spec), corev1.Volume{
+		Name: "checkpoint",
+		VolumeSource: corev1.VolumeSource{
+			EmptyDir: &corev1.EmptyDirVolumeSource{},
+		},
+	})
+
 	podSpec := corev1.PodSpec{
 		Containers: []corev1.Container{
 			{
 				Name:    framework + "-container",
 				Image:   image,
 				Command: []string{"/bin/bash", "-c"},
-				Args:    []string{spec.Script},
+				Args:    []string{sanitizeScriptForContainer(spec.Script)},
 				Resources: corev1.ResourceRequirements{
 					Requests: resources,
 					Limits:   resources,
 				},
-				Env: envVars,
-				VolumeMounts: []corev1.VolumeMount{
-					{
-						Name:      "shared-scratch",
-						MountPath: "/scratch",
-					},
-					{
-						Name:      "dshm",
-						MountPath: "/dev/shm",
-					},
-					{
-						Name:      "checkpoint",
-						MountPath: "/checkpoints",
-					},
-				},
+				Env:          envVars,
+				VolumeMounts: volumeMounts,
 			},
 		},
-		Volumes: []corev1.Volume{
-			{
-				Name: "shared-scratch",
-				VolumeSource: corev1.VolumeSource{
-					PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-						ClaimName: "fsx-lustre-claim",
-					},
-				},
-			},
-			{
-				Name: "dshm",
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{
-						Medium:    corev1.StorageMediumMemory,
-						SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI),
-					},
-				},
-			},
-			{
-				Name: "checkpoint",
-				VolumeSource: corev1.VolumeSource{
-					EmptyDir: &corev1.EmptyDirVolumeSource{},
-				},
-			},
-		},
+		Volumes:                       volumes,
 		NodeSelector:                  buildNodeSelector(spec),
 		RestartPolicy:                 corev1.RestartPolicyNever,
 		TerminationGracePeriodSeconds: &gracePeriod,

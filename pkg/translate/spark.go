@@ -111,46 +111,23 @@ func SlurmToSparkJob(spec *slurm.JobSpec) (runtime.Object, error) {
 				Type: "Never",
 			},
 			Driver: DriverSpec{
-				Cores:     int32(spec.CPUsPerTask),
-				CoreLimit: fmt.Sprintf("%d", spec.CPUsPerTask),
-				Memory:    memoryStr,
-				Labels: map[string]string{
-					"kbatch.io/role": "driver",
-				},
-				VolumeMounts: []corev1.VolumeMount{
-					{
-						Name:      "shared-scratch",
-						MountPath: "/scratch",
-					},
-				},
-				Env: envVars,
+				Cores:        int32(spec.CPUsPerTask),
+				CoreLimit:    fmt.Sprintf("%d", spec.CPUsPerTask),
+				Memory:       memoryStr,
+				Labels:       map[string]string{"kbatch.io/role": "driver"},
+				VolumeMounts: buildSparkVolumeMounts(),
+				Env:          envVars,
 			},
 			Executor: ExecutorSpec{
-				Cores:     int32(spec.CPUsPerTask),
-				CoreLimit: fmt.Sprintf("%d", spec.CPUsPerTask),
-				Instances: executorInstances,
-				Memory:    memoryStr,
-				Labels: map[string]string{
-					"kbatch.io/role": "executor",
-				},
-				VolumeMounts: []corev1.VolumeMount{
-					{
-						Name:      "shared-scratch",
-						MountPath: "/scratch",
-					},
-				},
-				Env: envVars,
+				Cores:        int32(spec.CPUsPerTask),
+				CoreLimit:    fmt.Sprintf("%d", spec.CPUsPerTask),
+				Instances:    executorInstances,
+				Memory:       memoryStr,
+				Labels:       map[string]string{"kbatch.io/role": "executor"},
+				VolumeMounts: buildSparkVolumeMounts(),
+				Env:          envVars,
 			},
-			Volumes: []corev1.Volume{
-				{
-					Name: "shared-scratch",
-					VolumeSource: corev1.VolumeSource{
-						PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-							ClaimName: "fsx-lustre-claim",
-						},
-					},
-				},
-			},
+			Volumes:      buildSparkVolumes(),
 			NodeSelector: buildNodeSelector(spec),
 		},
 	}
@@ -186,10 +163,35 @@ func buildSparkEnvironment(spec *slurm.JobSpec) []corev1.EnvVar {
 	return envVars
 }
 
-func getSparkImage(spec *slurm.JobSpec) string {
-	if spec.GPUsPerNode > 0 {
-		// Spark with RAPIDS acceleration
-		return "nvcr.io/nvidia/spark:3.5.0-rapids-23.10-cuda12.0"
+func buildSparkVolumeMounts() []corev1.VolumeMount {
+	if resolveStoragePVC() == "" {
+		return nil
 	}
-	return "apache/spark:3.5.0-python3"
+	return []corev1.VolumeMount{
+		{
+			Name:      "shared-scratch",
+			MountPath: "/scratch",
+		},
+	}
+}
+
+func buildSparkVolumes() []corev1.Volume {
+	pvc := resolveStoragePVC()
+	if pvc == "" {
+		return nil
+	}
+	return []corev1.Volume{
+		{
+			Name: "shared-scratch",
+			VolumeSource: corev1.VolumeSource{
+				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+					ClaimName: pvc,
+				},
+			},
+		},
+	}
+}
+
+func getSparkImage(spec *slurm.JobSpec) string {
+	return getContainerImage(spec, "spark", spec.GPUsPerNode > 0)
 }

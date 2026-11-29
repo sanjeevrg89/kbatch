@@ -319,14 +319,26 @@ func getSlurmCompatibilityEnvVars(spec *slurm.JobSpec) []corev1.EnvVar {
 	}
 }
 
-// getNCCLEnvVars returns NCCL configuration for distributed GPU training
+// getNCCLEnvVars returns NCCL configuration for distributed GPU training.
+// AWS EFA env vars are only emitted when CloudProfile == "aws".
 func getNCCLEnvVars() []corev1.EnvVar {
-	return []corev1.EnvVar{
+	envVars := []corev1.EnvVar{
 		{Name: "NCCL_DEBUG", Value: "INFO"},
-		{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
-		{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
-		{Name: "FI_PROVIDER", Value: "efa"},
-		{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
-		{Name: "FI_EFA_FORK_SAFE", Value: "1"},
 	}
+	switch strings.ToLower(DefaultFrameworkConfig().CloudProfile) {
+	case "aws":
+		envVars = append(envVars,
+			corev1.EnvVar{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
+			corev1.EnvVar{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
+			corev1.EnvVar{Name: "FI_PROVIDER", Value: "efa"},
+			corev1.EnvVar{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
+			corev1.EnvVar{Name: "FI_EFA_FORK_SAFE", Value: "1"},
+		)
+	case "gcp":
+		envVars = append(envVars,
+			corev1.EnvVar{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
+			corev1.EnvVar{Name: "NCCL_CROSS_NIC", Value: "0"},
+		)
+	}
+	return envVars
 }

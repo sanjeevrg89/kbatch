@@ -280,22 +280,17 @@ func resolveStoragePVC() string {
 	return ""
 }
 
-// buildVolumeMounts creates volume mounts for the container
+// buildVolumeMounts creates volume mounts for the container.
+// Mounts /dev/shm only for GPU workloads (NCCL/PyTorch DataLoader shared memory)
+// and mounts /scratch only when a PVC is configured (--pvc or --cloud aws).
 func buildVolumeMounts(spec *slurm.JobSpec) []corev1.VolumeMount {
-	mounts := []corev1.VolumeMount{
-		{
-			Name:      "dshm",
-			MountPath: "/dev/shm",
-		},
-	}
+	var mounts []corev1.VolumeMount
 
 	if pvc := resolveStoragePVC(); pvc != "" {
-		mounts = append([]corev1.VolumeMount{
-			{
-				Name:      "shared-scratch",
-				MountPath: "/scratch",
-			},
-		}, mounts...)
+		mounts = append(mounts, corev1.VolumeMount{
+			Name:      "shared-scratch",
+			MountPath: "/scratch",
+		})
 
 		if spec.WorkDir != "" && spec.WorkDir != "/scratch" {
 			mounts = append(mounts, corev1.VolumeMount{
@@ -306,14 +301,34 @@ func buildVolumeMounts(spec *slurm.JobSpec) []corev1.VolumeMount {
 		}
 	}
 
+	if spec.GPUsPerNode > 0 {
+		mounts = append(mounts, corev1.VolumeMount{
+			Name:      "dshm",
+			MountPath: "/dev/shm",
+		})
+	}
+
 	return mounts
 }
 
-// buildVolumes creates volumes for the pod
+// buildVolumes creates volumes for the pod.
 func buildVolumes(spec *slurm.JobSpec) []corev1.Volume {
-	shmSize := resource.MustParse(DefaultFrameworkConfig().SharedMemorySize)
-	volumes := []corev1.Volume{
-		{
+	var volumes []corev1.Volume
+
+	if pvc := resolveStoragePVC(); pvc != "" {
+		volumes = append(volumes, corev1.Volume{
+			Name: "shared-scratch",
+			VolumeSource: corev1.VolumeSource{
+				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+					ClaimName: pvc,
+				},
+			},
+		})
+	}
+
+	if spec.GPUsPerNode > 0 {
+		shmSize := resource.MustParse(DefaultFrameworkConfig().SharedMemorySize)
+		volumes = append(volumes, corev1.Volume{
 			Name: "dshm",
 			VolumeSource: corev1.VolumeSource{
 				EmptyDir: &corev1.EmptyDirVolumeSource{
@@ -321,20 +336,7 @@ func buildVolumes(spec *slurm.JobSpec) []corev1.Volume {
 					SizeLimit: &shmSize,
 				},
 			},
-		},
-	}
-
-	if pvc := resolveStoragePVC(); pvc != "" {
-		volumes = append([]corev1.Volume{
-			{
-				Name: "shared-scratch",
-				VolumeSource: corev1.VolumeSource{
-					PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-						ClaimName: pvc,
-					},
-				},
-			},
-		}, volumes...)
+		})
 	}
 
 	return volumes

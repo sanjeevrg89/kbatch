@@ -2,6 +2,7 @@ package translate
 
 import (
 	"bytes"
+	stdjson "encoding/json"
 
 	pytorchv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
@@ -85,29 +86,49 @@ func TranslateJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtime
 		return obj, err
 	}
 
-	// Ensure configured namespace is applied uniformly across all 12 K8s resource types.
-	if ns := DefaultFrameworkConfig().Namespace; ns != "" {
-		if accessor, ok := obj.(metav1.ObjectMetaAccessor); ok {
-			accessor.GetObjectMeta().SetNamespace(ns)
+	// Ensure configured namespace is applied uniformly and strip empty label values
+	// across all 15 K8s resource types.
+	if accessor, ok := obj.(metav1.ObjectMetaAccessor); ok {
+		meta := accessor.GetObjectMeta()
+		if ns := DefaultFrameworkConfig().Namespace; ns != "" {
+			meta.SetNamespace(ns)
+		}
+		if labels := meta.GetLabels(); len(labels) > 0 {
+			for k, v := range labels {
+				if v == "" {
+					delete(labels, k)
+				}
+			}
+			meta.SetLabels(labels)
 		}
 	}
 	return obj, nil
 }
 
-// ToYAML serializes a Kubernetes runtime.Object to YAML format.
-func ToYAML(obj runtime.Object) ([]byte, error) {
-	serializer := json.NewSerializerWithOptions(
-		json.DefaultMetaFactory, scheme.Scheme, scheme.Scheme,
-		json.SerializerOptions{Yaml: true, Pretty: true, Strict: false},
-	)
-	var buf bytes.Buffer
-	if err := serializer.Encode(obj, &buf); err != nil {
-		return nil, err
+// cleanManifestJSON removes server-managed fields ("status" and null
+// "metadata.creationTimestamp") from serialized Kubernetes object JSON so
+// emitted manifests pass strict server-side decoding (kubectl apply --validate=strict)
+// across all CRD versions (e.g., KubeRay v1.3+ rejects legacy status.rayJobInfo).
+func cleanManifestJSON(raw []byte) ([]byte, error) {
+	var doc map[string]interface{}
+	if err := stdjson.Unmarshal(raw, &doc); err != nil {
+		return raw, nil
 	}
-	return buf.Bytes(), nil
+	delete(doc, "status")
+	if meta, ok := doc["metadata"].(map[string]interface{}); ok {
+		if ts, exists := meta["creationTimestamp"]; exists && ts == nil {
+			delete(meta, "creationTimestamp")
+		}
+	}
+	return stdjson.Marshal(doc)
 }
 
-// ToYAMLBytes converts a runtime.Object to YAML via JSON intermediate.
+// ToYAML serializes a Kubernetes runtime.Object to YAML format.
+func ToYAML(obj runtime.Object) ([]byte, error) {
+	return ToYAMLBytes(obj)
+}
+
+// ToYAMLBytes converts a runtime.Object to clean YAML via JSON intermediate.
 func ToYAMLBytes(obj runtime.Object) ([]byte, error) {
 	serializer := json.NewSerializerWithOptions(
 		json.DefaultMetaFactory, scheme.Scheme, scheme.Scheme,
@@ -117,7 +138,11 @@ func ToYAMLBytes(obj runtime.Object) ([]byte, error) {
 	if err := serializer.Encode(obj, &jsonBuf); err != nil {
 		return nil, err
 	}
-	return sigyaml.JSONToYAML(jsonBuf.Bytes())
+	cleaned, err := cleanManifestJSON(jsonBuf.Bytes())
+	if err != nil {
+		return nil, err
+	}
+	return sigyaml.JSONToYAML(cleaned)
 }
 
 // frameworkConfig holds the global framework configuration.

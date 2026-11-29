@@ -142,23 +142,12 @@ func TestSlurmToRayJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected SLURM_NNODES='4', got '%s'", envMap["SLURM_NNODES"])
 	}
 
-	// Test head volume mounts
-	if len(headContainer.VolumeMounts) < 2 {
-		t.Errorf("Expected at least 2 volume mounts, got %d", len(headContainer.VolumeMounts))
-	}
-
-	foundScratch := false
+	// Test head volume mounts (dshm for GPU jobs; no hardcoded AWS PVC in generic profile)
 	foundShm := false
 	for _, mount := range headContainer.VolumeMounts {
-		if mount.Name == "shared-scratch" && mount.MountPath == "/scratch" {
-			foundScratch = true
-		}
 		if mount.Name == "dshm" && mount.MountPath == "/dev/shm" {
 			foundShm = true
 		}
-	}
-	if !foundScratch {
-		t.Error("Expected shared-scratch volume mount")
 	}
 	if !foundShm {
 		t.Error("Expected /dev/shm volume mount")
@@ -313,6 +302,9 @@ func TestSlurmToRayJob_LargeCluster(t *testing.T) {
 }
 
 func TestSlurmToRayJob_EnvironmentVariables(t *testing.T) {
+	SetFrameworkConfig(&FrameworkConfig{CloudProfile: "aws"})
+	defer SetFrameworkConfig(nil)
+
 	spec := &slurm.JobSpec{
 		Name:        "ray-env-12345",
 		Nodes:       2,
@@ -553,6 +545,9 @@ func TestSlurmToRayService_SingleNode(t *testing.T) {
 }
 
 func TestSlurmToRayJob_Volumes(t *testing.T) {
+	SetFrameworkConfig(&FrameworkConfig{CloudProfile: "aws"})
+	defer SetFrameworkConfig(nil)
+
 	spec := &slurm.JobSpec{
 		Name:        "ray-volumes-test",
 		Nodes:       2,

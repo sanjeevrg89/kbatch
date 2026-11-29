@@ -209,33 +209,12 @@ func TestSlurmToDaskJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected RestartPolicy Never, got %s", daskCluster.Spec.Job.Spec.Spec.RestartPolicy)
 	}
 
-	// Test volume mounts
-	foundScratch := false
-	for _, mount := range schedulerContainer.VolumeMounts {
-		if mount.Name == "shared-scratch" && mount.MountPath == "/scratch" {
-			foundScratch = true
-		}
+	// Generic profile omits hardcoded AWS PVCs unless --pvc or --cloud aws is configured
+	if len(schedulerContainer.VolumeMounts) != 0 {
+		t.Errorf("Expected no volume mounts in generic profile without --pvc, got %d", len(schedulerContainer.VolumeMounts))
 	}
-	if !foundScratch {
-		t.Error("Expected shared-scratch volume mount on scheduler")
-	}
-
-	// Test volumes
-	volumes := daskCluster.Spec.Scheduler.Spec.Spec.Volumes
-	if len(volumes) < 1 {
-		t.Fatalf("Expected at least 1 volume, got %d", len(volumes))
-	}
-
-	foundPVC := false
-	for _, vol := range volumes {
-		if vol.Name == "shared-scratch" {
-			if vol.PersistentVolumeClaim != nil && vol.PersistentVolumeClaim.ClaimName == "fsx-lustre-claim" {
-				foundPVC = true
-			}
-		}
-	}
-	if !foundPVC {
-		t.Error("Expected shared-scratch PVC volume")
+	if len(daskCluster.Spec.Scheduler.Spec.Spec.Volumes) != 0 {
+		t.Errorf("Expected no volumes in generic profile without --pvc, got %d", len(daskCluster.Spec.Scheduler.Spec.Spec.Volumes))
 	}
 
 	// Test node selector
@@ -500,6 +479,9 @@ func TestSlurmToDaskJob_LargeCluster(t *testing.T) {
 }
 
 func TestSlurmToDaskJob_VolumeMounts(t *testing.T) {
+	SetFrameworkConfig(&FrameworkConfig{CloudProfile: "aws"})
+	defer SetFrameworkConfig(nil)
+
 	spec := &slurm.JobSpec{
 		Name:        "dask-volumes-test",
 		Nodes:       2,

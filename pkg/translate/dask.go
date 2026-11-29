@@ -109,13 +109,8 @@ func SlurmToDaskJob(spec *slurm.JobSpec) (runtime.Object, error) {
 									Requests: resources,
 									Limits:   resources,
 								},
-								Env: envVars,
-								VolumeMounts: []corev1.VolumeMount{
-									{
-										Name:      "shared-scratch",
-										MountPath: "/scratch",
-									},
-								},
+								Env:          envVars,
+								VolumeMounts: buildDaskVolumeMounts(),
 							},
 						},
 						Volumes:      buildDaskVolumes(),
@@ -141,13 +136,8 @@ func SlurmToDaskJob(spec *slurm.JobSpec) (runtime.Object, error) {
 									Requests: resources,
 									Limits:   resources,
 								},
-								Env: envVars,
-								VolumeMounts: []corev1.VolumeMount{
-									{
-										Name:      "shared-scratch",
-										MountPath: "/scratch",
-									},
-								},
+								Env:          envVars,
+								VolumeMounts: buildDaskVolumeMounts(),
 							},
 						},
 						Volumes:      buildDaskVolumes(),
@@ -163,7 +153,7 @@ func SlurmToDaskJob(spec *slurm.JobSpec) (runtime.Object, error) {
 								Name:    "dask-job",
 								Image:   getDaskImage(spec),
 								Command: []string{"/bin/bash", "-c"},
-								Args:    []string{spec.Script},
+								Args:    []string{sanitizeScriptForContainer(spec.Script)},
 								Resources: corev1.ResourceRequirements{
 									Requests: resources,
 									Limits:   resources,
@@ -172,12 +162,7 @@ func SlurmToDaskJob(spec *slurm.JobSpec) (runtime.Object, error) {
 									Name:  "DASK_SCHEDULER_ADDRESS",
 									Value: fmt.Sprintf("%s-scheduler:8786", spec.Name),
 								}),
-								VolumeMounts: []corev1.VolumeMount{
-									{
-										Name:      "shared-scratch",
-										MountPath: "/scratch",
-									},
-								},
+								VolumeMounts: buildDaskVolumeMounts(),
 							},
 						},
 						Volumes:       buildDaskVolumes(),
@@ -234,13 +219,29 @@ func buildDaskEnvironment(spec *slurm.JobSpec) []corev1.EnvVar {
 	return envVars
 }
 
+func buildDaskVolumeMounts() []corev1.VolumeMount {
+	if resolveStoragePVC() == "" {
+		return nil
+	}
+	return []corev1.VolumeMount{
+		{
+			Name:      "shared-scratch",
+			MountPath: "/scratch",
+		},
+	}
+}
+
 func buildDaskVolumes() []corev1.Volume {
+	pvc := resolveStoragePVC()
+	if pvc == "" {
+		return nil
+	}
 	return []corev1.Volume{
 		{
 			Name: "shared-scratch",
 			VolumeSource: corev1.VolumeSource{
 				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: "fsx-lustre-claim",
+					ClaimName: pvc,
 				},
 			},
 		},
@@ -248,9 +249,5 @@ func buildDaskVolumes() []corev1.Volume {
 }
 
 func getDaskImage(spec *slurm.JobSpec) string {
-	// Use RAPIDS image if GPUs are present
-	if spec.GPUsPerNode > 0 {
-		return "rapidsai/rapidsai:23.10-cuda12.0-runtime-ubuntu22.04-py3.10"
-	}
-	return "daskdev/dask:2024.1.0"
+	return getContainerImage(spec, "dask", spec.GPUsPerNode > 0)
 }

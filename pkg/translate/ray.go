@@ -58,28 +58,17 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 						Spec: corev1.PodSpec{
 							Containers: []corev1.Container{
 								{
-									Name:    "ray-head",
-									Image:   getRayImage(spec),
-									Command: []string{"/bin/bash", "-c"},
-									Args:    []string{spec.Script},
+									Name:  "ray-head",
+									Image: getRayImage(spec),
 									Resources: corev1.ResourceRequirements{
 										Requests: resources,
 										Limits:   resources,
 									},
-									Env: envVars,
-									VolumeMounts: []corev1.VolumeMount{
-										{
-											Name:      "shared-scratch",
-											MountPath: "/scratch",
-										},
-										{
-											Name:      "dshm",
-											MountPath: "/dev/shm",
-										},
-									},
+									Env:          envVars,
+									VolumeMounts: buildRayVolumeMounts(spec),
 								},
 							},
-							Volumes:      buildRayVolumes(),
+							Volumes:      buildRayVolumes(spec),
 							NodeSelector: buildNodeSelector(spec),
 						},
 					},
@@ -103,27 +92,18 @@ func SlurmToRayJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtim
 											Requests: resources,
 											Limits:   resources,
 										},
-										Env: envVars,
-										VolumeMounts: []corev1.VolumeMount{
-											{
-												Name:      "shared-scratch",
-												MountPath: "/scratch",
-											},
-											{
-												Name:      "dshm",
-												MountPath: "/dev/shm",
-											},
-										},
+										Env:          envVars,
+										VolumeMounts: buildRayVolumeMounts(spec),
 									},
 								},
-								Volumes:      buildRayVolumes(),
+								Volumes:      buildRayVolumes(spec),
 								NodeSelector: buildNodeSelector(spec),
 							},
 						},
 					},
 				},
 			},
-			Entrypoint:               spec.Script,
+			Entrypoint:               sanitizeScriptForContainer(spec.Script),
 			ShutdownAfterJobFinishes: true,
 			TTLSecondsAfterFinished:  86400, // 24 hours
 		},
@@ -197,16 +177,11 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 										Requests: resources,
 										Limits:   resources,
 									},
-									Env: envVars,
-									VolumeMounts: []corev1.VolumeMount{
-										{
-											Name:      "shared-scratch",
-											MountPath: "/scratch",
-										},
-									},
+									Env:          envVars,
+									VolumeMounts: buildRayVolumeMounts(spec),
 								},
 							},
-							Volumes:      buildRayVolumes(),
+							Volumes:      buildRayVolumes(spec),
 							NodeSelector: buildNodeSelector(spec),
 						},
 					},
@@ -230,16 +205,11 @@ func SlurmToRayService(spec *slurm.JobSpec) (runtime.Object, error) {
 											Requests: resources,
 											Limits:   resources,
 										},
-										Env: envVars,
-										VolumeMounts: []corev1.VolumeMount{
-											{
-												Name:      "shared-scratch",
-												MountPath: "/scratch",
-											},
-										},
+										Env:          envVars,
+										VolumeMounts: buildRayVolumeMounts(spec),
 									},
 								},
-								Volumes:      buildRayVolumes(),
+								Volumes:      buildRayVolumes(spec),
 								NodeSelector: buildNodeSelector(spec),
 							},
 						},
@@ -289,18 +259,12 @@ func buildRayEnvironment(spec *slurm.JobSpec, workloadType slurm.WorkloadType) [
 
 	// Ray Train specific configuration
 	if workloadType == slurm.WorkloadTypeRayTrain && spec.GPUsPerNode > 0 {
-		envVars = append(envVars, []corev1.EnvVar{
-			// NCCL configuration for distributed training
-			{Name: "NCCL_DEBUG", Value: "INFO"},
-			{Name: "NCCL_SOCKET_IFNAME", Value: "eth0"},
-			{Name: "NCCL_IB_HCA", Value: "efa0,efa1,efa2,efa3"},
-			{Name: "FI_PROVIDER", Value: "efa"},
-			{Name: "FI_EFA_USE_DEVICE_RDMA", Value: "1"},
-
+		envVars = append(envVars, getNCCLEnvVars()...)
+		envVars = append(envVars,
 			// PyTorch distributed (Ray Train often uses PyTorch backend)
-			{Name: "TORCH_DISTRIBUTED_DEBUG", Value: "INFO"},
-			{Name: "TORCH_NCCL_ASYNC_ERROR_HANDLING", Value: "1"},
-		}...)
+			corev1.EnvVar{Name: "TORCH_DISTRIBUTED_DEBUG", Value: "INFO"},
+			corev1.EnvVar{Name: "TORCH_NCCL_ASYNC_ERROR_HANDLING", Value: "1"},
+		)
 	}
 
 	// Add custom environment variables from spec
@@ -311,33 +275,14 @@ func buildRayEnvironment(spec *slurm.JobSpec, workloadType slurm.WorkloadType) [
 	return envVars
 }
 
-func buildRayVolumes() []corev1.Volume {
-	return []corev1.Volume{
-		{
-			Name: "shared-scratch",
-			VolumeSource: corev1.VolumeSource{
-				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-					ClaimName: "fsx-lustre-claim",
-				},
-			},
-		},
-		{
-			Name: "dshm",
-			VolumeSource: corev1.VolumeSource{
-				EmptyDir: &corev1.EmptyDirVolumeSource{
-					Medium:    corev1.StorageMediumMemory,
-					SizeLimit: resource.NewQuantity(64*1024*1024*1024, resource.BinarySI), // 64Gi
-				},
-			},
-		},
-	}
+func buildRayVolumeMounts(spec *slurm.JobSpec) []corev1.VolumeMount {
+	return buildVolumeMounts(spec)
+}
+
+func buildRayVolumes(spec *slurm.JobSpec) []corev1.Volume {
+	return buildVolumes(spec)
 }
 
 func getRayImage(spec *slurm.JobSpec) string {
-	// Default to Ray 2.9.0 with GPU support
-	// TODO: Make this configurable via environment or spec
-	if spec.GPUsPerNode > 0 {
-		return "rayproject/ray:2.9.0-gpu"
-	}
-	return "rayproject/ray:2.9.0"
+	return getContainerImage(spec, "ray", spec.GPUsPerNode > 0)
 }

@@ -293,6 +293,15 @@ func waitConditionForWorkload(wt slurm.WorkloadType) string {
 	case slurm.WorkloadTypeGenericBatch:
 		// Standard K8s Job uses condition=complete
 		return "condition=complete"
+	case slurm.WorkloadTypeJobSet:
+		// Kubernetes JobSet (jobset.x-k8s.io/v1alpha2) uses condition=Completed
+		return "condition=Completed"
+	case slurm.WorkloadTypeLeaderWorkerSet:
+		// LeaderWorkerSet (leaderworkerset.x-k8s.io/v1) uses condition=Available
+		return "condition=Available"
+	case slurm.WorkloadTypeTrainJob:
+		// Kubeflow Trainer v2 (trainer.kubeflow.org/v1alpha1) uses condition=Complete
+		return "condition=Complete"
 	case slurm.WorkloadTypevLLM:
 		// Deployments use condition=available
 		return "condition=available"
