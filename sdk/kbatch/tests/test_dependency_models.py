@@ -7,7 +7,7 @@ round-trip serialization, recursive deserialization, and JobSpec integration.
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from hpcparser.models import DependencyExpr, JobSpec
+from kbatch.models import DependencyExpr, JobSpec
 
 
 # ---------------------------------------------------------------------------

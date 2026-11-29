@@ -2,6 +2,7 @@ package translate
 
 import (
 	"fmt"
+	"strings"
 
 	rayv1 "github.com/ray-project/kuberay/ray-operator/apis/ray/v1"
 	"github.com/sanjeevrg89/kbatch/pkg/slurm"
@@ -260,8 +261,10 @@ func buildRayResources(spec *slurm.JobSpec) corev1.ResourceList {
 	// Add GPU resources
 	if spec.GPUsPerNode > 0 {
 		resources["nvidia.com/gpu"] = resource.MustParse(fmt.Sprintf("%d", spec.GPUsPerNode))
-		// Add EFA for distributed GPU workloads
-		resources["vpc.amazonaws.com/efa"] = resource.MustParse("1")
+		// Add EFA only when targeting AWS cloud profile
+		if strings.EqualFold(DefaultFrameworkConfig().CloudProfile, "aws") {
+			resources["vpc.amazonaws.com/efa"] = resource.MustParse("1")
+		}
 	}
 
 	return resources

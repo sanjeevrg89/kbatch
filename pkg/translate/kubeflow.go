@@ -2,6 +2,7 @@ package translate
 
 import (
 	"fmt"
+	"strings"
 
 	tfjobv1 "github.com/kubeflow/training-operator/pkg/apis/kubeflow.org/v1"
 	"github.com/sanjeevrg89/kbatch/pkg/slurm"
@@ -239,7 +240,9 @@ func buildKubeflowResources(spec *slurm.JobSpec) corev1.ResourceList {
 
 	if spec.GPUsPerNode > 0 {
 		resources["nvidia.com/gpu"] = resource.MustParse(fmt.Sprintf("%d", spec.GPUsPerNode))
-		resources["vpc.amazonaws.com/efa"] = resource.MustParse("1")
+		if strings.EqualFold(DefaultFrameworkConfig().CloudProfile, "aws") {
+			resources["vpc.amazonaws.com/efa"] = resource.MustParse("1")
+		}
 	}
 
 	return resources

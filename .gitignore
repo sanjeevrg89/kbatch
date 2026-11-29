@@ -3,8 +3,8 @@ bin/
 /kbatch
 /kbatch-playground
 /hpcparser
-sdk/hpcparser/src/hpcparser/bin/hpcparser-*
-!sdk/hpcparser/src/hpcparser/bin/.gitkeep
+sdk/kbatch/src/kbatch/bin/kbatch-*
+!sdk/kbatch/src/kbatch/bin/.gitkeep
 
 # Go test & coverage outputs
 coverage.out

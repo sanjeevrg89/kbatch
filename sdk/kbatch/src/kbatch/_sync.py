@@ -340,3 +340,99 @@ def _parse_validation_errors(stderr: str) -> List:
             ))
 
     return errors
+
+
+def k8s(
+    script: str,
+    *,
+    workload_type: Optional[str] = None,
+    namespace: str = "default",
+    cloud: str = "generic",
+    image: Optional[str] = None,
+    pvc: Optional[str] = None,
+    scheduler: Optional[str] = None,
+    strict: bool = False,
+    timeout: int = 30,
+) -> str:
+    """Compile an HPC job script into a Kubernetes manifest YAML string."""
+    binary_path = get_binary_path()
+    args = ["k8s", "--namespace", namespace, "--cloud", cloud]
+    if workload_type:
+        args.extend(["--type", workload_type])
+    if image:
+        args.extend(["--image", image])
+    if pvc:
+        args.extend(["--pvc", pvc])
+    if scheduler:
+        args.extend(["--scheduler", scheduler])
+    if strict:
+        args.append("--strict")
+
+    try:
+        result = subprocess.run(
+            [str(binary_path)] + args,
+            input=script,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise TimeoutError(timeout) from e
+    if result.returncode != 0:
+        raise SubprocessError(return_code=result.returncode, stderr=result.stderr.strip())
+    return result.stdout
+
+
+def intelligence(
+    script: str,
+    *,
+    modules: Optional[List[str]] = None,
+    workload_type: Optional[str] = None,
+    scheduler: Optional[str] = None,
+    output_format: str = "json",
+    fail_on: Optional[str] = None,
+    timeout: int = 30,
+) -> dict:
+    """Run the 10-module kbatch intelligence engine and return the structured dict."""
+    args = ["intelligence", "--format", output_format]
+    if modules:
+        args.extend(["--modules", ",".join(modules)])
+    if workload_type:
+        args.extend(["--type", workload_type])
+    if scheduler:
+        args.extend(["--scheduler", scheduler])
+    if fail_on:
+        args.extend(["--fail-on", fail_on])
+    return _run_binary(args, script, timeout=timeout)
+
+
+def convert(
+    script: str,
+    *,
+    to_scheduler: str,
+    from_scheduler: Optional[str] = None,
+    strict: bool = False,
+    timeout: int = 30,
+) -> str:
+    """Convert an HPC job script between any two supported schedulers."""
+    binary_path = get_binary_path()
+    args = ["convert", "--to", to_scheduler]
+    if from_scheduler:
+        args.extend(["--from", from_scheduler])
+    if strict:
+        args.append("--strict")
+    try:
+        result = subprocess.run(
+            [str(binary_path)] + args,
+            input=script,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as e:
+        raise TimeoutError(timeout) from e
+    if result.returncode != 0:
+        raise SubprocessError(return_code=result.returncode, stderr=result.stderr.strip())
+    return result.stdout

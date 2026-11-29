@@ -3,7 +3,7 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "hpcparser"
+name = "kbatch"
 version = "0.1.0"
 description = "Python SDK for parsing HPC job scripts"
 readme = "README.md"
@@ -44,7 +44,7 @@ Homepage = "https://github.com/sanjeevrg89/kbatch"
 where = ["src"]
 
 [tool.setuptools.package-data]
-hpcparser = ["bin/*"]
+kbatch = ["bin/*"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

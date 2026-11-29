@@ -31,21 +31,21 @@ Supported Schedulers (8):
   Slurm (#SBATCH), PBS (#PBS), LSF (#BSUB), Grid Engine (#$),
   HTCondor (.sub), LoadLeveler (#@), Symphony (#SYM), Flux (#flux:)
 
-Kubernetes Targets (12):
-  PyTorchJob, TFJob, JAXJob, XGBoostJob, MPIJob,
-  RayJob, RayService, DaskJob, SparkApplication,
-  vLLM Deployment, InferenceService, Job
+Kubernetes Targets (15):
+  PyTorchJob, TFJob, JAXJob, XGBoostJob, MPIJob, TrainJob (Kubeflow v2),
+  JobSet, LeaderWorkerSet (lws), RayJob, RayService, DaskCluster,
+  SparkApplication, vLLM Deployment, InferenceService, Job (Indexed for --array)
 
 Examples:
-  kbatch parse job.sh                         Parse any HPC script to JSON
-  kbatch intelligence job.sh                  Run 10-module pre-flight analysis
-  kbatch k8s job.sh                           Auto-detect → portable K8s manifest
-  kbatch k8s job.sh --cloud aws --namespace ml Cloud-profiled K8s manifest
-  kbatch convert --to pbs job.sh              Cross-scheduler translation
-  kbatch apply job.sh                         Apply directly to Kubernetes
-  kbatch deploy job.sh                        Deploy to cloud via SkyPilot
-  kbatch detect job.sh                        Identify scheduler type
-  cat job.sh | kbatch k8s --type rayjob       Pipe support`,
+  kbatch parse job.sh                            Parse any HPC script to JSON
+  kbatch intelligence job.sh --format sarif      Emit SARIF 2.1.0 for GitHub Code Scanning
+  kbatch intelligence job.sh --fail-on high      CI pre-flight security & OOM gate
+  kbatch k8s job.sh --type jobset --explain      Emit JobSet + migration diagnostics
+  kbatch k8s job.sh --type lws                   Emit LeaderWorkerSet for multi-host LLM serving
+  kbatch k8s job.sh --cloud aws --namespace ml   Cloud-profiled K8s manifest
+  kbatch convert --to pbs job.sh                 Cross-scheduler translation
+  kbatch apply job.sh                            Apply directly to Kubernetes
+  cat job.sh | kbatch k8s --type trainjob        Pipe support`,
 	Version: version,
 }
 

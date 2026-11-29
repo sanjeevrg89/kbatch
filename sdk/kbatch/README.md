@@ -5,7 +5,7 @@ Python wrapper for the hpcparser Go binary. Parse, detect, and validate HPC job 
 ## Installation
 
 ```bash
-pip install hpcparser
+pip install kbatch
 ```
 
 **Requirements:** Python 3.9+ and `pydantic>=2.0`.
@@ -17,7 +17,7 @@ The hpcparser Go binary must be available. It is bundled inside the wheel for su
 ### Parse a job script
 
 ```python
-from hpcparser import parse
+from kbatch import parse
 
 script = """#!/bin/bash
 #SBATCH --job-name=my-simulation
@@ -44,7 +44,7 @@ print(f"Walltime: {spec.walltime_timedelta}")  # 2:00:00
 ### Detect scheduler type
 
 ```python
-from hpcparser import detect
+from kbatch import detect
 
 script = """#!/bin/bash
 #PBS -N my-job
@@ -62,7 +62,7 @@ print(f"Reasons: {result.reasons}")
 ### Validate a script
 
 ```python
-from hpcparser import validate
+from kbatch import validate
 
 script = """#!/bin/bash
 #SBATCH --job-name=test
@@ -84,7 +84,7 @@ All functions have async counterparts for use in async web frameworks (FastAPI, 
 
 ```python
 import asyncio
-from hpcparser import parse_async, detect_async, validate_async
+from kbatch import parse_async, detect_async, validate_async
 
 async def process_scripts(scripts: list[str]):
     # Parse multiple scripts concurrently
@@ -101,7 +101,7 @@ asyncio.run(process_scripts(["#!/bin/bash\n#SBATCH -N 2"]))
 
 ```python
 import asyncio
-from hpcparser import detect_async, validate_async
+from kbatch import detect_async, validate_async
 
 async def check_script(script: str):
     result = await detect_async(script)
@@ -166,7 +166,7 @@ Use `spec.walltime_timedelta` for a human-readable `timedelta`.
 All errors inherit from `HPCParserError`:
 
 ```python
-from hpcparser import parse, HPCParserError, ParseError, TimeoutError
+from kbatch import parse, HPCParserError, ParseError, TimeoutError
 
 try:
     spec = parse(script, timeout=10)

@@ -13,10 +13,10 @@ carbon footprint. All before your workload touches a GPU.
 
 [![Go](https://img.shields.io/badge/Go-1.25+-00ADD8?logo=go)](https://go.dev)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/Tests-730%2B_passing-brightgreen)]()
+[![Tests](https://img.shields.io/badge/Tests-750%2B_passing-brightgreen)]()
 [![Intelligence](https://img.shields.io/badge/Intelligence-10_modules-blueviolet)]()
 [![Schedulers](https://img.shields.io/badge/Schedulers-8_supported-blue)]()
-[![K8s Targets](https://img.shields.io/badge/K8s_Targets-12_types-green)]()
+[![K8s Targets](https://img.shields.io/badge/K8s_Targets-15_types-green)]()
 
 [Quick Start](#quick-start) · [Intelligence](#intelligence-engine) · [K8s Translation](#kubernetes-translation) · [CLI Commands](#all-commands) · [Architecture](#architecture)
 
@@ -30,11 +30,12 @@ Other tools translate HPC scripts. kbatch is the only platform that **thinks abo
 
 | Capability | Others | kbatch |
 |---|---|---|
-| Parse HPC directives | Yes | Yes -- 8 schedulers, 12 K8s targets |
+| Parse HPC directives | Yes | Yes -- 8 schedulers, 15 K8s targets (incl. JobSet, LWS, TrainJob) |
 | Detect framework | Basic | Deep -- inspects imports, model size, data patterns |
 | Optimize parallel strategy | No | FSDP/DDP/ZeRO/Pipeline/Tensor selection |
 | Predict GPU memory | No | Sharding-aware VRAM estimation (FSDP/ZeRO/TP/LoRA) with OOM risk |
-| Security scanning | No | Credential detection (AWS/HF/GitHub/API keys), `curl\|sh`, deps |
+| Security scanning | No | Bash AST (`mvdan.cc/sh`) + credentials + `curl\|sh` + SARIF 2.1.0 |
+| CI/CD pre-flight gates | No | `--format json\|sarif`, `--fail-on critical\|high`, `k8s --explain --strict` |
 | Cost estimation | No | 5-cloud comparison (A100/H100/H200/B200/L40S) with spot pricing |
 | Checkpoint tuning | No | Backend selection, interval, sharding, async |
 | Elastic training | No | Auto-scaling with rendezvous configuration |
@@ -144,10 +145,13 @@ $ kbatch intelligence examples/scripts/llama-finetune.sh
   ============================================================
 ```
 
-Run specific modules:
+Run specific modules, emit JSON/SARIF, or enforce CI policy gates:
 
 ```bash
 kbatch intelligence train.sh --modules security,cost,memory
+kbatch intelligence train.sh --format json
+kbatch intelligence train.sh --format sarif > kbatch.sarif
+kbatch intelligence train.sh --fail-on high        # Non-zero exit on HIGH/CRITICAL findings or OOM
 ```
 
 See the [Intelligence Guide](docs/guides/intelligence.md) for detailed documentation of each module.
@@ -179,11 +183,14 @@ $ kbatch detect examples/scripts/llama-finetune.sh
 }
 ```
 
-### Output: 12 Kubernetes Workload Types
+### Output: 15 Kubernetes Workload Types
 
-| Framework Detected | K8s Resource Generated | Trigger Pattern |
-|--------------------|----------------------|-----------------|
+| Framework / Target | K8s Resource Generated | API / Trigger |
+|--------------------|----------------------|---------------|
 | PyTorch DDP | `PyTorchJob` | `torch.distributed`, `torchrun` |
+| Kubeflow Trainer v2 | `TrainJob` | `--type trainjob` (`trainer.kubeflow.org/v1alpha1`) |
+| Multi-node SPMD / AI | `JobSet` | `--type jobset` (`jobset.x-k8s.io/v1alpha2`) |
+| Multi-host LLM Serving | `LeaderWorkerSet` | `--type lws` (`leaderworkerset.x-k8s.io/v1`) |
 | TensorFlow | `TFJob` | `tf.distribute`, `tensorflow` |
 | JAX | `JAXJob` | `jax.pmap`, `jax.distributed` |
 | XGBoost | `XGBoostJob` | `xgboost.dask`, `xgb.train` |
@@ -191,10 +198,10 @@ $ kbatch detect examples/scripts/llama-finetune.sh
 | Ray | `RayJob` | `ray.init`, `ray start` |
 | Ray Serve | `RayService` | `ray.serve` |
 | Spark | `SparkApplication` | `spark-submit`, `pyspark` |
-| Dask | `DaskJob` | `dask.distributed` |
+| Dask | `DaskCluster` | `dask.distributed` |
 | vLLM | `Deployment` | `vllm serve`, `vllm.entrypoints` |
 | KServe | `InferenceService` | `kserve`, model serving patterns |
-| Generic | `Job` | Everything else |
+| Generic / `--array` | `Job` (Indexed Job) | Everything else (`completionMode: Indexed` for arrays) |
 
 ---
 
@@ -220,11 +227,13 @@ srun python train.py --distributed                 containers:
 ```
 
 ```bash
-kbatch k8s train.sh                                    # Auto-detect framework, portable K8s YAML
+kbatch k8s train.sh --explain                          # Emit portable YAML + migration diagnostics
+kbatch k8s train.sh --type jobset --namespace ml       # Kubernetes JobSet (jobset.x-k8s.io/v1alpha2)
+kbatch k8s serve.sh --type lws                         # LeaderWorkerSet for multi-host LLM serving
+kbatch k8s train.sh --type trainjob                    # Kubeflow Trainer v2 TrainJob
 kbatch k8s train.sh --cloud aws --namespace ml         # AWS profile (EFA, FSx Lustre, Karpenter)
 kbatch k8s train.sh --cloud gcp --pvc training-data    # GKE profile with custom PVC
-kbatch k8s train.sh --type mpijob --image my/mpi:v1    # Override workload type & image
-kbatch k8s train.sh -o manifest.yaml                   # Write to file
+kbatch k8s train.sh --strict -o manifest.yaml          # Fail on lossy migration warnings
 ```
 
 ### One-Command Deploy
@@ -335,33 +344,32 @@ $ kbatch coverage matrix --concept memory        # Filter by concept
 ## Python SDK
 
 ```bash
-pip install hpcparser
+pip install kbatch
 ```
 
 ```python
-from hpcparser import parse, detect, validate
+from kbatch import parse, detect, validate, k8s, intelligence, convert
 
-# Detect scheduler type
-result = detect(open("train.sh").read())
-print(result.scheduler)       # "slurm"
-print(result.confidence)      # 0.98
+script = open("examples/scripts/llama-finetune.sh").read()
 
-# Parse to structured spec
-spec = parse(open("train.sh").read(), scheduler="slurm")
-print(spec.job_name)          # "ml-training"
-print(spec.gpu_count)         # 4
-print(spec.node_count)        # 2
+# Detect scheduler & parse to unified JobSpec IR
+result = detect(script)
+spec = parse(script)
 
-# Validate syntax
-v = validate(open("train.sh").read())
-print(v.valid)                # True
+# Compile to Kubernetes JobSet YAML or another HPC scheduler
+manifest = k8s(script, workload_type="jobset", namespace="ml")
+pbs_script = convert(script, to_scheduler="pbs")
+
+# Run all 10 pre-flight intelligence modules as structured JSON
+report = intelligence(script)
+print(report["memory"]["EstimatedVRAMGB"], report["security"]["score"])
 ```
 
 Async support:
 
 ```python
 import asyncio
-from hpcparser import parse_async
+from kbatch import parse_async
 
 spec = asyncio.run(parse_async(script))
 ```
@@ -423,7 +431,7 @@ cd kbatch && make build
 **Python SDK**:
 
 ```bash
-pip install hpcparser
+pip install kbatch
 ```
 
 **Docker**:
@@ -485,7 +493,7 @@ The intelligence engine operates on the same IR as the translators. Every module
 is stateless, independently testable, and follows the same contract: accept a
 `JobSpec` + `WorkloadType`, return a typed decision with recommendations.
 
-**730+ tests. 10 intelligence modules. 8 schedulers. 12 K8s targets. 19 CLI commands. Single static binary.**
+**750+ tests. 10 intelligence modules. 8 schedulers. 15 K8s targets. 19 CLI commands. Single static binary.**
 
 ---
 

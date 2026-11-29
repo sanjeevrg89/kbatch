@@ -65,6 +65,15 @@ func TranslateJob(spec *slurm.JobSpec, workloadType slurm.WorkloadType) (runtime
 	case slurm.WorkloadTypeKServe:
 		obj, err = SlurmToInferenceService(spec)
 
+	case slurm.WorkloadTypeJobSet:
+		obj, err = SlurmToJobSet(spec)
+
+	case slurm.WorkloadTypeLeaderWorkerSet:
+		obj, err = SlurmToLeaderWorkerSet(spec)
+
+	case slurm.WorkloadTypeTrainJob:
+		obj, err = SlurmToTrainJob(spec)
+
 	case slurm.WorkloadTypeGenericBatch:
 		obj, err = SlurmToBatchJob(spec)
 
@@ -229,6 +238,21 @@ func injectEnvVars(obj runtime.Object, envVars []corev1.EnvVar) {
 		for i := range o.Spec.Predictor.Containers {
 			o.Spec.Predictor.Containers[i].Env = append(o.Spec.Predictor.Containers[i].Env, envVars...)
 		}
+
+	// --- Modern AI CRDs ---
+	case *JobSet:
+		for i := range o.Spec.ReplicatedJobs {
+			injectEnvIntoTemplate(&o.Spec.ReplicatedJobs[i].Template.Spec.Template, envVars)
+		}
+	case *LeaderWorkerSet:
+		if o.Spec.LeaderWorkerTemplate.LeaderTemplate != nil {
+			injectEnvIntoTemplate(o.Spec.LeaderWorkerTemplate.LeaderTemplate, envVars)
+		}
+		injectEnvIntoTemplate(&o.Spec.LeaderWorkerTemplate.WorkerTemplate, envVars)
+	case *TrainJob:
+		if o.Spec.Trainer != nil {
+			o.Spec.Trainer.Env = mergeEnvVars(o.Spec.Trainer.Env, envVars)
+		}
 	}
 }
 
@@ -290,18 +314,21 @@ func applyOrchestrationAnnotations(obj runtime.Object, annotations map[string]st
 // GetRecommendedTranslator suggests the best translator for a given workload
 func GetRecommendedTranslator(workloadType slurm.WorkloadType) string {
 	recommendations := map[slurm.WorkloadType]string{
-		slurm.WorkloadTypePyTorch:    "Kubeflow Training Operator (PyTorchJob)",
-		slurm.WorkloadTypeTensorFlow: "Kubeflow Training Operator (TFJob)",
-		slurm.WorkloadTypeJAX:        "Kubeflow Training Operator (JAXJob)",
-		slurm.WorkloadTypeXGBoost:    "Kubeflow Training Operator (XGBoostJob)",
-		slurm.WorkloadTypeMPI:        "MPI Operator (MPIJob)",
-		slurm.WorkloadTypeRay:        "KubeRay (RayJob)",
-		slurm.WorkloadTypeRayTrain:   "KubeRay (RayJob with Ray Train)",
-		slurm.WorkloadTypeRayServe:   "KubeRay (RayService)",
-		slurm.WorkloadTypeDask:       "Dask Operator (DaskJob)",
-		slurm.WorkloadTypeSpark:      "Spark Operator (SparkApplication)",
-		slurm.WorkloadTypevLLM:       "vLLM Deployment",
-		slurm.WorkloadTypeKServe:     "KServe (InferenceService)",
+		slurm.WorkloadTypePyTorch:         "Kubeflow Training Operator (PyTorchJob)",
+		slurm.WorkloadTypeTensorFlow:      "Kubeflow Training Operator (TFJob)",
+		slurm.WorkloadTypeJAX:             "Kubeflow Training Operator (JAXJob)",
+		slurm.WorkloadTypeXGBoost:         "Kubeflow Training Operator (XGBoostJob)",
+		slurm.WorkloadTypeMPI:             "MPI Operator (MPIJob)",
+		slurm.WorkloadTypeRay:             "KubeRay (RayJob)",
+		slurm.WorkloadTypeRayTrain:        "KubeRay (RayJob with Ray Train)",
+		slurm.WorkloadTypeRayServe:        "KubeRay (RayService)",
+		slurm.WorkloadTypeDask:            "Dask Operator (DaskJob)",
+		slurm.WorkloadTypeSpark:           "Spark Operator (SparkApplication)",
+		slurm.WorkloadTypevLLM:            "vLLM Deployment",
+		slurm.WorkloadTypeKServe:          "KServe (InferenceService)",
+		slurm.WorkloadTypeJobSet:          "Kubernetes JobSet (jobset.x-k8s.io/v1alpha2)",
+		slurm.WorkloadTypeLeaderWorkerSet: "LeaderWorkerSet (leaderworkerset.x-k8s.io/v1)",
+		slurm.WorkloadTypeTrainJob:        "Kubeflow Trainer v2 (TrainJob)",
 	}
 
 	if rec, ok := recommendations[workloadType]; ok {

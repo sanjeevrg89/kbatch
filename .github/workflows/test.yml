@@ -81,6 +81,46 @@ jobs:
           fi
 
   # ============================================================================
+  # K8S SCHEMA & SARIF VALIDATION JOB
+  # ============================================================================
+  k8s-validate:
+    name: K8s Schema (kubeconform) & SARIF Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build kbatch
+        run: go build -o /tmp/kbatch ./cmd/kbatch
+
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar -xz -C /tmp
+          chmod +x /tmp/kubeconform
+
+      - name: Validate generated core K8s manifests with kubeconform
+        run: |
+          mkdir -p /tmp/manifests
+          /tmp/kbatch k8s examples/scripts/openfoam-sim.sh --type job --namespace ml > /tmp/manifests/job.yaml
+          /tmp/kbatch k8s examples/scripts/vllm-serve.sh --type vllm --namespace ml > /tmp/manifests/vllm.yaml
+          /tmp/kubeconform -strict -summary /tmp/manifests/job.yaml /tmp/manifests/vllm.yaml
+
+      - name: Validate modern AI CRD emissions (JobSet, LWS, TrainJob) & SARIF
+        run: |
+          /tmp/kbatch k8s examples/scripts/llama-finetune.sh --type jobset --explain > /tmp/manifests/jobset.yaml
+          /tmp/kbatch k8s examples/scripts/vllm-serve.sh --type lws --explain > /tmp/manifests/lws.yaml
+          /tmp/kbatch k8s examples/scripts/llama-finetune.sh --type trainjob --explain > /tmp/manifests/trainjob.yaml
+          /tmp/kbatch intelligence examples/scripts/insecure-train.sh --format sarif > /tmp/kbatch.sarif
+          python3 -c 'import json; d=json.load(open("/tmp/kbatch.sarif")); assert d["version"]=="2.1.0" and len(d["runs"][0]["results"])>0'
+
+  # ============================================================================
   # FUZZ JOB - Quick fuzz tests for parser robustness
   # ============================================================================
   fuzz:
@@ -135,17 +175,17 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: 'pip'
 
-      - name: Build hpcparser binary for Python SDK
+      - name: Build kbatch binary for Python SDK
         run: |
-          go build -o "${{ runner.temp }}/hpcparser" ./cmd/kbatch
+          go build -o "${{ runner.temp }}/kbatch" ./cmd/kbatch
           echo "${{ runner.temp }}" >> "$GITHUB_PATH"
 
       - name: Install Python SDK dependencies
-        working-directory: sdk/hpcparser
+        working-directory: sdk/kbatch
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
 
       - name: Run Python SDK tests
-        working-directory: sdk/hpcparser
-        run: pytest --cov=src/hpcparser --cov-report=term --cov-report=xml tests/
+        working-directory: sdk/kbatch
+        run: pytest --cov=src/kbatch --cov-report=term --cov-report=xml tests/

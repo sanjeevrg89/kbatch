@@ -7,13 +7,13 @@ from unittest.mock import patch, MagicMock
 import sys
 sys.path.insert(0, '/Users/lifeiscrazy/Documents/quantumhpc/sdk/hpcparser/src')
 
-from hpcparser import (
+from kbatch import (
     parse, parse_detailed, JobSpec, ParseError, SubprocessError,
     ParseResult, ParseDiagnostic, ParseCoverage, SourceLoc,
 )
 
 
-from hpcparser._sync import _run_binary
+from kbatch._sync import _run_binary
 
 
 # Sample Slurm script for testing
@@ -154,7 +154,7 @@ class TestParse:
         mock_binary_path.return_value = tmp_path / "hpcparser"
         mock_run.side_effect = subprocess.TimeoutExpired(cmd="timeout")
 
-        from hpcparser.errors import TimeoutError as PyTimeoutError
+        from kbatch.errors import TimeoutError as PyTimeoutError
 
         with pytest.raises(PyTimeoutError):
             parse(SLURM_SCRIPT, timeout=1)
@@ -167,7 +167,7 @@ class TestParse:
         # The binary doesn't exist
         (tmp_path / "hpcparser").unlink(missing_ok=True)
 
-        from hpcparser.errors import BinaryNotFoundError
+        from kbatch.errors import BinaryNotFoundError
 
         with pytest.raises(BinaryNotFoundError):
             parse(SLURM_SCRIPT)
@@ -263,7 +263,7 @@ class TestParseResultModels:
 
     def test_backward_compat_directive_without_column(self):
         """Test Directive deserialization without column fields (older Go binary)."""
-        from hpcparser.models import Directive
+        from kbatch.models import Directive
 
         # Old format: no column/end_column fields
         data = {
@@ -319,7 +319,7 @@ class TestParseResultModels:
 
     def test_parse_detailed_import(self):
         """Verify parse_detailed and parse_detailed_async are importable."""
-        from hpcparser import parse_detailed, parse_detailed_async
+        from kbatch import parse_detailed, parse_detailed_async
         assert callable(parse_detailed)
         assert callable(parse_detailed_async)
 

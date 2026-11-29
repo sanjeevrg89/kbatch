@@ -6,7 +6,7 @@ asyncio.create_subprocess_exec for non-blocking execution.
 
 Example:
     >>> import asyncio
-    >>> from hpcparser import parse_async, detect_async, validate_async
+    >>> from kbatch import parse_async, detect_async, validate_async
     >>>
     >>> async def main():
     ...     spec = await parse_async(script, scheduler="slurm")
@@ -122,7 +122,7 @@ async def parse_async(
 
     Example:
         >>> import asyncio
-        >>> from hpcparser import parse_async
+        >>> from kbatch import parse_async
         >>>
         >>> script = '''#!/bin/bash
         ... #SBATCH --job-name=test
@@ -175,7 +175,7 @@ async def parse_detailed_async(
 
     Example:
         >>> import asyncio
-        >>> from hpcparser import parse_detailed_async
+        >>> from kbatch import parse_detailed_async
         >>>
         >>> async def main():
         ...     result = await parse_detailed_async(script)
@@ -262,7 +262,7 @@ async def detect_async(
 
     Example:
         >>> import asyncio
-        >>> from hpcparser import detect_async
+        >>> from kbatch import detect_async
         >>>
         >>> script = '''#!/bin/bash
         ... #SBATCH --job-name=test'''
@@ -306,7 +306,7 @@ async def validate_async(
 
     Example:
         >>> import asyncio
-        >>> from hpcparser import validate_async
+        >>> from kbatch import validate_async
         >>>
         >>> script = '''#!/bin/bash
         ... #SBATCH --job-name=test'''

@@ -3,7 +3,7 @@
 A native-feeling Python wrapper around the hpcparser Go binary.
 
 Example usage:
-    >>> from hpcparser import parse, detect, validate
+    >>> from kbatch import parse, detect, validate
     >>>
     >>> # Parse a job script
     >>> spec = parse(script_content, scheduler="slurm")
@@ -21,7 +21,7 @@ Example usage:
 
 Async API:
     >>> import asyncio
-    >>> from hpcparser import parse_async
+    >>> from kbatch import parse_async
     >>>
     >>> spec = asyncio.run(parse_async(script_content))
 """
@@ -65,7 +65,7 @@ from .errors import (
 from . import envvar
 
 # Sync functions
-from ._sync import parse, parse_detailed, detect, validate
+from ._sync import parse, parse_detailed, detect, validate, k8s, intelligence, convert
 # Async functions
 from ._async import parse_async, parse_detailed_async, detect_async, validate_async
 __all__ = [
@@ -76,6 +76,9 @@ __all__ = [
     "parse_detailed",
     "detect",
     "validate",
+    "k8s",
+    "intelligence",
+    "convert",
     # Async functions
     "parse_async",
     "parse_detailed_async",

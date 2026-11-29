@@ -34,6 +34,7 @@ func IRToSlurmSpec(irSpec *ir.JobSpec) *slurm.JobSpec {
 		Email:        irSpec.MailUser,
 		MailType:     irSpec.MailType,
 		Constraint:   irSpec.Constraints,
+		ArraySpec:    irSpec.ArrayIndex,
 	}
 
 	// Map dependencies: join the slice into the comma-separated format Slurm uses.
@@ -83,6 +84,10 @@ var workloadTypeMap = map[string]slurm.WorkloadType{
 	"vllm":             slurm.WorkloadTypevLLM,
 	"kserve":           slurm.WorkloadTypeKServe,
 	"inferenceservice": slurm.WorkloadTypeKServe,
+	"jobset":           slurm.WorkloadTypeJobSet,
+	"leaderworkerset":  slurm.WorkloadTypeLeaderWorkerSet,
+	"lws":              slurm.WorkloadTypeLeaderWorkerSet,
+	"trainjob":         slurm.WorkloadTypeTrainJob,
 	"job":              slurm.WorkloadTypeGenericBatch,
 	"batch":            slurm.WorkloadTypeGenericBatch,
 }

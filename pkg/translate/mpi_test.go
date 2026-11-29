@@ -110,10 +110,9 @@ func TestSlurmToMPIJob_MultiNode(t *testing.T) {
 		t.Errorf("Expected 16 CPUs, got %d", cpuRequest.Value())
 	}
 
-	// Test EFA resources
-	efaRequest := launcherContainer.Resources.Requests["vpc.amazonaws.com/efa"]
-	if efaRequest.Value() != 1 {
-		t.Errorf("Expected 1 EFA, got %d", efaRequest.Value())
+	// Generic profile should not require AWS EFA devices
+	if _, hasEFA := launcherContainer.Resources.Requests["vpc.amazonaws.com/efa"]; hasEFA {
+		t.Error("Expected no AWS EFA resource in generic cloud profile")
 	}
 
 	// Test launcher environment variables

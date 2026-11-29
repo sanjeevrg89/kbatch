@@ -4,7 +4,7 @@ Ensures Python SDK models correctly deserialize Go JSON output,
 especially fields with camelCase aliases.
 """
 
-from hpcparser.models import JobSpec
+from kbatch.models import JobSpec
 
 
 def test_jobspec_gpu_type_from_go_json():

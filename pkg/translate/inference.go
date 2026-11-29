@@ -3,6 +3,7 @@ package translate
 import (
 	"fmt"
 
+	"github.com/sanjeevrg89/kbatch/pkg/hpcparser/ir"
 	"github.com/sanjeevrg89/kbatch/pkg/slurm"
 	appsv1 "k8s.io/api/apps/v1"
 	batchv1 "k8s.io/api/batch/v1"
@@ -199,16 +200,69 @@ func SlurmToVLLMDeployment(spec *slurm.JobSpec) (runtime.Object, error) {
 	return deployment, nil
 }
 
-// SlurmToBatchJob converts a Slurm JobSpec to a generic Kubernetes Batch Job
+// SlurmToBatchJob converts a Slurm JobSpec to a Kubernetes Batch Job.
+// When spec.ArraySpec is present (e.g., "1-100%10"), it compiles natively into
+// a Kubernetes Indexed Job with completions, parallelism throttle, and
+// SLURM_ARRAY_TASK_ID wired to JOB_COMPLETION_INDEX.
 func SlurmToBatchJob(spec *slurm.JobSpec) (runtime.Object, error) {
 	parallelism := int32(spec.Nodes)
 	if parallelism < 1 {
 		parallelism = 1
 	}
 	completions := parallelism
+	var completionMode *batchv1.CompletionMode
 
 	resources := buildBatchResources(spec)
 	envVars := buildBatchEnvironment(spec)
+
+	if spec.ArraySpec != "" {
+		if parsed, err := ir.ParseArraySpec(spec.ArraySpec); err == nil {
+			total := parsed.Count()
+			if total > 0 {
+				completions = int32(total)
+				if parsed.Throttle > 0 {
+					parallelism = int32(parsed.Throttle)
+				} else if completions > 10 {
+					parallelism = 10
+				} else {
+					parallelism = completions
+				}
+				indexed := batchv1.IndexedCompletion
+				completionMode = &indexed
+				envVars = append(envVars,
+					corev1.EnvVar{Name: "KBATCH_ARRAY_SPEC", Value: spec.ArraySpec},
+					corev1.EnvVar{Name: "SLURM_ARRAY_TASK_COUNT", Value: fmt.Sprintf("%d", total)},
+				)
+			}
+		}
+	}
+
+	image := getContainerImage(spec, "batch", spec.GPUsPerNode > 0)
+	if image == "" {
+		image = "ubuntu:22.04"
+	}
+
+	var volumeMounts []corev1.VolumeMount
+	var volumes []corev1.Volume
+	if pvc := resolveStoragePVC(); pvc != "" {
+		volumeMounts = append(volumeMounts, corev1.VolumeMount{
+			Name:      "shared-scratch",
+			MountPath: "/scratch",
+		})
+		volumes = append(volumes, corev1.Volume{
+			Name: "shared-scratch",
+			VolumeSource: corev1.VolumeSource{
+				PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
+					ClaimName: pvc,
+				},
+			},
+		})
+	}
+
+	var tolerations []corev1.Toleration
+	if spec.GPUsPerNode > 0 {
+		tolerations = buildTolerations()
+	}
 
 	job := &batchv1.Job{
 		TypeMeta: metav1.TypeMeta{
@@ -216,8 +270,8 @@ func SlurmToBatchJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			Kind:       "Job",
 		},
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      spec.Name,
-			Namespace: "default",
+			Name:      sanitizeK8sName(spec.Name),
+			Namespace: DefaultFrameworkConfig().Namespace,
 			Labels: map[string]string{
 				"kueue.x-k8s.io/queue-name": spec.Partition,
 				"kbatch.io/cost-center":     spec.Account,
@@ -230,40 +284,28 @@ func SlurmToBatchJob(spec *slurm.JobSpec) (runtime.Object, error) {
 			},
 		},
 		Spec: batchv1.JobSpec{
-			Parallelism: &parallelism,
-			Completions: &completions,
+			Parallelism:    &parallelism,
+			Completions:    &completions,
+			CompletionMode: completionMode,
 			Template: corev1.PodTemplateSpec{
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{
 						{
 							Name:    "batch-job",
-							Image:   "ubuntu:22.04",
+							Image:   image,
 							Command: []string{"/bin/bash", "-c"},
-							Args:    []string{spec.Script},
+							Args:    []string{sanitizeScriptForContainer(spec.Script)},
 							Resources: corev1.ResourceRequirements{
 								Requests: resources,
 								Limits:   resources,
 							},
-							Env: envVars,
-							VolumeMounts: []corev1.VolumeMount{
-								{
-									Name:      "shared-scratch",
-									MountPath: "/scratch",
-								},
-							},
+							Env:          envVars,
+							VolumeMounts: volumeMounts,
 						},
 					},
-					Volumes: []corev1.Volume{
-						{
-							Name: "shared-scratch",
-							VolumeSource: corev1.VolumeSource{
-								PersistentVolumeClaim: &corev1.PersistentVolumeClaimVolumeSource{
-									ClaimName: "fsx-lustre-claim",
-								},
-							},
-						},
-					},
+					Volumes:       volumes,
 					NodeSelector:  buildNodeSelector(spec),
+					Tolerations:   tolerations,
 					RestartPolicy: corev1.RestartPolicyNever,
 				},
 			},
@@ -276,7 +318,7 @@ func SlurmToBatchJob(spec *slurm.JobSpec) (runtime.Object, error) {
 
 func buildInferenceResources(spec *slurm.JobSpec) corev1.ResourceList {
 	resources := corev1.ResourceList{
-		corev1.ResourceCPU:    resource.MustParse(fmt.Sprintf("%d", spec.CPUsPerTask)),
+		corev1.ResourceCPU:    safeCPUQuantity(spec.CPUsPerTask),
 		corev1.ResourceMemory: parseMemory(spec.Memory),
 	}
 
@@ -289,7 +331,7 @@ func buildInferenceResources(spec *slurm.JobSpec) corev1.ResourceList {
 
 func buildBatchResources(spec *slurm.JobSpec) corev1.ResourceList {
 	resources := corev1.ResourceList{
-		corev1.ResourceCPU:    resource.MustParse(fmt.Sprintf("%d", spec.CPUsPerTask)),
+		corev1.ResourceCPU:    safeCPUQuantity(spec.CPUsPerTask),
 		corev1.ResourceMemory: parseMemory(spec.Memory),
 	}
 

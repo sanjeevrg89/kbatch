@@ -100,6 +100,12 @@ func (js *JobSpec) MemoryGB() int64 {
 	// Parse number
 	var value int64
 	fmt.Sscanf(mem, "%d", &value)
+	if len(js.Memory) > 0 {
+		lastChar := js.Memory[len(js.Memory)-1]
+		if lastChar == 'T' || lastChar == 't' {
+			return value * 1024
+		}
+	}
 	return value / multiplier
 }
 
@@ -129,6 +135,10 @@ const (
 	WorkloadTypeOpenFOAM // CFD simulations
 	WorkloadTypeGROMACS  // Molecular dynamics
 	WorkloadTypeLAMMPS   // Molecular dynamics
+	// Modern AI / Kubernetes-native batch & serving CRDs
+	WorkloadTypeJobSet          // Kubernetes JobSet (jobset.x-k8s.io/v1alpha2)
+	WorkloadTypeLeaderWorkerSet // LeaderWorkerSet (leaderworkerset.x-k8s.io/v1)
+	WorkloadTypeTrainJob        // Kubeflow Trainer v2 (trainer.kubeflow.org/v1alpha1)
 	// Generic
 	WorkloadTypeGenericBatch
 )
@@ -169,6 +179,12 @@ func (w WorkloadType) String() string {
 		return "GROMACS"
 	case WorkloadTypeLAMMPS:
 		return "LAMMPS"
+	case WorkloadTypeJobSet:
+		return "JobSet"
+	case WorkloadTypeLeaderWorkerSet:
+		return "LeaderWorkerSet"
+	case WorkloadTypeTrainJob:
+		return "TrainJob"
 	case WorkloadTypeGenericBatch:
 		return "GenericBatch"
 	default:

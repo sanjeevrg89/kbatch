@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -21,6 +22,8 @@ var (
 	k8sImage     string
 	k8sPVC       string
 	k8sDryRun    bool
+	k8sExplain   bool
+	k8sStrict    bool
 )
 
 var k8sCmd = &cobra.Command{
@@ -34,19 +37,22 @@ Kubernetes resource type (PyTorchJob, MPIJob, RayJob, etc.).
 Use --type to override auto-detection when the script doesn't contain
 framework-specific imports.
 
-Supported target types:
-  pytorchjob    Kubeflow PyTorchJob
-  tfjob         Kubeflow TFJob
-  jaxjob        Kubeflow JAXJob
-  mpijob        MPI Operator MPIJob
-  xgboostjob    Kubeflow XGBoostJob
-  rayjob        KubeRay RayJob
-  rayservice    KubeRay RayService
-  daskjob       Dask Operator DaskJob
-  sparkjob      Spark Operator SparkApplication
-  vllm          vLLM Deployment
-  kserve        KServe InferenceService
-  job           Plain Kubernetes Job
+Supported target types (15):
+  pytorchjob       Kubeflow PyTorchJob
+  tfjob            Kubeflow TFJob
+  jaxjob           Kubeflow JAXJob
+  mpijob           MPI Operator MPIJob
+  xgboostjob       Kubeflow XGBoostJob
+  trainjob         Kubeflow Trainer v2 TrainJob
+  jobset           Kubernetes JobSet (jobset.x-k8s.io/v1alpha2)
+  leaderworkerset  LeaderWorkerSet (lws, multi-host LLM serving)
+  rayjob           KubeRay RayJob
+  rayservice       KubeRay RayService
+  daskjob          Dask Operator DaskCluster
+  sparkjob         Spark Operator SparkApplication
+  vllm             vLLM Deployment
+  kserve           KServe InferenceService
+  job              Kubernetes Job (Indexed Job for --array)
 
 Examples:
   kbatch k8s job.sh                    Auto-detect and generate K8s YAML
@@ -69,6 +75,8 @@ func init() {
 	k8sCmd.Flags().StringVar(&k8sImage, "image", "", "Override default container image")
 	k8sCmd.Flags().StringVar(&k8sPVC, "pvc", "", "Mount a PersistentVolumeClaim at /scratch")
 	k8sCmd.Flags().BoolVar(&k8sDryRun, "dry-run", false, "Show detection info and YAML without writing")
+	k8sCmd.Flags().BoolVar(&k8sExplain, "explain", false, "Emit structured migration diagnostics to stderr")
+	k8sCmd.Flags().BoolVar(&k8sStrict, "strict", false, "Exit non-zero if any lossy migration warnings occur")
 }
 
 func runK8s(cmd *cobra.Command, args []string) error {
@@ -137,13 +145,6 @@ func runK8s(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// Resolve workload type with priority:
-	// 1. User --type flag  2. Extensions["workloadType"]  3. Auto-detect from script body
-	workloadType, reason := translate.ResolveWorkloadType(irSpec, k8sType)
-
-	// Bridge ir.JobSpec -> slurm.JobSpec for the translate pipeline
-	slurmSpec := translate.IRToSlurmSpec(irSpec)
-
 	// Apply framework configuration (namespace, cloud profile, image, PVC)
 	fc := translate.DefaultFrameworkConfig()
 	if k8sNamespace != "" {
@@ -155,14 +156,37 @@ func runK8s(cmd *cobra.Command, args []string) error {
 	translate.SetFrameworkConfig(fc)
 	defer translate.SetFrameworkConfig(nil)
 
-	// Translate to Kubernetes object
-	obj, translateErr := translate.TranslateJob(slurmSpec, workloadType)
+	// Translate directly from ir.JobSpec with structured migration diagnostics
+	tr, translateErr := translate.TranslateIR(irSpec, k8sType)
 	if translateErr != nil {
 		return fmt.Errorf("translation error: %w", translateErr)
 	}
+	workloadType := tr.WorkloadType
+	reason := tr.Reason
+
+	// Emit migration diagnostics to stderr when --explain, --dry-run, or --strict is set
+	if k8sExplain || k8sDryRun || (k8sStrict && tr.HasWarnings()) {
+		if k8sExplain && os.Getenv("KBATCH_DIAG_JSON") == "1" {
+			b, _ := json.MarshalIndent(tr.Diagnostics, "", "  ")
+			fmt.Fprintln(os.Stderr, string(b))
+		} else if len(tr.Diagnostics) > 0 {
+			fmt.Fprintf(os.Stderr, "--- Migration Diagnostics (%d) ---\n", len(tr.Diagnostics))
+			for _, d := range tr.Diagnostics {
+				fmt.Fprintf(os.Stderr, "  [%s] %s (%s): %s\n",
+					strings.ToUpper(string(d.Severity)), d.Category, d.Field, d.Message)
+				if d.Suggestion != "" {
+					fmt.Fprintf(os.Stderr, "         -> %s\n", d.Suggestion)
+				}
+			}
+		}
+	}
+
+	if k8sStrict && tr.HasWarnings() {
+		return fmt.Errorf("strict mode: translation produced warning diagnostics (rerun with --explain for details)")
+	}
 
 	// Serialize to YAML
-	yamlBytes, serErr := translate.ToYAMLBytes(obj)
+	yamlBytes, serErr := translate.ToYAMLBytes(tr.Object)
 	if serErr != nil {
 		return fmt.Errorf("YAML serialization error: %w", serErr)
 	}

@@ -12,19 +12,20 @@ import (
 
 // SecurityScan holds the full result of scanning a script.
 type SecurityScan struct {
-	Findings []SecurityFinding
-	Score    int // 0-100 (100 = clean)
-	Summary  string
+	Findings  []SecurityFinding `json:"findings"`
+	Score     int               `json:"score"` // 0-100 (100 = clean)
+	Summary   string            `json:"summary"`
+	ASTParsed bool              `json:"ast_parsed"`
 }
 
 // SecurityFinding represents a single security issue detected in a script.
 type SecurityFinding struct {
-	Severity    SecuritySeverity
-	Category    string
-	Description string
-	Line        int
-	Evidence    string
-	Remediation string
+	Severity    SecuritySeverity `json:"severity"`
+	Category    string           `json:"category"`
+	Description string           `json:"description"`
+	Line        int              `json:"line"`
+	Evidence    string           `json:"evidence"`
+	Remediation string           `json:"remediation"`
 }
 
 // SecuritySeverity indicates how severe a finding is.
@@ -93,10 +94,14 @@ var (
 	reNPMInstall         = regexp.MustCompile(`npm\s+install\b`)
 )
 
-// ScanScript performs a line-by-line security analysis of an HPC script and
-// returns all findings plus a computed score.
+// ScanScript performs Bash AST + static secret/dependency analysis of an HPC
+// script and returns all findings plus a computed security score (0-100).
 func ScanScript(script string) *SecurityScan {
 	scan := &SecurityScan{Score: 100}
+
+	// Pass 1: Real Bash AST analysis (handles multi-line pipes, ignores echo/strings).
+	scan.ASTParsed = scanBashAST(script, scan)
+
 	lines := strings.Split(script, "\n")
 
 	for i, line := range lines {
@@ -213,17 +218,22 @@ func ScanScript(script string) *SecurityScan {
 
 		// --- 3. Privilege escalation (HIGH) ---
 		if !isComment {
-			if reSudo.MatchString(line) {
-				scan.addFinding(SeverityHigh, "privilege-escalation",
-					"Use of sudo detected",
-					lineNum, line,
-					"Avoid sudo in container scripts; configure required permissions in the Dockerfile or PodSecurityContext")
-			}
-			if reChmod777.MatchString(line) {
-				scan.addFinding(SeverityHigh, "privilege-escalation",
-					"chmod 777/a+rwx grants world-readable/writable permissions",
-					lineNum, line,
-					"Use least-privilege permissions (e.g. chmod 750) instead of 777")
+			// When Bash AST succeeded, sudo & chmod 777 are detected structurally
+			// (avoiding false positives on echo "sudo" etc.). Fall back to regex only
+			// for non-bash scripts.
+			if !scan.ASTParsed {
+				if reSudo.MatchString(line) {
+					scan.addFinding(SeverityHigh, "privilege-escalation",
+						"Use of sudo detected",
+						lineNum, line,
+						"Avoid sudo in container scripts; configure required permissions in the Dockerfile or PodSecurityContext")
+				}
+				if reChmod777.MatchString(line) {
+					scan.addFinding(SeverityHigh, "privilege-escalation",
+						"chmod 777/a+rwx grants world-readable/writable permissions",
+						lineNum, line,
+						"Use least-privilege permissions (e.g. chmod 750) instead of 777")
+				}
 			}
 			if reSetuid.MatchString(line) {
 				scan.addFinding(SeverityHigh, "privilege-escalation",
@@ -241,7 +251,7 @@ func ScanScript(script string) *SecurityScan {
 
 		// --- 4. Code injection risks (MEDIUM) ---
 		if !isComment {
-			if reEvalBash.MatchString(line) {
+			if !scan.ASTParsed && reEvalBash.MatchString(line) {
 				scan.addFinding(SeverityMedium, "code-injection",
 					"Use of eval detected; potential code injection risk",
 					lineNum, line,
@@ -322,8 +332,15 @@ func ScanScript(script string) *SecurityScan {
 	return scan
 }
 
-// addFinding appends a finding and adjusts the score.
+// addFinding appends a deduplicated finding and adjusts the score.
 func (s *SecurityScan) addFinding(severity SecuritySeverity, category, description string, line int, evidence, remediation string) {
+	// Deduplicate findings at the same line + category + description (e.g. AST + regex).
+	for _, existing := range s.Findings {
+		if existing.Line == line && existing.Category == category && existing.Description == description {
+			return
+		}
+	}
+
 	// Truncate evidence to 80 characters.
 	if len(evidence) > 80 {
 		evidence = evidence[:80]

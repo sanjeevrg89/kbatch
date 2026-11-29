@@ -4,7 +4,7 @@ Mirrors the Go envvar package (pkg/hpcparser/envvar/tables.go and patterns.go)
 so Python users can query variable equivalences without calling the Go binary.
 
 Example usage:
-    >>> from hpcparser import envvar
+    >>> from kbatch import envvar
     >>> envvar.lookup_variable("SLURM_JOB_ID", target="pbs")
     'PBS_JOBID'
     >>> envvar.classify_variable("SLURM_JOB_NAME")

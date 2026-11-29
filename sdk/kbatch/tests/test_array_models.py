@@ -7,7 +7,7 @@ round-trip serialization, count computation, and JobSpec integration.
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from hpcparser.models import ArrayRange, ArraySpec, JobSpec
+from kbatch.models import ArrayRange, ArraySpec, JobSpec
 
 
 # ---------------------------------------------------------------------------

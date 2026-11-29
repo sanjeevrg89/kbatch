@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -18,6 +19,8 @@ var (
 	intelScheduler string
 	intelModules   string
 	intelHistory   string
+	intelFormat    string
+	intelFailOn    string
 )
 
 var intelligenceCmd = &cobra.Command{
@@ -54,6 +57,8 @@ func init() {
 	intelligenceCmd.Flags().StringVarP(&intelScheduler, "scheduler", "s", "", "Source scheduler (overrides auto-detection)")
 	intelligenceCmd.Flags().StringVarP(&intelModules, "modules", "m", "", "Comma-separated list of modules to run (default: all)")
 	intelligenceCmd.Flags().StringVar(&intelHistory, "history", "", "Path to historical job records JSON (default: ~/.kbatch/history.json)")
+	intelligenceCmd.Flags().StringVarP(&intelFormat, "format", "f", "text", "Output format: text, json, sarif")
+	intelligenceCmd.Flags().StringVar(&intelFailOn, "fail-on", "", "Exit non-zero if security or OOM risk meets/exceeds: low, medium, high, critical")
 }
 
 // moduleEnabled returns true if the module should run.
@@ -114,6 +119,98 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 	workloadType, reason := translate.ResolveWorkloadType(irSpec, intelType)
 	slurmSpec := translate.IRToSlurmSpec(irSpec)
 
+	format := strings.ToLower(strings.TrimSpace(intelFormat))
+	if format == "" {
+		format = "text"
+	}
+	if format != "text" && format != "json" && format != "sarif" {
+		return fmt.Errorf("unknown --format %q (valid: text, json, sarif)", intelFormat)
+	}
+
+	report := &intelligence.Report{
+		Source:   filename,
+		Workload: workloadType.String(),
+		Reason:   reason,
+		GPUs:     slurmSpec.TotalGPUs(),
+		Nodes:    maxInt(slurmSpec.Nodes, 1),
+	}
+	if slurmSpec.TimeLimit > 0 {
+		report.Walltime = slurmSpec.TimeLimit.String()
+	}
+
+	if moduleEnabled("optimize", selected) {
+		report.ModulesRun++
+		report.Optimization = intelligence.Optimize(slurmSpec, workloadType)
+	}
+	if moduleEnabled("memory", selected) {
+		report.ModulesRun++
+		report.Memory = intelligence.PredictMemory(slurmSpec, workloadType)
+	}
+	if moduleEnabled("security", selected) {
+		report.ModulesRun++
+		report.Security = intelligence.ScanScript(scriptBody)
+	}
+	if moduleEnabled("cost", selected) {
+		report.ModulesRun++
+		report.Cost = intelligence.EstimateCost(slurmSpec, workloadType)
+	}
+	if moduleEnabled("checkpoint", selected) {
+		report.ModulesRun++
+		memPred := report.Memory
+		if memPred == nil {
+			memPred = intelligence.PredictMemory(slurmSpec, workloadType)
+		}
+		report.Checkpoint = intelligence.RecommendCheckpoint(slurmSpec, workloadType, memPred)
+	}
+	if moduleEnabled("elastic", selected) {
+		report.ModulesRun++
+		report.Elastic = intelligence.RecommendElastic(slurmSpec, workloadType)
+	}
+	if moduleEnabled("data", selected) {
+		report.ModulesRun++
+		report.Data = intelligence.OptimizeDataPipeline(slurmSpec, workloadType)
+	}
+	if moduleEnabled("profiling", selected) {
+		report.ModulesRun++
+		report.Profiling = intelligence.GenerateProfilingConfig(slurmSpec, workloadType)
+	}
+	if moduleEnabled("carbon", selected) {
+		report.ModulesRun++
+		report.Carbon = intelligence.RecommendCarbonAware(slurmSpec, workloadType)
+	}
+	var historyLoadErr error
+	if moduleEnabled("learning", selected) {
+		report.ModulesRun++
+		histPath := intelHistory
+		if histPath == "" {
+			histPath = intelligence.DefaultHistoryPath()
+		}
+		lo, loadErr := intelligence.LoadHistory(histPath)
+		if loadErr != nil {
+			historyLoadErr = loadErr
+		} else {
+			report.Learning = lo.Recommend(slurmSpec, workloadType)
+		}
+	}
+
+	switch format {
+	case "json":
+		out, mErr := json.MarshalIndent(report, "", "  ")
+		if mErr != nil {
+			return fmt.Errorf("failed to marshal JSON report: %w", mErr)
+		}
+		fmt.Println(string(out))
+		return intelligence.CheckFailThreshold(intelFailOn, report.Security, report.Memory)
+
+	case "sarif":
+		out, sErr := intelligence.ToSARIF(filename, version, report.Security, report.Memory)
+		if sErr != nil {
+			return fmt.Errorf("failed to marshal SARIF report: %w", sErr)
+		}
+		fmt.Println(string(out))
+		return intelligence.CheckFailThreshold(intelFailOn, report.Security, report.Memory)
+	}
+
 	// Header
 	fmt.Fprintf(os.Stderr, "\n")
 	printHeader("KBATCH INTELLIGENCE REPORT")
@@ -124,12 +221,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 	fmt.Fprintf(os.Stderr, "  Walltime:      %s\n", slurmSpec.TimeLimit)
 	fmt.Fprintf(os.Stderr, "\n")
 
-	moduleCount := 0
-
-	// === 1. Framework Optimization ===
-	if moduleEnabled("optimize", selected) {
-		moduleCount++
-		plan := intelligence.Optimize(slurmSpec, workloadType)
+	if report.Optimization != nil {
+		plan := report.Optimization
 		printSection("1. FRAMEWORK OPTIMIZATION")
 		fmt.Printf("  Strategy:        %s\n", plan.RecommendedStrategy)
 		fmt.Printf("  Mixed Precision: %s\n", plan.MemoryConfig.MixedPrecision)
@@ -138,10 +231,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		printRecommendations(plan.Recommendations)
 	}
 
-	// === 2. Memory Prediction ===
-	if moduleEnabled("memory", selected) {
-		moduleCount++
-		mem := intelligence.PredictMemory(slurmSpec, workloadType)
+	if report.Memory != nil {
+		mem := report.Memory
 		printSection("2. GPU MEMORY PREDICTION")
 		if mem.DetectedModel != "" {
 			fmt.Printf("  Model:           %s (~%.2fB params)\n", mem.DetectedModel, mem.ModelParamsB)
@@ -162,10 +253,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		printStringRecommendations(mem.Recommendations)
 	}
 
-	// === 3. Security Scan ===
-	if moduleEnabled("security", selected) {
-		moduleCount++
-		scan := intelligence.ScanScript(scriptBody)
+	if report.Security != nil {
+		scan := report.Security
 		printSection("3. SECURITY SCAN")
 		fmt.Printf("  Score:           %d/100\n", scan.Score)
 		fmt.Printf("  Findings:        %d\n", len(scan.Findings))
@@ -178,10 +267,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// === 4. Cost Estimation ===
-	if moduleEnabled("cost", selected) {
-		moduleCount++
-		cost := intelligence.EstimateCost(slurmSpec, workloadType)
+	if report.Cost != nil {
+		cost := report.Cost
 		printSection("4. MULTI-CLOUD COST ESTIMATE")
 		fmt.Printf("  Cheapest:        %s\n", cost.CheapestProvider)
 		fmt.Printf("  Hourly:          $%.2f/hr\n", cost.CheapestHourly)
@@ -199,11 +286,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		printStringRecommendations(cost.Recommendations)
 	}
 
-	// === 5. Checkpoint Strategy ===
-	if moduleEnabled("checkpoint", selected) {
-		moduleCount++
-		memPred := intelligence.PredictMemory(slurmSpec, workloadType)
-		ckpt := intelligence.RecommendCheckpoint(slurmSpec, workloadType, memPred)
+	if report.Checkpoint != nil {
+		ckpt := report.Checkpoint
 		printSection("5. CHECKPOINT STRATEGY")
 		fmt.Printf("  Enabled:         %v\n", ckpt.Enabled)
 		if ckpt.Enabled {
@@ -216,10 +300,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		printStringRecommendations(ckpt.Recommendations)
 	}
 
-	// === 6. Elastic Training ===
-	if moduleEnabled("elastic", selected) {
-		moduleCount++
-		elastic := intelligence.RecommendElastic(slurmSpec, workloadType)
+	if report.Elastic != nil {
+		elastic := report.Elastic
 		printSection("6. ELASTIC TRAINING")
 		fmt.Printf("  Enabled:         %v\n", elastic.Enabled)
 		if elastic.Enabled {
@@ -230,10 +312,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		printStringRecommendations(elastic.Recommendations)
 	}
 
-	// === 7. Data Pipeline ===
-	if moduleEnabled("data", selected) {
-		moduleCount++
-		data := intelligence.OptimizeDataPipeline(slurmSpec, workloadType)
+	if report.Data != nil {
+		data := report.Data
 		printSection("7. DATA PIPELINE")
 		fmt.Printf("  Optimized:       %v\n", data.DataloaderOptimized)
 		fmt.Printf("  Bottleneck:      %s\n", data.CurrentBottleneck)
@@ -243,10 +323,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// === 8. Profiling ===
-	if moduleEnabled("profiling", selected) {
-		moduleCount++
-		prof := intelligence.GenerateProfilingConfig(slurmSpec, workloadType)
+	if report.Profiling != nil {
+		prof := report.Profiling
 		printSection("8. PROFILING CONFIG")
 		fmt.Printf("  Framework:       %s\n", prof.Framework)
 		fmt.Printf("  Profile Steps:   %d (warmup: %d)\n", prof.ProfileSteps, prof.WarmupSteps)
@@ -254,10 +332,8 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		fmt.Printf("  Output:          %s\n", prof.OutputDir)
 	}
 
-	// === 9. Carbon Footprint ===
-	if moduleEnabled("carbon", selected) {
-		moduleCount++
-		carbon := intelligence.RecommendCarbonAware(slurmSpec, workloadType)
+	if report.Carbon != nil {
+		carbon := report.Carbon
 		printSection("9. CARBON FOOTPRINT")
 		fmt.Printf("  Best Region:     %s\n", carbon.RecommendedRegion)
 		fmt.Printf("  Intensity:       %.0f gCO2/kWh\n", carbon.CurrentIntensity)
@@ -278,19 +354,12 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 		printStringRecommendations(carbon.Recommendations)
 	}
 
-	// === 10. Historical Learning ===
 	if moduleEnabled("learning", selected) {
-		moduleCount++
-		histPath := intelHistory
-		if histPath == "" {
-			histPath = intelligence.DefaultHistoryPath()
-		}
-		lo, loadErr := intelligence.LoadHistory(histPath)
 		printSection("10. HISTORICAL LEARNING")
-		if loadErr != nil {
-			fmt.Printf("  Status:          history load warning (%v)\n", loadErr)
-		} else {
-			rec := lo.Recommend(slurmSpec, workloadType)
+		if historyLoadErr != nil {
+			fmt.Printf("  Status:          history load warning (%v)\n", historyLoadErr)
+		} else if report.Learning != nil {
+			rec := report.Learning
 			fmt.Printf("  Matching Runs:   %d\n", rec.BasedOnJobs)
 			fmt.Printf("  Confidence:      %.0f%%\n", rec.Confidence*100)
 			if rec.BasedOnJobs > 0 {
@@ -303,10 +372,10 @@ func runIntelligence(cmd *cobra.Command, args []string) error {
 
 	// Footer (to stdout, alongside report body)
 	fmt.Printf("\n")
-	printFooter(fmt.Sprintf("ANALYSIS COMPLETE — %d modules", moduleCount))
+	printFooter(fmt.Sprintf("ANALYSIS COMPLETE — %d modules", report.ModulesRun))
 	fmt.Printf("\n")
 
-	return nil
+	return intelligence.CheckFailThreshold(intelFailOn, report.Security, report.Memory)
 }
 
 // parseScript parses a script body using the global registry.

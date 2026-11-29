@@ -2,8 +2,8 @@
 
 import pytest
 
-from hpcparser import envvar
-from hpcparser.envvar import (
+from kbatch import envvar
+from kbatch.envvar import (
     SLURM,
     PBS,
     LSF,
@@ -221,7 +221,7 @@ class TestTableConsistency:
 
     def test_index_integrity(self):
         """Module-level indexes cover all entries."""
-        from hpcparser.envvar import _by_canonical, _by_scheduler_var
+        from kbatch.envvar import _by_canonical, _by_scheduler_var
 
         assert len(_by_canonical) == 34
         # Total indexed vars may be less than total names because

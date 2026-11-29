@@ -6,7 +6,7 @@ from unittest.mock import patch, MagicMock
 import sys
 sys.path.insert(0, '/Users/lifeiscrazy/Documents/quantumhpc/sdk/hpcparser/src')
 
-from hpcparser import validate, ValidationResult
+from kbatch import validate, ValidationResult
 
 
 # Sample script for testing

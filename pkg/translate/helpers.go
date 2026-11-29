@@ -250,6 +250,14 @@ func getDefaultImage(framework string, gpu bool) string {
 			true:  "pytorch/pytorch:2.5.0-cuda12.4-cudnn9-runtime",
 			false: "pytorch/pytorch:2.5.0-runtime",
 		},
+		"vllm": {
+			true:  "vllm/vllm-openai:v0.6.4",
+			false: "vllm/vllm-openai:v0.6.4",
+		},
+		"batch": {
+			true:  "nvidia/cuda:12.4.1-runtime-ubuntu22.04",
+			false: "ubuntu:22.04",
+		},
 		"tensorflow": {
 			true:  "tensorflow/tensorflow:2.15.0-gpu",
 			false: "tensorflow/tensorflow:2.15.0",

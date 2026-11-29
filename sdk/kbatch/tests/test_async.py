@@ -6,8 +6,8 @@ from unittest.mock import patch, MagicMock, AsyncMock
 import sys
 sys.path.insert(0, '/Users/lifeiscrazy/Documents/quantumhpc/sdk/hpcparser/src')
 
-from hpcparser import parse_async, detect_async, validate_async, JobSpec
-from hpcparser._async import _run_binary_async
+from kbatch import parse_async, detect_async, validate_async, JobSpec
+from kbatch._async import _run_binary_async
 
 
 # Sample script for testing

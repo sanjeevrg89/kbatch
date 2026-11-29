@@ -5,6 +5,7 @@ Uses importlib.resources for wheel/ZIP compatibility.
 """
 
 import platform
+import shutil
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ else:
 def get_binary_path() -> Path:
     """Locate the bundled hpcparser binary for the current platform.
 
-    The binary is bundled in the wheel at hpcparser/bin/hpcparser-{platform}-{arch}.
+    The binary is bundled in the wheel at hpcparser/bin/kbatch-{platform}-{arch}.
 
     Returns:
         Path to the platform-specific hpcparser binary.
@@ -30,7 +31,7 @@ def get_binary_path() -> Path:
     Example:
         >>> binary = get_binary_path()
         >>> binary.name
-        'hpcparser-darwin-arm64'
+        'kbatch-darwin-arm64'
     """
     system = platform.system().lower()
     machine = platform.machine().lower()
@@ -46,11 +47,11 @@ def get_binary_path() -> Path:
 
     # Determine binary name based on OS and architecture
     if system == "linux":
-        binary_name = f"hpcparser-linux-{arch}"
+        binary_name = f"kbatch-linux-{arch}"
     elif system == "darwin":
-        binary_name = f"hpcparser-darwin-{arch}"
+        binary_name = f"kbatch-darwin-{arch}"
     elif system == "windows":
-        binary_name = f"hpcparser-windows-{arch}.exe"
+        binary_name = f"kbatch-windows-{arch}.exe"
     else:
         from .errors import BinaryNotFoundError
         raise BinaryNotFoundError(
@@ -62,7 +63,7 @@ def get_binary_path() -> Path:
     # This works for both wheel installs and editable installs
     try:
         # Modern API (Python 3.9+)
-        bin_path = resources.files("hpcparser.bin") / binary_name
+        bin_path = resources.files("kbatch.bin") / binary_name
 
         # as_file() extracts from wheel/zip if needed
         # For editable installs, returns the actual file path
@@ -72,18 +73,24 @@ def get_binary_path() -> Path:
     except (TypeError, AttributeError, FileNotFoundError):
         pass
 
-    # Fallback: check development/editable install path
-    # This is the path when running from source
+    # Fallback 1: development/editable install path
     dev_path = Path(__file__).parent / "bin" / binary_name
     if dev_path.exists():
         return dev_path
+
+    # Fallback 2: system PATH lookup (kbatch or hpcparser)
+    for candidate in ("kbatch", "hpcparser"):
+        found = shutil.which(candidate)
+        if found:
+            return Path(found)
 
     # Binary not found
     from .errors import BinaryNotFoundError
 
     searched = [
-        f"hpcparser/bin/{binary_name} (wheel)",
+        f"kbatch/bin/{binary_name} (wheel)",
         str(dev_path) + " (development)",
+        "PATH (kbatch, hpcparser)",
     ]
     raise BinaryNotFoundError(
         platform=f"{system}/{machine}",
@@ -108,9 +115,9 @@ def get_platform_info() -> dict:
         arch = machine
 
     if system == "windows":
-        binary_name = f"hpcparser-windows-{arch}.exe"
+        binary_name = f"kbatch-windows-{arch}.exe"
     else:
-        binary_name = f"hpcparser-{system}-{arch}"
+        binary_name = f"kbatch-{system}-{arch}"
 
     return {
         "system": system,
